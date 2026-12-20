@@ -184,12 +184,19 @@
     header fields) are low-importance messages. The .mo is written only when the check passes, and an older one is deleted when it fails, so
     the next build checks the .po again. A .po that does not exist, is a folder or cannot be read is error SGT2009, and msgfmt is not started.
     A cancelled build stops msgfmt.
+
+    Where the tasks run: .NET Framework MSBuild (Visual Studio, MSBuild.exe; MSBuildRuntimeType Full) keeps its nodes between builds and
+    binds an assembly without a strong name by its simple name, so after a package update a reused node would go on running the tasks of
+    the first package it loaded. There they run with TaskHostFactory, in a task host process that ends with the build and always loads this
+    package's tasks (about 0.3 s, only in a build that compiles a .po; a build with nothing to compile starts no task host). .NET MSBuild
+    (dotnet build) loads each task assembly path in a context of its own, so a new package's tasks load in the build node there
+    (AssemblyTaskFactory, MSBuild's default factory). _SundewGetTextTaskFactory, when set, chooses the factory everywhere.
   -->
   <PropertyGroup>
     <_SundewGetTextTaskAssembly Condition="'$(_SundewGetTextTaskAssembly)' == ''">$(MSBuildThisFileDirectory)..\tasks\netstandard2.0\Sundew.GetText.BuildTask.dll</_SundewGetTextTaskAssembly>
+    <_SundewGetTextTaskFactory Condition="'$(_SundewGetTextTaskFactory)' == '' AND '$(MSBuildRuntimeType)' == 'Full'">TaskHostFactory</_SundewGetTextTaskFactory>
+    <_SundewGetTextTaskFactory Condition="'$(_SundewGetTextTaskFactory)' == ''">AssemblyTaskFactory</_SundewGetTextTaskFactory>
   </PropertyGroup>
-  <UsingTask TaskName="Sundew.GetText.BuildTask.SundewGetTextFindMsgfmt" AssemblyFile="$(_SundewGetTextTaskAssembly)" Condition="'$(_SundewGetTextTaskFactory)' == ''" />
-  <UsingTask TaskName="Sundew.GetText.BuildTask.SundewGetTextMsgfmt" AssemblyFile="$(_SundewGetTextTaskAssembly)" Condition="'$(_SundewGetTextTaskFactory)' == ''" />
-  <UsingTask TaskName="Sundew.GetText.BuildTask.SundewGetTextFindMsgfmt" AssemblyFile="$(_SundewGetTextTaskAssembly)" TaskFactory="$(_SundewGetTextTaskFactory)" Condition="'$(_SundewGetTextTaskFactory)' != ''" />
-  <UsingTask TaskName="Sundew.GetText.BuildTask.SundewGetTextMsgfmt" AssemblyFile="$(_SundewGetTextTaskAssembly)" TaskFactory="$(_SundewGetTextTaskFactory)" Condition="'$(_SundewGetTextTaskFactory)' != ''" />
+  <UsingTask TaskName="Sundew.GetText.BuildTask.SundewGetTextFindMsgfmt" AssemblyFile="$(_SundewGetTextTaskAssembly)" TaskFactory="$(_SundewGetTextTaskFactory)" />
+  <UsingTask TaskName="Sundew.GetText.BuildTask.SundewGetTextMsgfmt" AssemblyFile="$(_SundewGetTextTaskAssembly)" TaskFactory="$(_SundewGetTextTaskFactory)" />
 </Project>

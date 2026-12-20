@@ -20,10 +20,8 @@ jobs:
       id-token: write
     env:
       solutionDir: ./Source
+      solutionFileName: Sundew.GetText.slnx
       solutionPath: ./Source/Sundew.GetText.slnx
-      getTextTestsPath: ./Sundew.GetText.Tests/Sundew.GetText.Tests.csproj
-      extractorTestsPath: ./Sundew.GetText.Extractor.Tests/Sundew.GetText.Extractor.Tests.csproj
-      generatorTestsPath: ./Sundew.GetText.Generator.Tests/Sundew.GetText.Generator.Tests.csproj
       versioningProjectPath: ./Source/Sundew.GetText/Sundew.GetText.csproj
       repository: 'https://sundew-dev:${{ secrets.SUNDEW_DEV_TOKEN }}@github.com/sundews/Sundew.GetText.git'
       source: 'https://api.nuget.org/v3/index.json'
@@ -88,23 +86,9 @@ jobs:
         '-p:"SppAppendPublishFileLogFormats={PackageId}={DQ}{PackagePath}{DQ}={Version}{NL} > ${{ env.packages-to-push }}"'
         -p:GeneratePackageOnBuild=true
         -p:"PackageOutputPath=${{ steps.stage-build.outputs.nuGetPackagesPath }}"
-    # The test projects are named one by one and run from the solution directory, so that global.json, and so the
-    # Microsoft.Testing.Platform runner it selects, is found.
-    - name: Test Sundew.GetText
+    - name: Test
       working-directory: ${{ env.solutionDir }}
-      run: >
-        dotnet test ${{ env.getTextTestsPath }}
-        --verbosity normal --configuration ${{ steps.stage-build.outputs.buildConfiguration }} --no-build
-    - name: Test Sundew.GetText.Extractor
-      working-directory: ${{ env.solutionDir }}
-      run: >
-        dotnet test ${{ env.extractorTestsPath }}
-        --verbosity normal --configuration ${{ steps.stage-build.outputs.buildConfiguration }} --no-build
-    - name: Test Sundew.GetText.Generator
-      working-directory: ${{ env.solutionDir }}
-      run: >
-        dotnet test ${{ env.generatorTestsPath }}
-        --verbosity normal --configuration ${{ steps.stage-build.outputs.buildConfiguration }} --no-build
+      run: dotnet test --solution ${{ env.solutionFileName }} --verbosity normal --configuration ${{ steps.stage-build.outputs.buildConfiguration }} --no-build
     # Decision 16: only running the native executable catches failures such as Assembly.GetCallingAssembly; the analyzers do not.
     # Each run publishes the tester with NativeAOT, fails on any trim or AOT warning, and runs it; it exits 0 only when every check passed.
     - name: NativeAOT smoke test

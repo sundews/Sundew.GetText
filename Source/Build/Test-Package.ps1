@@ -9,6 +9,8 @@
     generated Texts. The .po catalogs of App and Lib are compiled by the package's build target (msgfmt -c from Gettext.Tools, which is
     restored from nuget.org) into obj and embedded; a second build runs no msgfmt, and a broken .po fails with SGT2004 at its line. The
     target's tasks come from the packed tasks/netstandard2.0/Sundew.GetText.BuildTask.dll (no inline task), which adds no dependency.
+    dotnet build loads them in the build node; Visual Studio's .NET Framework MSBuild, when it is installed, is checked to run them in an
+    external task host (TaskHostFactory) when a .po changed and to start none when nothing changed.
     Small libraries prove the edges of the build target: a folder name outside the ANSI code page, a .po outside the project, an error
     msgfmt writes over two lines, a committed .mo that a .po also compiles (SGT2005), and the errors SGT2003, SGT2006, SGT2007 and SGT2008,
     and SGT2009 for a .po that does not exist, is a folder or cannot be read, which fails at once instead of leaving msgfmt waiting.
@@ -299,6 +301,49 @@ try {
     $libDll = Join-Path $appOutput 'Lib.dll'
     $libResources = pwsh -NoProfile -Command "[Reflection.Assembly]::LoadFile('$libDll').GetManifestResourceNames()"
     Assert (@($libResources) -contains 'Sundew.GetText.Catalogs/Locales/da/Lib.mo') "Lib.dll embeds Sundew.GetText.Catalogs/Locales/da/Lib.mo ($($libResources -join ', '))"
+
+    # 4a. Where the tasks run. .NET MSBuild loads them in the build node; .NET Framework MSBuild (Visual Studio), whose reused nodes bind the
+    # task assembly by its simple name and would go on running an older package's tasks, runs them with TaskHostFactory.
+    $coreFactory = @(dotnet msbuild (Join-Path $work 'App/App.csproj') -nologo -nodeReuse:false --disable-build-servers -getProperty:_SundewGetTextTaskFactory @properties)
+    Assert ($LASTEXITCODE -eq 0 -and ($coreFactory -join '') -eq 'AssemblyTaskFactory') "dotnet build loads the tasks in the build node (_SundewGetTextTaskFactory is '$($coreFactory -join '')')"
+    $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+    $frameworkMSBuild = if (Test-Path $vswhere) { @(& $vswhere -latest -prerelease -products * -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\MSBuild.exe') | Select-Object -First 1 } else { $null }
+    $frameworkMSBuildSkip = 'was not found'
+    if ($frameworkMSBuild) {
+        # The .NET SDK that global.json selects names the oldest MSBuild that can use it (minimumMSBuildVersion); an older Visual Studio cannot
+        # build App at all, so it is skipped like a missing one.
+        $sdkBinPath = @(dotnet msbuild (Join-Path $work 'App/App.csproj') -nologo -nodeReuse:false --disable-build-servers -getProperty:MSBuildBinPath @properties) -join ''
+        $minimumFile = Join-Path $sdkBinPath 'minimumMSBuildVersion'
+        $minimumMSBuild = if (Test-Path $minimumFile) { [version](Get-Content $minimumFile -TotalCount 1).Trim() } else { [version]'0.0' }
+        $foundMSBuild = [version][regex]::Match((@(& $frameworkMSBuild -version -nologo) -join ' '), '\d+\.\d+(?:\.\d+){0,2}').Value
+        if ($foundMSBuild -lt $minimumMSBuild) {
+            $frameworkMSBuildSkip = "$foundMSBuild is older than $minimumMSBuild, which the .NET SDK in $sdkBinPath needs"
+            $frameworkMSBuild = $null
+        }
+    }
+
+    if ($frameworkMSBuild) {
+        $appPo = Join-Path $work 'App/Locales/da/App.po'
+        (Get-Item $appPo).LastWriteTimeUtc = [DateTime]::UtcNow
+        $vsLog = Join-Path $e2e 'app-msbuild-exe.log'
+        Invoke-Native "build App with $frameworkMSBuild (.NET Framework MSBuild, App.po touched)" {
+            & $frameworkMSBuild (Join-Path $work 'App/App.csproj') -nologo -nodeReuse:false -p:UseSharedCompilation=false -p:Configuration=$Configuration @properties "-flp:logfile=$vsLog;verbosity=detailed;Encoding=UTF-8" | Out-Null
+        }
+
+        $vsText = Get-Content $vsLog -Raw -Encoding utf8
+        Assert ($vsText -match "(?m)^\s*Sundew\.GetText: msgfmt -c .*App\.po -> ") '.NET Framework MSBuild compiles the touched App.po'
+        Assert ($vsText -match 'Launching task "(?:Sundew\.GetText\.BuildTask\.)?SundewGetTextMsgfmt" from assembly "[^"]*\\tasks\\netstandard2\.0\\Sundew\.GetText\.BuildTask\.dll" in an external task host with a runtime of "CLR4"') '.NET Framework MSBuild runs the packed tasks with TaskHostFactory (an external CLR4 task host)'
+        $vsLog2 = Join-Path $e2e 'app-msbuild-exe2.log'
+        Invoke-Native 'build App again with .NET Framework MSBuild (incremental)' {
+            & $frameworkMSBuild (Join-Path $work 'App/App.csproj') -nologo -nodeReuse:false -p:UseSharedCompilation=false -p:Configuration=$Configuration @properties "-flp:logfile=$vsLog2;verbosity=detailed;Encoding=UTF-8" | Out-Null
+        }
+
+        $vsText2 = Get-Content $vsLog2 -Raw -Encoding utf8
+        Assert (-not ($vsText2 -match 'Sundew\.GetText: msgfmt -c' -or $vsText2 -match 'in an external task host')) 'an unchanged build with .NET Framework MSBuild starts no task host and runs no msgfmt'
+    }
+    else {
+        Write-Host "skip .NET Framework MSBuild (Visual Studio) $frameworkMSBuildSkip, so its TaskHostFactory is not checked"
+    }
 
     # 4b. A broken .po fails the build with SGT2004 at its file and line, and leaves no .mo behind.
     $broken = Join-Path $work 'AppBroken'

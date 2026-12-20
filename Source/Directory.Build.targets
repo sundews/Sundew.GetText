@@ -95,9 +95,10 @@
   <!--
     The build target's tasks from the task project's output instead of the package's tasks/ folder (OutputPath follows Directory.Build.props).
     TaskHostFactory runs them in a task host process that ends with the task, so a reused MSBuild node (Visual Studio, dotnet build's node
-    reuse) never holds the dll and the task project can be built again; it also loads the rebuilt tasks every time. The packed targets load the
-    tasks in the build node from the package's tasks/ folder when _SundewGetTextTaskAssembly and _SundewGetTextTaskFactory are not set. The
-    task assembly is an input of the msgfmt targets, so building the task project again compiles every .po of these projects again.
+    reuse) never holds the dll and the task project can be built again; it also loads the rebuilt tasks every time. When these properties are
+    not set, the packed targets load the tasks from the package's tasks/ folder, with TaskHostFactory under .NET Framework MSBuild and in the
+    build node under .NET MSBuild. The task assembly is an input of the msgfmt targets, so building the task project again compiles every
+    .po of these projects again.
   -->
   <PropertyGroup Condition="'$(UseSundewGetTextGenerator)' == 'true'">
     <_SundewGetTextTaskAssembly>$(MSBuildThisFileDirectory)Sundew.GetText.BuildTask\bin\$(Configuration)\netstandard2.0\Sundew.GetText.BuildTask.dll</_SundewGetTextTaskAssembly>

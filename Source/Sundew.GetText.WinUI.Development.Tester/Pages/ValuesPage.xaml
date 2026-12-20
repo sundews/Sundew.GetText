@@ -1,0 +1,147 @@
+﻿<UserControl x:Class="Sundew.GetText.WinUI.Development.Tester.Pages.ValuesPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:sgt="using:Sundew.GetText"
+    xmlns:vm="using:Sundew.GetText.WinUI.Development.Tester.ViewModels">
+    <StackPanel Spacing="2">
+        <!-- E1-E4: enums through Localizations.Value (decision 22). -->
+        <TextBlock x:Name="StatusText" Text="{sgt:Localize}" sgt:Localizations.Value="{x:Bind ViewModel.Status, Mode=OneWay}" />
+        <TextBlock x:Name="FinishedText" Text="{sgt:Localize}" sgt:Localizations.Value="{x:Bind ViewModel.FinishedStatus}" />
+        <TextBlock x:Name="ShadeText" Text="{sgt:Localize}" sgt:Localizations.Value="{x:Bind ViewModel.Shade, Mode=OneWay}" />
+        <TextBlock x:Name="ShortStatusText" Text="{sgt:Localize Context=Short}" sgt:Localizations.Value="{x:Bind ViewModel.Status, Mode=OneWay}" />
+
+        <!-- F1-F4: numbered format arguments, formatted with the manager's culture. -->
+        <TextBlock x:Name="SignedInText" Text="{sgt:Localize Text='Signed in as {0}'}" sgt:Localizations.Argument0="{x:Bind ViewModel.UserName, Mode=OneWay}" />
+        <TextBlock x:Name="CostsText"
+                   Text="{sgt:Localize Text='\{0} costs {1:N2}'}"
+                   sgt:Localizations.Argument0="{x:Bind ViewModel.ItemName, Mode=OneWay}"
+                   sgt:Localizations.Argument1="{x:Bind ViewModel.Price, Mode=OneWay}" />
+        <TextBlock x:Name="TotalText" Text="{sgt:Localize Text='Total: {0:N2}'}" sgt:Localizations.Argument0="{x:Bind ViewModel.Price, Mode=OneWay}" />
+        <TextBlock x:Name="StatusFormatText" Text="{sgt:Localize Text='Status: {0}'}" sgt:Localizations.Value="{x:Bind ViewModel.Status, Mode=OneWay}" />
+
+        <!-- N1-N3: names derived from the x:Bind paths (route 1). N3 has the arguments in the other order; the x:Names tell them apart. -->
+        <TextBlock x:Name="NamedForward"
+                   Text="{sgt:Localize Text='\{Done} of {Total} files'}"
+                   sgt:Localizations.Argument0="{x:Bind ViewModel.Done, Mode=OneWay}"
+                   sgt:Localizations.Argument1="{x:Bind ViewModel.Total, Mode=OneWay}" />
+        <TextBlock x:Name="NamedReordered"
+                   Text="{sgt:Localize Text='\{FileCount} files for {UserName}'}"
+                   sgt:Localizations.Argument0="{x:Bind ViewModel.FileCount, Mode=OneWay}"
+                   sgt:Localizations.Argument1="{x:Bind ViewModel.UserName, Mode=OneWay}" />
+        <TextBlock x:Name="NamedReversed"
+                   Text="{sgt:Localize Text='\{Done} of {Total} files'}"
+                   sgt:Localizations.Argument0="{x:Bind ViewModel.Total, Mode=OneWay}"
+                   sgt:Localizations.Argument1="{x:Bind ViewModel.Done, Mode=OneWay}" />
+
+        <!-- N14: an empty Context is no context, for the run time and the name table alike; the arguments in the other order. -->
+        <TextBlock x:Name="EmptyContextText"
+                   Text="{sgt:Localize Text='\{Done} of {Total} files', Context=''}"
+                   sgt:Localizations.Argument0="{x:Bind ViewModel.Total, Mode=OneWay}"
+                   sgt:Localizations.Argument1="{x:Bind ViewModel.Done, Mode=OneWay}" />
+        <!-- N15: the {} escape at the start of a quoted value, as WinUI's parser hands it to the extension. -->
+        <TextBlock x:Name="BraceEscapedText"
+                   Text="{sgt:Localize Text='{}{Done} of {Total} files'}"
+                   sgt:Localizations.Argument0="{x:Bind ViewModel.Total, Mode=OneWay}"
+                   sgt:Localizations.Argument1="{x:Bind ViewModel.Done, Mode=OneWay}" />
+
+        <!-- N10: the element form names the arguments explicitly. -->
+        <TextBlock x:Name="ElementFormText" Text="{sgt:Localize Text='\{done} of {total} files'}">
+            <sgt:Localizations.Arguments>
+                <sgt:Arg Name="done" Value="{x:Bind ViewModel.Done, Mode=OneWay}" />
+                <sgt:Arg Name="total" Value="{x:Bind ViewModel.Total, Mode=OneWay}" />
+            </sgt:Localizations.Arguments>
+        </TextBlock>
+
+        <!-- L1-L2: plurals with a bound count, by the attached Count and by an argument name. -->
+        <TextBlock x:Name="FilesPluralText"
+                   Text="{sgt:Plural Text='One file', PluralText='\{FileCount} files'}"
+                   sgt:Localizations.Count="{x:Bind ViewModel.FileCount, Mode=OneWay}" />
+        <TextBlock x:Name="NamedPluralText"
+                   Text="{sgt:Plural Text='\{Done} of {Total} file', PluralText='\{Done} of {Total} files', Count=Total}"
+                   sgt:Localizations.Argument0="{x:Bind ViewModel.Done, Mode=OneWay}"
+                   sgt:Localizations.Argument1="{x:Bind ViewModel.Total, Mode=OneWay}" />
+
+        <!-- P9: a null count shows nothing (numbered, named), or the plural's NullText. -->
+        <TextBlock x:Name="PluralNull"
+                   Text="{sgt:Plural Text='\{0} file', PluralText='\{0} files'}"
+                   sgt:Localizations.Count="{x:Bind ViewModel.NullableCount, Mode=OneWay}" />
+        <TextBlock x:Name="PluralNullNamed"
+                   Text="{sgt:Plural Text='\{NullableCount} file', PluralText='\{NullableCount} files'}"
+                   sgt:Localizations.Count="{x:Bind ViewModel.NullableCount, Mode=OneWay}" />
+        <TextBlock x:Name="PluralNullText"
+                   Text="{sgt:Plural Text='\{0} file', PluralText='\{0} files', NullText='No count yet'}"
+                   sgt:Localizations.Count="{x:Bind ViewModel.NullableCount, Mode=OneWay}" />
+
+        <!-- P10: a NullText in Setters, whose styled elements give the count: two styles with the same plural and another NullText each
+             get a Setter slot of their own (SlotKey), so each shows its own NullText; and a NullText in a DataTemplate. -->
+        <TextBlock x:Name="SetterNullText" sgt:Localizations.Count="{x:Bind ViewModel.NullableCount, Mode=OneWay}">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Setter Property="Text" Value="{sgt:Plural Text='\{0} file', PluralText='\{0} files', NullText='No count yet'}" />
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+        <TextBlock x:Name="SetterOtherNullText" sgt:Localizations.Count="{x:Bind ViewModel.NullableCount, Mode=OneWay}">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Setter Property="Text" Value="{sgt:Plural Text='\{0} file', PluralText='\{0} files', NullText='Nothing counted yet'}" />
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+        <ItemsControl x:Name="NullTextItems">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:MainViewModel">
+                    <TextBlock Tag="P10"
+                               Text="{sgt:Plural Text='\{0} file', PluralText='\{0} files', NullText='No count yet'}"
+                               sgt:Localizations.Count="{x:Bind NullableCount, Mode=OneWay}" />
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!-- H1-H3: a numbered text without arguments (sgx SGX0018): the hole shows empty, also in a Setter, whose styled element gives the values. -->
+        <TextBlock x:Name="HolesWithoutArguments" Text="{sgt:Localize Text='Signed in as {0}'}" />
+        <TextBlock x:Name="HolesInSetter">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Setter Property="Text" Value="{sgt:Localize Text='Signed in as {0}'}" />
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+        <TextBlock x:Name="HolesInSetterWithArgument" sgt:Localizations.Argument0="Carol">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Setter Property="Text" Value="{sgt:Localize Text='Signed in as {0}'}" />
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+
+        <!-- P11: the Source of a binding has no element, so the count, arguments and Value of the element never reach it (SGT3016, on purpose):
+             the plural shows its NullText whatever the count, a numbered hole shows empty, a named hole as written, and the Value nothing. -->
+        <TextBlock x:Name="SourcePlural"
+                   Text="{Binding Source={sgt:Plural Text='\{0} file', PluralText='\{0} files', NullText='No count yet'}}"
+                   sgt:Localizations.Count="{x:Bind ViewModel.NullableCount, Mode=OneWay}" />
+        <TextBlock x:Name="SourceNumbered"
+                   Text="{Binding Source={sgt:Localize Text='Signed in as {0}'}}"
+                   sgt:Localizations.Argument0="{x:Bind ViewModel.UserName, Mode=OneWay}" />
+        <TextBlock x:Name="SourceNamed"
+                   Text="{Binding Source={sgt:Localize Text='\{Done} of {Total} files'}}"
+                   sgt:Localizations.Argument0="{x:Bind ViewModel.Done, Mode=OneWay}"
+                   sgt:Localizations.Argument1="{x:Bind ViewModel.Total, Mode=OneWay}" />
+        <TextBlock x:Name="SourceValue" Text="{Binding Source={sgt:Localize}}" sgt:Localizations.Value="{x:Bind ViewModel.Status, Mode=OneWay}" />
+        <!-- P11 with a <Binding> object element: its Source attribute or <Binding.Source> gets no values of the element either. -->
+        <TextBlock x:Name="SourcePluralElement" sgt:Localizations.Count="{x:Bind ViewModel.NullableCount, Mode=OneWay}">
+            <TextBlock.Text>
+                <Binding Source="{sgt:Plural Text='\{0} file', PluralText='\{0} files', NullText='No count yet'}" />
+            </TextBlock.Text>
+        </TextBlock>
+        <TextBlock x:Name="SourceNumberedElement" sgt:Localizations.Argument0="{x:Bind ViewModel.UserName, Mode=OneWay}">
+            <TextBlock.Text>
+                <Binding>
+                    <Binding.Source>
+                        <sgt:LocalizeExtension Text="Signed in as {0}" />
+                    </Binding.Source>
+                </Binding>
+            </TextBlock.Text>
+        </TextBlock>
+    </StackPanel>
+</UserControl>

@@ -1,0 +1,148 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=6; plural=(n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5);\n"
+
+#: cjk/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.cs:1 cjk.cs:2
+msgctxt "cjk"
+msgid "日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語"
+msgstr ""
+
+#: emoji1/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.cs:1 emoji1.cs:2
+msgctxt "emoji1"
+msgid "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 😀abcdefgh tail"
+msgstr ""
+
+#: emoji2/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.cs:1 emoji2.cs:2
+msgctxt "emoji2"
+msgid "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 😀abcdefg tail"
+msgstr ""
+
+#: combining/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.cs:1 combining.cs:2
+msgctxt "combining"
+msgid "éééééééééééééééééééééééééééééééééééééééé éééééééééééééééééééééééééééééééééééééééé"
+msgstr ""
+
+#: hyphendigit/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.cs:1 hyphendigit.cs:2
+msgctxt "hyphendigit"
+msgid "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww value-5 and some more text afterwards to wrap -10 more words here"
+msgstr ""
+
+#: hyphenword/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.cs:1 hyphenword.cs:2
+msgctxt "hyphenword"
+msgid "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww re-enter and some more"
+msgstr ""
+
+#: multispace/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.cs:1 multispace.cs:2
+msgctxt "multispace"
+msgid "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa     b and more text to force wrapping here ok"
+msgstr ""
+
+#: parens/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.cs:1 parens.cs:2
+msgctxt "parens"
+msgid "Text with (parenthetical remark) and [brackets] and {braces} placed so that the wrap occurs near (here) yes"
+msgstr ""
+
+#: quotes/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.cs:1 quotes.cs:2
+msgctxt "quotes"
+msgid "He said \"hello there\" and then she said \"goodbye now\" and we wrapped around the \"quote\" boundary ok"
+msgstr ""
+
+#: controls/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.cs:1 controls.cs:2
+msgctxt "controls"
+msgid "a\rb\fc\vd\be\001f\177g"
+msgstr ""
+
+#: numbers/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.cs:1 numbers.cs:2
+msgctxt "numbers"
+msgid "The total amount was 1,234,567.89 dollars and 98.6 percent of 3/4 people agreed 100% with $50 now"
+msgstr ""
+
+#: colon/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.cs:1 colon.cs:2
+msgctxt "colon"
+msgid "Label:value;other:value,more:value.and.dots.and.more.dots.until.the.end.of.the.line.here.ok"
+msgstr ""
+
+#: question/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.cs:1 question.cs:2
+msgctxt "question"
+msgid "Are you sure you want to delete all of these files permanently from the disk?! Yes or no?"
+msgstr ""
+
+#: backslashes/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.cs:1 backslashes.cs:2
+msgctxt "backslashes"
+msgid "C:\\Program Files\\Some Folder\\Another Folder\\Yet Another Folder\\file name.txt end"
+msgstr ""
+
+#: tabs/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.cs:1 tabs.cs:2
+msgctxt "tabs"
+msgid "Column1\tColumn2\tColumn3\tColumn4\tColumn5\tColumn6\tColumn7\tColumn8\tColumn9\tColumn10"
+msgstr ""
+
+#: brace/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.cs:1 brace.cs:2
+msgctxt "brace"
+msgid "Some text {first_name} {last_name} with named placeholders {total_count} files {done_count} done"
+msgstr ""
+
+#: endsnl/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.cs:1 endsnl.cs:2
+msgctxt "endsnl"
+msgid "This text is long enough that it would need wrapping before the newline at its end ok\n"
+msgstr ""
+
+#: emptyportion/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.cs:1 emptyportion.cs:2
+msgctxt "emptyportion"
+msgid "First line\n\nThird line after an empty one"
+msgstr ""
+
+#: nbsp/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.cs:1 nbsp.cs:2
+msgctxt "nbsp"
+msgid "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa b more words here"
+msgstr ""
+
+#: url/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.cs:1 url.cs:2
+msgctxt "url"
+msgid "See https://example.com/a/very/long/path/that/goes/on/and/on/index.html?query=1&other=2 for more"
+msgstr ""
+
+#: thai/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.cs:1 thai.cs:2
+msgctxt "thai"
+msgid "ภาษาไทยเป็นภาษาที่ไม่มีการเว้นวรรคระหว่างคำภาษาไทยเป็นภาษาที่ไม่มีการเว้นวรรคระหว่างคำ"
+msgstr ""
+
+#: zwsp/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.cs:1 zwsp.cs:2
+msgctxt "zwsp"
+msgid "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa​bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+msgstr ""
+
+#: softhyphen/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.cs:1 softhyphen.cs:2
+msgctxt "softhyphen"
+msgid "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa­bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+msgstr ""
+
+#: emdash/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.cs:1 emdash.cs:2
+msgctxt "emdash"
+msgid "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww word—another—third—fourth—fifth more"
+msgstr ""
+
+#: apostrophe/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.cs:1 apostrophe.cs:2
+msgctxt "apostrophe"
+msgid "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww don't stop isn't it ok"
+msgstr ""
+
+#: ellipsis/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.cs:1 ellipsis.cs:2
+msgctxt "ellipsis"
+msgid "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww wait… more"
+msgstr ""
+
+#: french/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.cs:1 french.cs:2
+msgctxt "french"
+msgid "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww « guillemets » et : point ; virgule ! question ? fin"
+msgstr ""
+
+#, python-brace-format
+msgctxt "pbf"
+msgid "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz{first_name}{last_name}{x} tail"
+msgstr ""
+
+msgctxt "nopbf"
+msgid "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz{first_name}{last_name}{x} tail"
+msgstr ""

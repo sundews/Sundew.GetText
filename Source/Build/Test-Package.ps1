@@ -1,0 +1,483 @@
+﻿<#
+.SYNOPSIS
+    Packs Sundew.GetText and builds the consumers in Sundew.GetText.Development.SampleConsumers against the package (design 8.7).
+
+.DESCRIPTION
+    Proves the package the way a consumer gets it: build/ props and targets, the analyzer path, catalog embedding, netstandard2.1 C# 10
+    libraries with and without PolySharp (the polyfills of ModuleInitializerAttribute and CallerArgumentExpressionAttribute), the error
+    SGT1003 below C# 10, the count of an interpolated plural, and that a project referencing the package only transitively gets no
+    generated Texts. The .po catalogs of App and Lib are compiled by the package's build target (msgfmt -c from Gettext.Tools, which is
+    restored from nuget.org) into obj and embedded; a second build runs no msgfmt, and a broken .po fails with SGT2004 at its line. The
+    target's tasks come from the packed tasks/netstandard2.0/Sundew.GetText.BuildTask.dll (no inline task), which adds no dependency.
+    Small libraries prove the edges of the build target: a folder name outside the ANSI code page, a .po outside the project, an error
+    msgfmt writes over two lines, a committed .mo that a .po also compiles (SGT2005), and the errors SGT2003, SGT2006, SGT2007 and SGT2008,
+    and SGT2009 for a .po that does not exist, is a folder or cannot be read, which fails at once instead of leaving msgfmt waiting.
+    Everything is written to artifacts/e2e (deleted at the end); neither the global package folder nor the Local-SPP feed is used.
+    Stops at the first failure with a non-zero exit code.
+
+.PARAMETER Configuration
+    The configuration to pack and build.
+
+.PARAMETER Keep
+    Keeps artifacts/e2e for inspection.
+#>
+[CmdletBinding()]
+param(
+    [string]$Configuration = 'Debug',
+    [switch]$Keep
+)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+
+$source = Split-Path -Parent $PSScriptRoot
+$e2e = Join-Path $source 'artifacts/e2e'
+$feed = Join-Path $e2e 'feed'
+$work = Join-Path $e2e 'work'
+$packages = Join-Path $e2e 'packages'
+$version = '0.0.0-e2e.' + [DateTime]::UtcNow.ToString('yyyyMMddHHmmss')
+$sppPackages = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Sundew.Packaging.Publish/packages'
+
+function Assert([bool]$condition, [string]$message) {
+    if (-not $condition) {
+        throw "Package test failed: $message"
+    }
+
+    Write-Host "ok   $message"
+}
+
+function Invoke-Native([string]$description, [scriptblock]$command) {
+    Write-Host "---- $description"
+    & $command
+    if ($LASTEXITCODE -ne 0) {
+        throw "Package test failed: $description exited with $LASTEXITCODE"
+    }
+}
+
+# The names of the files the Sundew.GetText generator wrote under a project's obj folder (EmitCompilerGeneratedFiles).
+function Get-GeneratedBySundew([string]$obj) {
+    return @(Get-ChildItem $obj -Recurse -File -Filter '*.g.cs' | Where-Object FullName -like '*Sundew.GetText.Generator*' | ForEach-Object Name)
+}
+
+function Get-SppFiles {
+    if (Test-Path $sppPackages) {
+        return @(Get-ChildItem $sppPackages -Recurse -File | ForEach-Object FullName)
+    }
+
+    return @()
+}
+
+$sppBefore = Get-SppFiles
+$exitCode = 0
+try {
+    if (Test-Path $e2e) {
+        Remove-Item $e2e -Recurse -Force
+    }
+
+    # 1. Pack with a unique version, so no cached copy is reused.
+    Invoke-Native "dotnet pack $version" {
+        dotnet pack (Join-Path $source 'Sundew.GetText/Sundew.GetText.csproj') -c $Configuration -nodeReuse:false --disable-build-servers -p:SppDisable=true "-p:Version=$version" -o $feed
+    }
+
+    # 5. The package contents.
+    $nupkg = Join-Path $feed "Sundew.GetText.$version.nupkg"
+    Assert (Test-Path $nupkg) "the package Sundew.GetText.$version.nupkg exists"
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $zip = [System.IO.Compression.ZipFile]::OpenRead($nupkg)
+    try {
+        $entries = @($zip.Entries | ForEach-Object FullName)
+        $nuspecEntry = $zip.Entries | Where-Object FullName -eq 'Sundew.GetText.nuspec'
+        $reader = [System.IO.StreamReader]::new($nuspecEntry.Open())
+        try {
+            [xml]$nuspec = $reader.ReadToEnd()
+        }
+        finally {
+            $reader.Dispose()
+        }
+
+        $generatorPath = Join-Path $e2e 'Sundew.GetText.Generator.dll'
+        $generatorEntry = $zip.Entries | Where-Object FullName -eq 'analyzers/dotnet/cs/Sundew.GetText.Generator.dll'
+        if ($generatorEntry) {
+            [System.IO.Compression.ZipFileExtensions]::ExtractToFile($generatorEntry, $generatorPath, $true)
+        }
+        $targetsEntry = $zip.Entries | Where-Object FullName -eq 'build/Sundew.GetText.targets'
+        $reader = [System.IO.StreamReader]::new($targetsEntry.Open())
+        try {
+            $targetsText = $reader.ReadToEnd()
+        }
+        finally {
+            $reader.Dispose()
+        }
+
+        $taskPath = Join-Path $e2e 'Sundew.GetText.BuildTask.dll'
+        $taskEntry = $zip.Entries | Where-Object FullName -eq 'tasks/netstandard2.0/Sundew.GetText.BuildTask.dll'
+        if ($taskEntry) {
+            [System.IO.Compression.ZipFileExtensions]::ExtractToFile($taskEntry, $taskPath, $true)
+        }
+    }
+    finally {
+        $zip.Dispose()
+    }
+
+    Assert ($entries -contains 'analyzers/dotnet/cs/Sundew.GetText.Generator.dll') 'the generator is packed in analyzers/dotnet/cs'
+    Assert ($entries -contains 'build/Sundew.GetText.props') 'build/Sundew.GetText.props is packed'
+    Assert ($entries -contains 'build/Sundew.GetText.targets') 'build/Sundew.GetText.targets is packed'
+    Assert (-not ($entries | Where-Object { $_ -like 'buildTransitive/*' })) 'nothing is packed in buildTransitive/'
+    $dependencies = @($nuspec.SelectNodes("//*[local-name()='dependency']") | ForEach-Object { $_.GetAttribute('id') })
+    Assert (-not ($dependencies | Where-Object { $_ -like '*Generator*' })) "no generator package dependency ($($dependencies -join ', '))"
+    Assert (-not ($dependencies -contains 'System.Text.Encoding.CodePages')) "no System.Text.Encoding.CodePages dependency: code pages are opt in ($($dependencies -join ', '))"
+    Assert ((@($dependencies | Sort-Object -Unique) -join ',') -eq 'Sundew.Base.Notifications') "the only package dependency is Sundew.Base.Notifications: the task assembly adds none ($($dependencies -join ', '))"
+
+    # The build target's tasks are compiled into tasks/netstandard2.0, which the targets load; no inline task is left to compile at build time.
+    Assert ($entries -contains 'tasks/netstandard2.0/Sundew.GetText.BuildTask.dll') 'the build tasks are packed in tasks/netstandard2.0'
+    Assert (@($entries | Where-Object { $_ -like 'tasks/*' }).Count -eq 1) "nothing else is packed in tasks/ ($(@($entries | Where-Object { $_ -like 'tasks/*' }) -join ', '))"
+    Assert (-not $targetsText.Contains('RoslynCodeTaskFactory')) 'build/Sundew.GetText.targets has no RoslynCodeTaskFactory (inline) task'
+    Assert ($targetsText.Contains('$(MSBuildThisFileDirectory)..\tasks\netstandard2.0\Sundew.GetText.BuildTask.dll')) 'build/Sundew.GetText.targets loads the tasks from ..\tasks\netstandard2.0'
+    # NU5100 (an assembly outside lib/) is suppressed for the task assembly, so lib/ is checked here: the library and its documentation only.
+    $lib = @($entries | Where-Object { $_ -like 'lib/*' })
+    $unexpectedLib = @($lib | Where-Object { $_ -notmatch '^lib/[^/]+/Sundew\.GetText\.(dll|xml)$' })
+    Assert ($lib.Count -gt 0 -and $unexpectedLib.Count -eq 0) "lib/ holds only Sundew.GetText.dll and Sundew.GetText.xml per target framework ($($unexpectedLib -join ', '))"
+    # Only the MSBuild that loads the tasks supplies their references; read in another process, so the file is not locked.
+    $taskReferences = @(pwsh -NoProfile -Command "[Reflection.Assembly]::LoadFile('$taskPath').GetReferencedAssemblies() | ForEach-Object { `$_.Name }" | Sort-Object)
+    if ($LASTEXITCODE -ne 0) {
+        throw "Package test failed: the task assembly's references could not be read"
+    }
+
+    Assert (($taskReferences -join ',') -eq 'Microsoft.Build.Framework,Microsoft.Build.Utilities.Core,netstandard') "the task assembly references only netstandard and MSBuild ($($taskReferences -join ', '))"
+
+    # The generator must load in Visual Studio: Roslyn 4.14 at most and no System.Collections.Immutable 11. Read in another process, so the file is not locked.
+    $references = pwsh -NoProfile -Command "[Reflection.Assembly]::LoadFile('$generatorPath').GetReferencedAssemblies() | ForEach-Object { `$_.Name + ' ' + `$_.Version }"
+    if ($LASTEXITCODE -ne 0) {
+        throw "Package test failed: the generator's references could not be read"
+    }
+
+    $codeAnalysis = @($references | Where-Object { $_ -like 'Microsoft.CodeAnalysis *' -or $_ -like 'Microsoft.CodeAnalysis.CSharp *' })
+    Assert ($codeAnalysis.Count -gt 0 -and -not ($codeAnalysis | Where-Object { $_ -notlike '* 4.14.0.0' })) "the generator references Microsoft.CodeAnalysis 4.14.0.0 ($($codeAnalysis -join ', '))"
+    $immutable = @($references | Where-Object { $_ -like 'System.Collections.Immutable *' })
+    Assert (-not ($immutable | Where-Object { [version]($_ -split ' ')[1] -ge [version]'10.0.0.0' })) "the generator references System.Collections.Immutable 9.0 at most ($($immutable -join ', '))"
+
+    # 2. A copy of the consumers with a NuGet.config of its own: the folder feed for Sundew.GetText, nuget.org for the rest.
+    Copy-Item (Join-Path $source 'Sundew.GetText.Development.SampleConsumers') $work -Recurse
+    $nugetConfig = @"
+<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <config>
+    <add key="globalPackagesFolder" value="$packages" />
+  </config>
+  <packageSources>
+    <clear />
+    <add key="e2e" value="$feed" />
+    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" protocolVersion="3" />
+  </packageSources>
+  <packageSourceMapping>
+    <clear />
+    <packageSource key="e2e">
+      <package pattern="Sundew.GetText" />
+    </packageSource>
+    <packageSource key="nuget.org">
+      <package pattern="*" />
+    </packageSource>
+  </packageSourceMapping>
+</configuration>
+"@
+    Set-Content -Path (Join-Path $work 'NuGet.config') -Value $nugetConfig -Encoding utf8
+
+    # 3. Build and run.
+    $properties = @("-p:SundewGetTextVersion=$version", "-p:RestorePackagesPath=$packages", '-p:SppDisable=true')
+    $libLog = Join-Path $e2e 'lib.log'
+    Invoke-Native 'build Lib (netstandard2.1, C# 10, PolySharp)' {
+        dotnet build (Join-Path $work 'Lib/Lib.csproj') -c $Configuration -nodeReuse:false --disable-build-servers -warnaserror @properties "-flp:logfile=$libLog;verbosity=normal"
+    }
+
+    $libWarnings = @([regex]::Matches((Get-Content $libLog -Raw), 'warning ([A-Z]+\d+)') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+    Assert ($libWarnings.Count -eq 0) "Lib has no warnings ($($libWarnings -join ', '))"
+    $libGenerated = @(Get-GeneratedBySundew (Join-Path $work 'Lib/obj'))
+    Assert (-not ($libGenerated | Where-Object { $_ -in 'ModuleInitializerAttribute.g.cs', 'CallerArgumentExpressionAttribute.g.cs' })) "Sundew.GetText generates no polyfill for Lib: PolySharp does ($($libGenerated -join ', '))"
+
+    $libNoPolySharpLog = Join-Path $e2e 'libnopolysharp.log'
+    Invoke-Native 'build LibNoPolySharp (netstandard2.1, C# 10, no PolySharp)' {
+        dotnet build (Join-Path $work 'LibNoPolySharp/LibNoPolySharp.csproj') -c $Configuration -nodeReuse:false --disable-build-servers -warnaserror @properties "-flp:logfile=$libNoPolySharpLog;verbosity=normal"
+    }
+
+    $libNoPolySharpWarnings = @([regex]::Matches((Get-Content $libNoPolySharpLog -Raw), 'warning ([A-Z]+\d+)') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+    Assert ($libNoPolySharpWarnings.Count -eq 0) "LibNoPolySharp has no warnings ($($libNoPolySharpWarnings -join ', '))"
+    $libNoPolySharpGenerated = @(Get-GeneratedBySundew (Join-Path $work 'LibNoPolySharp/obj'))
+    foreach ($polyfill in 'ModuleInitializerAttribute.g.cs', 'CallerArgumentExpressionAttribute.g.cs', 'Microsoft.CodeAnalysis.EmbeddedAttribute.g.cs') {
+        Assert ($libNoPolySharpGenerated -contains $polyfill) "Sundew.GetText generates $polyfill for LibNoPolySharp"
+    }
+
+    # Review wf10: a friend (InternalsVisibleTo) of both libraries cannot bind to their embedded polyfills, so it gets its own.
+    $libFriendLog = Join-Path $e2e 'libfriend.log'
+    Invoke-Native 'build LibFriend (netstandard2.1, C# 10, no PolySharp, InternalsVisibleTo from Lib and LibNoPolySharp)' {
+        dotnet build (Join-Path $work 'LibFriend/LibFriend.csproj') -c $Configuration -nodeReuse:false --disable-build-servers -warnaserror @properties "-flp:logfile=$libFriendLog;verbosity=normal"
+    }
+
+    $libFriendWarnings = @([regex]::Matches((Get-Content $libFriendLog -Raw), 'warning ([A-Z]+\d+)') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+    Assert ($libFriendWarnings.Count -eq 0) "LibFriend has no warnings ($($libFriendWarnings -join ', '))"
+    $libFriendGenerated = @(Get-GeneratedBySundew (Join-Path $work 'LibFriend/obj'))
+    foreach ($polyfill in 'ModuleInitializerAttribute.g.cs', 'CallerArgumentExpressionAttribute.g.cs', 'Microsoft.CodeAnalysis.EmbeddedAttribute.g.cs') {
+        Assert ($libFriendGenerated -contains $polyfill) "Sundew.GetText generates $polyfill for LibFriend"
+    }
+
+    # Decision 5: below C# 10 the build fails with SGT1003 alone. A non-zero exit code is expected, so this runs outside Invoke-Native.
+    $csharp9Log = Join-Path $e2e 'csharp9.log'
+    Write-Host '---- build CSharp9 (netstandard2.1, C# 9; expected to fail with SGT1003)'
+    dotnet build (Join-Path $work 'CSharp9/CSharp9.csproj') -c $Configuration -nodeReuse:false --disable-build-servers @properties "-flp:logfile=$csharp9Log;verbosity=normal" | Out-Null
+    $csharp9ExitCode = $LASTEXITCODE
+    $csharp9LogText = Get-Content $csharp9Log -Raw
+    Assert ($csharp9ExitCode -ne 0) "the CSharp9 build fails (exit code $csharp9ExitCode)"
+    Assert ($csharp9LogText -match 'error SGT1003: Sundew\.GetText requires C# 10 or later') 'CSharp9 reports error SGT1003 (requires C# 10 or later)'
+    $csharp9Errors = @([regex]::Matches($csharp9LogText, 'error ([A-Z]+\d+)') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+    Assert (($csharp9Errors -join ',') -eq 'SGT1003') "CSharp9 has no other error ($($csharp9Errors -join ', '))"
+
+    $appLog = Join-Path $e2e 'app.log'
+    Invoke-Native 'build App (net10.0)' {
+        dotnet build (Join-Path $work 'App/App.csproj') -c $Configuration -nodeReuse:false --disable-build-servers -warnaserror @properties "-flp:logfile=$appLog;verbosity=normal"
+    }
+
+    # The build target compiled each .po with msgfmt -c into obj; nothing was written next to the .po.
+    $compiled = @(Select-String -Path $libLog, $appLog -Pattern 'Sundew\.GetText: msgfmt -c (.+) -> (.+)$' | ForEach-Object { [IO.Path]::GetFileName($_.Matches[0].Groups[1].Value.Trim()) } | Sort-Object -Unique)
+    Assert (($compiled -join ',') -eq 'App.po,Lib.po') "the Lib and App builds compiled Lib.po and App.po with msgfmt ($($compiled -join ', '))"
+    $appMo = Join-Path $work "App/obj/$Configuration/net10.0/SundewGetText/Locales/da/App.mo"
+    $libMo = Join-Path $work "Lib/obj/$Configuration/netstandard2.1/SundewGetText/Locales/da/Lib.mo"
+    Assert ((Test-Path $appMo) -and (Test-Path $libMo)) 'the compiled .mo files are in obj (SundewGetText/Locales/da)'
+    Assert (-not (Get-ChildItem $work -Recurse -File -Filter '*.mo' | Where-Object FullName -notmatch '[\\/]obj[\\/]|[\\/]bin[\\/]')) 'no .mo is written next to a .po'
+    # Gettext.Tools is restored for App, so its msgunfmt is there; the check is never skipped.
+    $msgunfmt = Join-Path $packages 'gettext.tools/1.0.0/tools/bin/msgunfmt.exe'
+    Assert (Test-Path $msgunfmt) "msgunfmt is restored with Gettext.Tools ($msgunfmt)"
+    $appMoPo = Join-Path $e2e 'App.msgunfmt.po'
+    $lcAll = $env:LC_ALL
+    try {
+        $env:LC_ALL = 'C'
+        Invoke-Native 'msgunfmt App.mo' {
+            & $msgunfmt $appMo -o $appMoPo
+        }
+    }
+    finally {
+        $env:LC_ALL = $lcAll
+    }
+
+    $appMoText = [IO.File]::ReadAllText($appMoPo).Replace("`r`n", "`n")
+    Assert ($appMoText.Contains("msgctxt `"Menu`"`nmsgid `"Open`"`nmsgstr `"Åbn menu`"")) 'msgunfmt of App.mo holds the Danish texts of App.po'
+    Assert (-not $appMoText.Contains('{done} of {total} file')) 'App.mo leaves out the untranslated entries'
+
+    # Incremental: a second build runs no msgfmt.
+    $appLog2 = Join-Path $e2e 'app2.log'
+    Invoke-Native 'build App again (incremental)' {
+        dotnet build (Join-Path $work 'App/App.csproj') -c $Configuration -nodeReuse:false --disable-build-servers -warnaserror @properties "-flp:logfile=$appLog2;verbosity=normal"
+    }
+
+    Assert (-not (Select-String -Path $appLog2 -Pattern 'Sundew\.GetText: msgfmt -c' -Quiet)) 'the second build runs no msgfmt'
+
+    Invoke-Native 'run App' {
+        dotnet run --project (Join-Path $work 'App/App.csproj') -c $Configuration --no-build
+    }
+
+    Invoke-Native 'build Indirect (net10.0, App only)' {
+        dotnet build (Join-Path $work 'Indirect/Indirect.csproj') -c $Configuration -nodeReuse:false --disable-build-servers -warnaserror @properties
+    }
+
+    Invoke-Native 'run Indirect' {
+        dotnet run --project (Join-Path $work 'Indirect/Indirect.csproj') -c $Configuration --no-build
+    }
+
+    $indirectGenerated = @(Get-ChildItem (Join-Path $work 'Indirect/obj') -Recurse -File -Filter '*.g.cs' | Where-Object FullName -like '*Sundew.GetText.Generator*')
+    Assert (-not ($indirectGenerated | Where-Object Name -eq 'Texts.g.cs')) "no Texts.g.cs is generated for Indirect ($($indirectGenerated.Count) generated files)"
+
+    # 4. The catalog is embedded in App.dll under its relative path, and no satellite assembly is built.
+    $appOutput = Join-Path $work "App/bin/$Configuration/net10.0"
+    Assert (-not (Test-Path (Join-Path $appOutput 'da'))) 'App has no da/ satellite folder'
+    $appDll = Join-Path $appOutput 'App.dll'
+    $resources = pwsh -NoProfile -Command "[Reflection.Assembly]::LoadFile('$appDll').GetManifestResourceNames()"
+    if ($LASTEXITCODE -ne 0) {
+        throw "Package test failed: the resources of App.dll could not be read"
+    }
+
+    Assert (@($resources) -contains 'Sundew.GetText.Catalogs/Locales/da/App.mo') "App.dll embeds Sundew.GetText.Catalogs/Locales/da/App.mo ($($resources -join ', '))"
+    $embedded = pwsh -NoProfile -Command "`$s = [Reflection.Assembly]::LoadFile('$appDll').GetManifestResourceStream('Sundew.GetText.Catalogs/Locales/da/App.mo'); `$m = [IO.MemoryStream]::new(); `$s.CopyTo(`$m); [Convert]::ToBase64String(`$m.ToArray())"
+    Assert ($embedded -eq [Convert]::ToBase64String([IO.File]::ReadAllBytes($appMo))) 'the embedded App.mo is the one msgfmt compiled into obj'
+    $libDll = Join-Path $appOutput 'Lib.dll'
+    $libResources = pwsh -NoProfile -Command "[Reflection.Assembly]::LoadFile('$libDll').GetManifestResourceNames()"
+    Assert (@($libResources) -contains 'Sundew.GetText.Catalogs/Locales/da/Lib.mo') "Lib.dll embeds Sundew.GetText.Catalogs/Locales/da/Lib.mo ($($libResources -join ', '))"
+
+    # 4b. A broken .po fails the build with SGT2004 at its file and line, and leaves no .mo behind.
+    $broken = Join-Path $work 'AppBroken'
+    Copy-Item (Join-Path $work 'App') $broken -Recurse -Exclude 'bin', 'obj'
+    Remove-Item (Join-Path $broken 'bin'), (Join-Path $broken 'obj') -Recurse -Force -ErrorAction SilentlyContinue
+    Rename-Item (Join-Path $broken 'App.csproj') 'AppBroken.csproj'
+    $brokenPo = Join-Path $broken 'Locales/da/App.po'
+    $poText = [IO.File]::ReadAllText($brokenPo)
+    Assert ($poText.Contains('msgstr[1] "{count} filer"')) 'App.po has the plural to break'
+    [IO.File]::WriteAllText($brokenPo, $poText.Replace('msgstr[1] "{count} filer"', 'msgstr[1] "{amount} filer"'))
+    $brokenLine = ([IO.File]::ReadAllLines($brokenPo) | Select-String -SimpleMatch '{amount} filer').LineNumber
+    $brokenLog = Join-Path $e2e 'appbroken.log'
+    Write-Host '---- build AppBroken (a python-brace-format hole msgfmt -c rejects; expected to fail with SGT2004)'
+    dotnet build (Join-Path $broken 'AppBroken.csproj') -c $Configuration -nodeReuse:false --disable-build-servers @properties "-flp:logfile=$brokenLog;verbosity=normal" | Out-Null
+    $brokenExitCode = $LASTEXITCODE
+    $brokenText = Get-Content $brokenLog -Raw
+    Assert ($brokenExitCode -ne 0) "the AppBroken build fails (exit code $brokenExitCode)"
+    $sgt2004 = [regex]::Match($brokenText, 'App\.po\((\d+)(,\d+)?\): error SGT2004: msgfmt -c: ([^\r\n]+)')
+    Assert ($sgt2004.Success) "AppBroken reports error SGT2004 at App.po(<line>) ($($sgt2004.Value))"
+    Assert ([int]$sgt2004.Groups[1].Value -gt 0 -and [Math]::Abs([int]$sgt2004.Groups[1].Value - $brokenLine) -le 4) "the SGT2004 line $($sgt2004.Groups[1].Value) is at the broken entry (line $brokenLine)"
+    $brokenErrors = @([regex]::Matches($brokenText, 'error ([A-Z]+\d+)') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+    Assert (($brokenErrors -join ',') -eq 'SGT2004') "AppBroken has no other error ($($brokenErrors -join ', '))"
+    Assert (-not (Get-ChildItem (Join-Path $broken 'obj') -Recurse -File -Filter 'App.mo' -ErrorAction SilentlyContinue)) 'no App.mo is left in obj after the failed check'
+
+    # 4c. The edges of the build target, each in a library of its own: a folder name outside the ANSI code page, a .po outside the
+    # project on its own and with a Link, an error msgfmt splits over two lines, SGT2005, and the errors SGT2003, SGT2006, SGT2007, SGT2008
+    # and SGT2009.
+    $edges = Join-Path $work 'Edges'
+    $shared = Join-Path $work 'Shared'
+    $poHeader = "msgid `"`"`nmsgstr `"`"`n`"Language: da\n`"`n`"Content-Type: text/plain; charset=UTF-8\n`"`n`"Plural-Forms: nplurals=2; plural=(n != 1);\n`"`n`n"
+    $utf8 = [Text.UTF8Encoding]::new($false)
+    function New-Edges([string]$name, [string]$items) {
+        $folder = Join-Path $edges $name
+        New-Item -ItemType Directory -Force $folder | Out-Null
+        $project = @"
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Sundew.GetText" Version="`$(SundewGetTextVersion)" />
+    <PackageReference Include="Gettext.Tools" Version="1.0.0" PrivateAssets="all" />
+$items
+  </ItemGroup>
+</Project>
+"@
+        [IO.File]::WriteAllText((Join-Path $folder "$name.csproj"), $project, $utf8)
+        return $folder
+    }
+
+    function New-Po([string]$path, [string]$entries) {
+        New-Item -ItemType Directory -Force (Split-Path -Parent $path) | Out-Null
+        [IO.File]::WriteAllText($path, $poHeader + $entries, $utf8)
+    }
+
+    function Build-Edges([string]$name, [string[]]$extra = @()) {
+        $log = Join-Path $e2e "edges-$name.log"
+        Write-Host "---- build Edges/$name"
+        dotnet build (Join-Path $edges "$name/$name.csproj") -c $Configuration -nodeReuse:false --disable-build-servers @properties @extra "-flp:logfile=$log;verbosity=normal" | Out-Null
+        return [pscustomobject]@{ ExitCode = $LASTEXITCODE; Text = (Get-Content $log -Raw -Encoding utf8) }
+    }
+
+    function Get-Errors([string]$text) {
+        return (@([regex]::Matches($text, '(?:error|warning) ([A-Z]+\d+)') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique) -join ',')
+    }
+
+    $open = "msgid `"Open`"`nmsgstr `"Åbn`"`n"
+    New-Po (Join-Path $shared 'da/Shared.po') $open
+    New-Po (Join-Path $shared 'de/Shared.po') "msgid `"Open`"`nmsgstr `"Öffnen`"`n"
+
+    $folder = New-Edges 'Folders' "    <SundewGetTextPo Include=`"..\..\Shared\da\Shared.po`" Link=`"Locales\da\Shared.po`" />"
+    New-Po (Join-Path $folder 'Översættelser 翻訳/da/Folders.po') $open
+    $result = Build-Edges 'Folders'
+    Assert ($result.ExitCode -eq 0 -and (Get-Errors $result.Text) -eq '') "Edges/Folders builds without diagnostics ($(Get-Errors $result.Text))"
+    $foldersDll = Join-Path $folder "bin/$Configuration/net10.0/Folders.dll"
+    # Base64, so the names reach this process whatever the console code page.
+    $foldersResources = @(pwsh -NoProfile -Command "[Reflection.Assembly]::LoadFile('$foldersDll').GetManifestResourceNames() | ForEach-Object { [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(`$_)) }" | ForEach-Object { [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($_)) })
+    Assert ($foldersResources -contains 'Sundew.GetText.Catalogs/Översættelser 翻訳/da/Folders.mo') "a .po in a folder outside the ANSI code page is compiled and embedded ($($foldersResources -join ', '))"
+    Assert ($foldersResources -contains 'Sundew.GetText.Catalogs/Locales/da/Shared.mo') "a .po outside the project is embedded at its Link ($($foldersResources -join ', '))"
+
+    $folder = New-Edges 'Outside' "    <SundewGetTextPo Include=`"..\..\Shared\da\Shared.po`" />"
+    $result = Build-Edges 'Outside'
+    Assert ($result.ExitCode -eq 0 -and (Get-Errors $result.Text) -eq 'SGT2001') "a .po outside the project without a Link gives warning SGT2001 ($(Get-Errors $result.Text))"
+
+    $folder = New-Edges 'TwoNames' "    <SundewGetTextPo Include=`"..\..\Shared\da\Shared.po;..\..\Shared\de\Shared.po`" />"
+    $result = Build-Edges 'TwoNames'
+    Assert ($result.ExitCode -ne 0 -and (Get-Errors $result.Text) -eq 'SGT2008') "two .po embedded under one name give error SGT2008 ($(Get-Errors $result.Text))"
+
+    $folder = New-Edges 'BadLink' "    <SundewGetTextPo Include=`"..\..\Shared\da\Shared.po`" Link=`"..\Locales\da\Shared.po`" />"
+    $result = Build-Edges 'BadLink'
+    Assert ($result.ExitCode -ne 0 -and (Get-Errors $result.Text) -eq 'SGT2007') "a Link that goes up gives error SGT2007 ($(Get-Errors $result.Text))"
+
+    $folder = New-Edges 'NoTools' ''
+    New-Po (Join-Path $folder 'Locales/da/NoTools.po') $open
+    $result = Build-Edges 'NoTools' @('-p:GettextToolsDir=' + (Join-Path $e2e 'no-such-folder'))
+    Assert ($result.ExitCode -ne 0 -and (Get-Errors $result.Text) -eq 'SGT2003') "a GettextToolsDir that does not exist gives error SGT2003 ($(Get-Errors $result.Text))"
+
+    $folder = New-Edges 'TwoLines' ''
+    $twoLinesPo = Join-Path $folder 'Locales/da/TwoLines.po'
+    New-Po $twoLinesPo "msgid `"{0} file`"`nmsgid_plural `"{0} files`"`nmsgstr[0] `"{0} fil`"`nmsgstr[1] `"{0} filer`"`n"
+    [IO.File]::WriteAllText($twoLinesPo, [IO.File]::ReadAllText($twoLinesPo).Replace('nplurals=2; plural=(n != 1)', 'nplurals=3; plural=(n == 1 ? 0 : n == 2 ? 1 : 2)'), $utf8)
+    $result = Build-Edges 'TwoLines'
+    $twoLines = @([regex]::Matches($result.Text, 'TwoLines\.po\((\d+)\): error SGT2004: ([^\r\n\[]+)') | ForEach-Object { $_.Groups[1].Value + ': ' + $_.Groups[2].Value.Trim() } | Sort-Object -Unique)
+    Assert ($result.ExitCode -ne 0 -and $twoLines.Count -eq 1 -and $twoLines[0] -match '^9: .*nplurals = 3.*only 2 plural forms \(see also line 2\)$') "an error msgfmt writes over two lines is one SGT2004 at the entry ($($twoLines -join ' | '))"
+
+    $folder = New-Edges 'Shadow' "    <SundewGetTextCatalog Include=`"Locales\**\*.mo`" />"
+    New-Po (Join-Path $folder 'Locales/da/Shadow.po') $open
+    Copy-Item (Join-Path $edges "Folders/obj/$Configuration/net10.0/SundewGetText/Locales/da/Shared.mo") (Join-Path $folder 'Locales/da/Shadow.mo')
+    $result = Build-Edges 'Shadow'
+    Assert ($result.ExitCode -eq 0 -and (Get-Errors $result.Text) -eq 'SGT2005') "a committed .mo that a .po also compiles gives warning SGT2005 ($(Get-Errors $result.Text))"
+
+    $result = Build-Edges 'Shadow' @('-p:SundewGetTextPoCatalogs=Embed')
+    Assert ($result.ExitCode -ne 0 -and (Get-Errors $result.Text) -eq 'SGT2006') "SundewGetTextPoCatalogs=Embed gives error SGT2006 ($(Get-Errors $result.Text))"
+
+    # A .po that does not exist (a typo in the item) or cannot be read (locked by another process) is SGT2009 at once; msgfmt, which waits
+    # on stdin until it is closed, is not started (it used to wait for its 300 second timeout and then report SGT2004).
+    $folder = New-Edges 'Missing' "    <SundewGetTextPo Include=`"Locales\da\Missing.po`" />"
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    $result = Build-Edges 'Missing'
+    $watch.Stop()
+    Assert ($result.ExitCode -ne 0 -and (Get-Errors $result.Text) -eq 'SGT2009') "a .po that does not exist gives error SGT2009 ($(Get-Errors $result.Text))"
+    Assert ($result.Text -match "Missing\.po\s*: error SGT2009: The catalog '[^']*Missing\.po' does not exist") "SGT2009 says the catalog does not exist, at the .po ($([regex]::Match($result.Text, 'error SGT2009: [^\r\n]+').Value))"
+    Assert ($watch.Elapsed.TotalSeconds -lt 120) "the build with a missing .po fails fast ($([int]$watch.Elapsed.TotalSeconds) s, msgfmt's timeout is 300 s)"
+
+    $folder = New-Edges 'FolderPo' "    <SundewGetTextPo Include=`"Locales\da\FolderPo.po`" />"
+    New-Item -ItemType Directory -Force (Join-Path $folder 'Locales/da/FolderPo.po') | Out-Null
+    $result = Build-Edges 'FolderPo'
+    Assert ($result.ExitCode -ne 0 -and (Get-Errors $result.Text) -eq 'SGT2009') "a SundewGetTextPo that names a folder gives error SGT2009 ($(Get-Errors $result.Text))"
+    Assert ($result.Text -match "FolderPo\.po\s*: error SGT2009: The catalog '[^']*FolderPo\.po' is a folder, not a \.po file") "SGT2009 says the catalog is a folder, at the item's path ($([regex]::Match($result.Text, 'error SGT2009: [^\r\n]+').Value))"
+
+    # Locked: built once, so a .mo exists; then the .po changes and is locked: SGT2009, and the stale .mo is deleted, not embedded.
+    $folder = New-Edges 'Locked' ''
+    $lockedPo = Join-Path $folder 'Locales/da/Locked.po'
+    $lockedMo = Join-Path $folder "obj/$Configuration/net10.0/SundewGetText/Locales/da/Locked.mo"
+    New-Po $lockedPo $open
+    $result = Build-Edges 'Locked'
+    Assert ($result.ExitCode -eq 0 -and (Get-Errors $result.Text) -eq '' -and (Test-Path $lockedMo)) "Edges/Locked builds its .mo while the .po can be read ($(Get-Errors $result.Text))"
+    (Get-Item $lockedPo).LastWriteTimeUtc = [DateTime]::UtcNow.AddMinutes(1)
+    $lock = [IO.File]::Open($lockedPo, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::None)
+    try {
+        $watch = [Diagnostics.Stopwatch]::StartNew()
+        $result = Build-Edges 'Locked'
+        $watch.Stop()
+    }
+    finally {
+        $lock.Dispose()
+    }
+
+    Assert ($result.ExitCode -ne 0 -and (Get-Errors $result.Text) -eq 'SGT2009') "a .po that cannot be read gives error SGT2009 ($(Get-Errors $result.Text))"
+    Assert ($result.Text -match "Locked\.po\s*: error SGT2009: The catalog '[^']*Locked\.po' cannot be read: \S") "SGT2009 says the catalog cannot be read and why, at the .po ($([regex]::Match($result.Text, 'error SGT2009: [^\r\n]+').Value))"
+    Assert ($watch.Elapsed.TotalSeconds -lt 120) "the build with a locked .po fails fast ($([int]$watch.Elapsed.TotalSeconds) s)"
+    Assert (-not (Test-Path $lockedMo)) 'the stale .mo of a .po that cannot be read is deleted'
+    $result = Build-Edges 'Locked'
+    Assert ($result.ExitCode -eq 0 -and (Get-Errors $result.Text) -eq '' -and (Test-Path $lockedMo)) "once the .po can be read again, the next build compiles it ($(Get-Errors $result.Text))"
+    Write-Host "Package test passed: Sundew.GetText $version ($Configuration)"
+}
+catch {
+    Write-Host $_ -ForegroundColor Red
+    $exitCode = 1
+}
+finally {
+    # 6. Clean up: artifacts/e2e and anything this run put in the Local-SPP feed.
+    if (-not $Keep -and (Test-Path $e2e)) {
+        Remove-Item $e2e -Recurse -Force -ErrorAction Continue
+        $artifacts = Split-Path -Parent $e2e
+        if ((Test-Path $artifacts) -and -not (Get-ChildItem $artifacts -Force)) {
+            Remove-Item $artifacts -Force
+        }
+    }
+
+    foreach ($file in Get-SppFiles) {
+        if ($sppBefore -notcontains $file) {
+            Remove-Item $file -Force
+            $folder = Split-Path -Parent $file
+            if (-not (Get-ChildItem $folder -Force)) {
+                Remove-Item $folder -Force
+            }
+        }
+    }
+}
+
+exit $exitCode

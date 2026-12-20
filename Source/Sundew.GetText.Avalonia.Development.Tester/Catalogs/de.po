@@ -1,0 +1,239 @@
+# German catalog of Sundew.GetText.Avalonia.Development.Tester (domain Sundew.GetText.Avalonia.Development.Tester).
+# Kept in step with the .pot by sgx update; compiled by the build (GNU gettext msgfmt -c) into obj and embedded. Named holes are python-brace-format; the Danish texts reorder them.
+msgid ""
+msgstr ""
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-19 00:00+0000\n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: ../App.axaml:16 ../App.axaml:26
+msgid "App hint"
+msgstr "App-Hinweis"
+
+#: ../Leak/LeakControl.axaml:29 ../Views/ValuesView.axaml:30
+#, csharp-format
+msgid "Balance: {0:N2}"
+msgstr "Kontostand: {0:N2}"
+
+#: ../Views/ValuesView.axaml:36 ../Views/ValuesView.axaml:39
+#, csharp-format
+msgid "Balance: {0:N2} on {1:d}"
+msgstr "Kontostand: {0:N2} am {1:d}"
+
+#: ../Views/TemplatesView.axaml:38
+msgid "Busy"
+msgstr "Beschäftigt"
+
+#: ../Views/TextsView.axaml:29 ../Views/TextsView.axaml:40
+#: ../Views/TextsView.axaml:45
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: ../Views/ValuesView.axaml:69
+msgid "No count yet"
+msgstr "Noch keine Anzahl"
+
+#: ../Views/TextsView.axaml:36
+msgid "Notes"
+msgstr "Notizen"
+
+#: ../Leak/LeakControl.axaml:30 ../Views/TextsView.axaml:13
+#: ../Views/TextsView.axaml:49 ../Views/ValuesView.axaml:67
+msgid "Open"
+msgstr "Öffnen"
+
+#: ../Leak/LeakControl.axaml:24 ../Views/TextsView.axaml:11
+msgid "Open file"
+msgstr "Datei öffnen"
+
+#: ../Views/TemplatesView.axaml:35
+msgid "Ready"
+msgstr "Bereit"
+
+#: ../Views/TemplatesView.axaml:31 ../Views/TextsView.axaml:25
+msgid "Save"
+msgstr "Speichern"
+
+#: ../Views/TextsView.axaml:25 ../Views/TextsView.axaml:33
+msgid "Save the document"
+msgstr "Dokument speichern"
+
+#: ../Views/TextsView.axaml:33
+msgid "Search"
+msgstr "Suchen"
+
+#: ../Views/TextsView.axaml:33
+msgid "Search box"
+msgstr "Suchfeld"
+
+#: ../Leak/LeakControl.axaml:33 ../Views/TextsView.axaml:18
+msgid "Signed in as"
+msgstr "Angemeldet als"
+
+#: ../Views/ValuesView.axaml:29 ../Views/ValuesView.axaml:33
+#, python-brace-format
+msgid "Signed in as {0}"
+msgstr "Angemeldet als {0}"
+
+#: ../Views/ValuesView.axaml:19
+#, python-brace-format
+msgid "Status: {0}"
+msgstr "Zustand: {0}"
+
+#: ../../Sundew.GetText.Avalonia.Development.SampleLibrary/LibraryControl.axaml:18
+#: ../Views/TextsView.axaml:35
+msgid "Summary"
+msgstr "Zusammenfassung"
+
+#: ../Leak/LeakControl.axaml:12 ../Views/TemplatesView.axaml:14
+#: ../Views/TemplatesView.axaml:18
+msgid "Template text"
+msgstr "Vorlagentext"
+
+#: ../MainWindow.axaml:6
+msgid "Tester window"
+msgstr "Testfenster"
+
+#: ../Views/ValuesView.axaml:31
+#, fuzzy, csharp-format
+#| msgid "Balance: {0:N2}"
+msgid "Total: {0:N2}"
+msgstr "Kontostand: {0:N2}"
+
+#: ../Views/TemplatesView.axaml:67
+msgid "Unnamed"
+msgstr "Unbenannt"
+
+#: ../Leak/LeakControl.axaml:27 ../Views/ValuesView.axaml:9
+#: ../Views/ValuesView.axaml:12 ../Views/ValuesView.axaml:13
+#: ../Views/ValuesView.axaml:69
+#, python-brace-format
+msgid "{0} file"
+msgid_plural "{0} files"
+msgstr[0] "{0} Datei"
+msgstr[1] "{0} Dateien"
+
+#: ../Views/ValuesView.axaml:34 ../Views/ValuesView.axaml:35
+#: ../Views/ValuesView.axaml:59
+#, csharp-format
+msgid "{0} has {1:N2}"
+msgstr "{0} hat {1:N2}"
+
+#: ../Views/ValuesView.axaml:32
+#, python-brace-format
+msgid "{0} is signed in"
+msgstr "{0} ist angemeldet"
+
+#: ../Views/ValuesView.axaml:67
+#, python-brace-format
+msgid "{0}: {1}"
+msgstr ""
+
+#: ../Views/ValuesView.axaml:11
+#, python-brace-format
+msgid "{Count} file"
+msgid_plural "{Count} files"
+msgstr[0] "{Count} Datei"
+msgstr[1] "{Count} Dateien"
+
+#: ../Views/ValuesView.axaml:65
+#, fuzzy, python-brace-format
+#| msgid "{Count} file"
+#| msgid_plural "{Count} files"
+msgid "{Done} files"
+msgstr "{Count} Datei"
+
+#: ../Views/TemplatesView.axaml:45 ../Views/ValuesView.axaml:10
+#, python-brace-format
+msgid "{Done} of {Total} file"
+msgid_plural "{Done} of {Total} files"
+msgstr[0] "{Done} von {Total} Datei"
+msgstr[1] "{Done} von {Total} Dateien"
+
+#: ../Leak/LeakControl.axaml:19 ../Leak/LeakControl.axaml:26
+#: ../Views/TemplatesView.axaml:15 ../Views/TemplatesView.axaml:42
+#: ../Views/ValuesView.axaml:46 ../Views/ValuesView.axaml:47
+#: ../Views/ValuesView.axaml:48
+#, python-brace-format
+msgid "{Done} of {Total} files"
+msgstr "{Done} von {Total} Dateien"
+
+#: ../Views/TemplatesView.axaml:68
+#, python-brace-format
+msgid "{Name} row"
+msgstr "Zeile {Name}"
+
+#: ../Views/ValuesView.axaml:14
+#, fuzzy, python-brace-format
+#| msgid "{Count} file"
+#| msgid_plural "{Count} files"
+msgid "{NullableCount} file"
+msgid_plural "{NullableCount} files"
+msgstr[0] "{NullableCount} Datei"
+msgstr[1] "{NullableCount} Dateien"
+
+#: ../Views/TemplatesView.axaml:17
+#, python-brace-format
+msgid "{Tag} tag"
+msgstr "Etikett {Tag}"
+
+#: ../Views/ValuesView.axaml:49 ../Views/ValuesView.axaml:52
+#, python-brace-format
+msgid "{Who} signed in"
+msgstr "{Who} hat sich angemeldet"
+
+#: ../Views/ValuesView.axaml:15
+#, python-brace-format
+msgctxt "Disk"
+msgid "{0} file"
+msgid_plural "{0} files"
+msgstr[0] "{0} Plattendatei"
+msgstr[1] "{0} Plattendateien"
+
+#: ../Views/TextsView.axaml:15 ../Views/TextsView.axaml:26
+msgctxt "Door"
+msgid "Open"
+msgstr "Aufschließen"
+
+#: ../ViewModels/JobStatus.cs:24
+msgctxt "JobStatus"
+msgid "Done"
+msgstr "Fertig"
+
+#: ../ViewModels/JobStatus.cs:17
+msgctxt "JobStatus"
+msgid "Idle"
+msgstr "Untätig"
+
+#: ../ViewModels/JobStatus.cs:21
+msgctxt "JobStatus"
+msgid "In progress"
+msgstr "In Arbeit"
+
+#: ../Leak/LeakControl.axaml:25 ../Views/TextsView.axaml:14
+#: ../Views/TextsView.axaml:23 ../Views/TextsView.axaml:50
+msgctxt "Menu"
+msgid "Open"
+msgstr "Öffnen (Menü)"
+
+#: ../ViewModels/JobStatus.cs:24
+msgctxt "Short"
+msgid "Done"
+msgstr "Erledigt"
+
+#: ../ViewModels/JobStatus.cs:17
+#, fuzzy
+#| msgctxt "JobStatus"
+#| msgid "Idle"
+msgctxt "Short"
+msgid "Idle"
+msgstr "Untätig"
+
+#: ../ViewModels/JobStatus.cs:21
+msgctxt "Short"
+msgid "In progress"
+msgstr "Läuft"

@@ -1,0 +1,53 @@
+<Solution>
+  <Folder Name="/Build/">
+    <File Path="../.github/dependabot.yml" />
+    <File Path="../.github/workflows/dotnet.yml" />
+    <File Path="../LICENSE" />
+    <File Path="../README.md" />
+    <File Path=".editorconfig" />
+    <File Path="Build/stylecop.json" />
+    <File Path="Build/Test-Package.ps1" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Build.targets" />
+    <File Path="Directory.Packages.props" />
+    <File Path="global.json" />
+    <File Path="NuGet.config" />
+  </Folder>
+  <Folder Name="/Build/Development/">
+    <File Path="Build/Development/stylecop.json" />
+  </Folder>
+  <Project Path="Sundew.GetText/Sundew.GetText.csproj" />
+  <Project Path="Sundew.GetText.Tests/Sundew.GetText.Tests.csproj" />
+  <Project Path="Sundew.GetText.Generator/Sundew.GetText.Generator.csproj" />
+  <Project Path="Sundew.GetText.Generator.Tests/Sundew.GetText.Generator.Tests.csproj" />
+  <Project Path="Sundew.GetText.BuildTask/Sundew.GetText.BuildTask.csproj" />
+  <Project Path="Sundew.GetText.BuildTask.Tests/Sundew.GetText.BuildTask.Tests.csproj" />
+  <Project Path="Sundew.GetText.Development.SampleLibrary/Sundew.GetText.Development.SampleLibrary.csproj" />
+  <Project Path="Sundew.GetText.Development.AotTester/Sundew.GetText.Development.AotTester.csproj" />
+  <Project Path="Sundew.GetText.Extractor/Sundew.GetText.Extractor.csproj" />
+  <Project Path="Sundew.GetText.Extractor.Tests/Sundew.GetText.Extractor.Tests.csproj" />
+  <Project Path="Sundew.GetText.Extractor.Development.Sample/Sundew.GetText.Extractor.Development.Sample.csproj" />
+  <Project Path="Sundew.GetText.WinUI/Sundew.GetText.WinUI.csproj" />
+  <Project Path="Sundew.GetText.WinUI.Tests/Sundew.GetText.WinUI.Tests.csproj" />
+  <Project Path="Sundew.GetText.WinUI.Generator/Sundew.GetText.WinUI.Generator.csproj" />
+  <Project Path="Sundew.GetText.WinUI.Generator.Tests/Sundew.GetText.WinUI.Generator.Tests.csproj" />
+  <Project Path="Sundew.GetText.WinUI.Development.SampleLibrary/Sundew.GetText.WinUI.Development.SampleLibrary.csproj" />
+  <Project Path="Sundew.GetText.WinUI.Development.SampleLibraryWithoutGenerator/Sundew.GetText.WinUI.Development.SampleLibraryWithoutGenerator.csproj" />
+  <Project Path="Sundew.GetText.WinUI.Development.Tester/Sundew.GetText.WinUI.Development.Tester.csproj">
+    <Platform Project="x64" />
+  </Project>
+  <Project Path="Sundew.GetText.Wpf/Sundew.GetText.Wpf.csproj" />
+  <Project Path="Sundew.GetText.Wpf.Tests/Sundew.GetText.Wpf.Tests.csproj" />
+  <Project Path="Sundew.GetText.Wpf.Generator/Sundew.GetText.Wpf.Generator.csproj" />
+  <Project Path="Sundew.GetText.Wpf.Generator.Tests/Sundew.GetText.Wpf.Generator.Tests.csproj" />
+  <Project Path="Sundew.GetText.Wpf.Development.SampleLibrary/Sundew.GetText.Wpf.Development.SampleLibrary.csproj" />
+  <Project Path="Sundew.GetText.Wpf.Development.SampleLibraryWithoutGenerator/Sundew.GetText.Wpf.Development.SampleLibraryWithoutGenerator.csproj" />
+  <Project Path="Sundew.GetText.Wpf.Development.Tester/Sundew.GetText.Wpf.Development.Tester.csproj" />
+  <Project Path="Sundew.GetText.Avalonia/Sundew.GetText.Avalonia.csproj" />
+  <Project Path="Sundew.GetText.Avalonia.Tests/Sundew.GetText.Avalonia.Tests.csproj" />
+  <Project Path="Sundew.GetText.Avalonia.Generator/Sundew.GetText.Avalonia.Generator.csproj" />
+  <Project Path="Sundew.GetText.Avalonia.Generator.Tests/Sundew.GetText.Avalonia.Generator.Tests.csproj" />
+  <Project Path="Sundew.GetText.Avalonia.Development.SampleLibrary/Sundew.GetText.Avalonia.Development.SampleLibrary.csproj" />
+  <Project Path="Sundew.GetText.Avalonia.Development.SampleLibraryWithoutGenerator/Sundew.GetText.Avalonia.Development.SampleLibraryWithoutGenerator.csproj" />
+  <Project Path="Sundew.GetText.Avalonia.Development.Tester/Sundew.GetText.Avalonia.Development.Tester.csproj" />
+</Solution>

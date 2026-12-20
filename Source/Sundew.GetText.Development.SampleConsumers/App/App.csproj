@@ -1,0 +1,23 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>App</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Sundew.GetText" Version="$(SundewGetTextVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Lib\Lib.csproj" />
+    <ProjectReference Include="..\LibNoPolySharp\LibNoPolySharp.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- msgfmt for the build, which compiles Locales\da\App.po (kept by sgx) into obj and embeds it as Sundew.GetText.Catalogs/Locales/da/App.mo. -->
+    <PackageReference Include="Gettext.Tools" Version="1.0.0" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

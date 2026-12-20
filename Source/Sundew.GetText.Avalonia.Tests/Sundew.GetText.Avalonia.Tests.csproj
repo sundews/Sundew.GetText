@@ -1,0 +1,25 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <!-- Compiled bindings, as Avalonia's templates and the NativeAOT tester use them; x:DataType is in scope in every view. -->
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <!-- Generated enum texts (domain Sundew.GetText.Avalonia.Tests), as a direct package consumer gets them. -->
+    <UseSundewGetTextGenerator>true</UseSundewGetTextGenerator>
+    <!-- The Avalonia generator on the compiled XAML of Views/, as a package consumer gets it: the application domain and the XAML checks. -->
+    <UseSundewGetTextAvaloniaGenerator>true</UseSundewGetTextAvaloniaGenerator>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Headless" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <ProjectReference Include="..\Sundew.GetText\Sundew.GetText.csproj" />
+    <ProjectReference Include="..\Sundew.GetText.Avalonia\Sundew.GetText.Avalonia.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Sundew.GetText.Tests\Infrastructure\DictionaryCatalogSource.cs" Link="Infrastructure\DictionaryCatalogSource.cs" />
+    <Compile Include="..\Sundew.GetText.Tests\Infrastructure\TraceRecorder.cs" Link="Infrastructure\TraceRecorder.cs" />
+  </ItemGroup>
+
+</Project>

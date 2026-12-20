@@ -1,0 +1,33 @@
+# Header comment
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: T\n"
+"POT-Creation-Date: 2026-01-03 10:00+0000\n"
+"Language: da\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n==2 ? 1 : 2);\n"
+
+#
+#  two spaces
+#translator no space
+#: old.cs:9
+msgid "Was singular now plural {n}"
+msgstr "Var ental {n}"
+
+#: c.cs:1
+#, python-brace-format
+msgid "{n} item"
+msgid_plural "{n} items"
+msgstr[0] "{n} ting"
+msgstr[1] ""
+msgstr[2] "{n} tinge"
+
+#, fuzzy
+#~| msgid "Older"
+#~ msgid "Old obsolete"
+#~ msgstr "Gammel"
+
+#~ msgctxt "Menu"
+#~ msgid "Obsolete with ctx"
+#~ msgstr "X"

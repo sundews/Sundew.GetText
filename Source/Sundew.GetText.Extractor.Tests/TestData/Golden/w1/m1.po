@@ -1,0 +1,120 @@
+# Danish translation.
+# Copyright (C) 2026
+# Translator <t@example.com>, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Tester\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-19 10:00+0000\n"
+"PO-Revision-Date: 2026-12-13 10:00+0100\n"
+"Last-Translator: Translator <t@example.com>\n"
+"Language-Team: Danish\n"
+"Language: da\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+# translator comment kept
+#. A translator note extracted from code that is quite long and goes well beyond the seventy-nine column limit of the file
+#: Views/MainWindow.xaml:12 Views/MainWindow.xaml:13 Views/MainWindow.xaml:14
+#: Views/MainWindow.xaml:15 Views/SomeOther/Folder/Deep/File.cs:1234
+#, fuzzy, python-brace-format
+#| msgid ""
+#| "This is a fairly long message with {done} of {total} files that should be "
+#| "wrapped by msgmerge at seventy columns"
+msgid ""
+"This is a fairly long message with {done} of {total} files that should be "
+"wrapped by msgmerge at seventy-nine columns"
+msgstr ""
+"Dette er en ret lang besked med {done} af {total} filer som skal ombrydes af "
+"msgmerge ved halvfjerds kolonner"
+
+#: a.cs:1
+msgid ""
+"Line one\n"
+"Line two\n"
+"Line three"
+msgstr ""
+"Linje et\n"
+"Linje to\n"
+"Linje tre"
+
+#: a.cs:2
+msgid "Ends with newline\n"
+msgstr ""
+
+#: a.cs:3
+msgid "Tab\there and \"quotes\" and back\\slash and bell\a"
+msgstr ""
+
+#: a.cs:4
+msgid ""
+"Unicode: æøå ÆØÅ 日本語のテキスト 😀 and some more words to make this line "
+"longer than the limit"
+msgstr ""
+
+#: a.cs:5
+msgid "Averyveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryverylongwordwithoutspaces"
+msgstr ""
+
+#: a.cs:6
+msgctxt "Menu"
+msgid "Open"
+msgstr "Åbn"
+
+#: a.cs:7
+#, fuzzy, python-brace-format
+#| msgid "{0} file"
+#| msgid_plural "{0} files"
+msgid "{count} file"
+msgid_plural "{count} files"
+msgstr[0] "{0} fil"
+msgstr[1] "{0} filer"
+
+#: a.cs:8
+#, fuzzy
+#| msgid "Pause sync"
+msgid "Pause syncing"
+msgstr "Sæt synkronisering på pause"
+
+#: a.cs:9
+#, fuzzy, python-brace-format
+#| msgid "Could not connect to the server {name}."
+msgid "Could not reach the server {name}."
+msgstr "Kunne ikke forbinde til serveren {name}."
+
+#: a.cs:10
+msgid "Brace {{literal}} and {} and \\n literal"
+msgstr ""
+
+#: a.cs:11
+msgid ""
+"Exactly seventy-seven characters long text so we see the boundary, ok ok ok."
+msgstr ""
+
+#: a.cs:12
+msgid ""
+"Comma, separated, words, everywhere, with, commas, and, more, words, until, "
+"the, limit, x"
+msgstr ""
+
+#: a.cs:13
+msgid ""
+"Slash/separated/path/like/text/that/goes/on/and/on/for/a/while/to/exceed/the/"
+"column/limit"
+msgstr ""
+
+#: a.cs:14
+msgid ""
+"Hyphen-separated-words-that-go-on-and-on-for-a-while-to-exceed-the-column-"
+"limit-here"
+msgstr ""
+
+#~ msgid ""
+#~ "Removed entirely and this one is a long line that must wrap when it "
+#~ "becomes obsolete in the output"
+#~ msgstr ""
+#~ "Fjernet helt og denne er en lang linje som skal ombrydes når den bliver "
+#~ "forældet i outputtet"

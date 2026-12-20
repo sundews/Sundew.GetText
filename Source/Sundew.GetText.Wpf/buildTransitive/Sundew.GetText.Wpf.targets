@@ -1,0 +1,20 @@
+﻿<Project>
+  <!--
+    Gives the Sundew.GetText.Wpf generator the project's XAML files as AdditionalFiles.
+    Done in a target, not at evaluation, so the order of imports does not matter. Files already in AdditionalFiles are not added twice.
+    No metadata: the generator needs only the text (OutputType tells it an application), an analyzer config cuts a value at ';', which
+    every pack URI has, and the run time reads the domain from the URI itself.
+  -->
+  <Target Name="SundewGetTextAddXamlAdditionalFiles"
+          BeforeTargets="GenerateMSBuildEditorConfigFileShouldRun;MarkupCompilePass1;CoreCompile"
+          Condition="'$(SundewGetTextXaml)' != 'false'">
+    <ItemGroup>
+      <_SundewGetTextXaml Include="@(Page)" Condition="'%(Extension)' == '.xaml'" />
+      <_SundewGetTextXaml Include="@(ApplicationDefinition)" Condition="'%(Extension)' == '.xaml'" />
+      <_SundewGetTextXaml Remove="@(AdditionalFiles)" />
+      <AdditionalFiles Include="@(_SundewGetTextXaml)" />
+      <_SundewGetTextXaml Remove="@(_SundewGetTextXaml)" />
+    </ItemGroup>
+    <Message Importance="low" Text="Sundew.GetText: XAML files for the WPF generator in $(MSBuildProjectName)" />
+  </Target>
+</Project>

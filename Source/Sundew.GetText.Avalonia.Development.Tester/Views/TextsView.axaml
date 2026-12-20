@@ -1,0 +1,60 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sgt="https://github.com/sundews/Sundew.GetText"
+             xmlns:vm="using:Sundew.GetText.Avalonia.Development.Tester.ViewModels"
+             xmlns:controls="using:Sundew.GetText.Avalonia.Development.Tester.Controls"
+             xmlns:lib="using:Sundew.GetText.Avalonia.Development.SampleLibrary"
+             x:Class="Sundew.GetText.Avalonia.Development.Tester.Views.TextsView"
+             x:DataType="vm:MainViewModel">
+  <StackPanel>
+    <!-- A1: plain text. -->
+    <TextBlock Name="OpenFile" Text="{sgt:Localize 'Open file'}" />
+    <!-- A2: contexts. -->
+    <TextBlock Name="OpenPlain" Text="{sgt:Localize Open}" />
+    <TextBlock Name="OpenMenu" Text="{sgt:Localize Open, Context=Menu}" />
+    <TextBlock Name="OpenDoor" Text="{sgt:Localize Open, Context=Door}" />
+    <!-- A3: Run inside a TextBlock. -->
+    <TextBlock Name="RunHost">
+      <Run Name="SignedInRun" Text="{sgt:Localize 'Signed in as'}" />
+      <Run Text="{Binding UserName}" FontWeight="Bold" />
+    </TextBlock>
+    <!-- A9: the plan's MenuItem and Button forms (Header and Content are typed object). -->
+    <Menu>
+      <MenuItem Name="OpenMenuItem" Header="{sgt:Localize Open, Context=Menu}" />
+    </Menu>
+    <Button Name="SaveButton" Content="{sgt:Localize Save}" ToolTip.Tip="{sgt:Localize 'Save the document'}" />
+    <Button Name="DoorButton" Content="{sgt:Localize Open, Context=Door}" />
+    <Button Name="CancelButton">
+      <Button.Content>
+        <sgt:LocalizeExtension Text="Cancel" />
+      </Button.Content>
+    </Button>
+    <!-- A4: attached AutomationProperties.Name and ToolTip.Tip; A10: PlaceholderText (the plan's Watermark is obsolete in Avalonia 12). -->
+    <TextBox Name="SearchBox" AutomationProperties.Name="{sgt:Localize 'Search box'}" ToolTip.Tip="{sgt:Localize 'Save the document'}" PlaceholderText="{sgt:Localize Search}" />
+    <!-- A5: own control; A6: library control with the app's text (D3: its template shows the library's footer). -->
+    <controls:Card Name="OwnCard" Title="{sgt:Localize Summary}" />
+    <lib:LibraryCard Name="LibraryCard" Title="{sgt:Localize Notes}" />
+    <!-- E1, E2: element syntax with both class names. -->
+    <TextBlock Name="ElementLong">
+      <TextBlock.Text>
+        <sgt:LocalizeExtension Text="Cancel" />
+      </TextBlock.Text>
+    </TextBlock>
+    <TextBlock Name="ElementShort">
+      <TextBlock.Text>
+        <sgt:Localize Text="Cancel" />
+      </TextBlock.Text>
+    </TextBlock>
+    <!-- B1, B2: {Binding Source={sgt:Localize}} (decision 20). -->
+    <TextBlock Name="SourceBlock" Text="{Binding Source={sgt:Localize Open}}" />
+    <TextBox Name="SourceBox" Text="{Binding Source={sgt:Localize Open, Context=Menu}}" />
+    <!-- D6b: Domain= in app XAML. -->
+    <TextBlock Name="DomainOverride" Text="{sgt:Localize Summary, Domain=Sundew.GetText.Avalonia.Development.SampleLibrary}" />
+    <!-- R2: a domain whose catalogs are registered late. -->
+    <TextBlock Name="LateText" Text="{sgt:Localize 'Late text', Domain=Sundew.GetText.Avalonia.Development.Tester.Late}" />
+    <TextBlock Name="LateNamed" Text="{sgt:Localize '{}{UserName} is late', {Binding UserName}, Domain=Sundew.GetText.Avalonia.Development.Tester.Late}" />
+    <!-- S6: a ControlTheme of App.axaml; S7: a style of App.axaml. -->
+    <TextBlock Name="AppHint" Theme="{StaticResource AppHintTheme}" />
+    <TextBlock Name="AppStyled" Classes="appHint" />
+  </StackPanel>
+</UserControl>

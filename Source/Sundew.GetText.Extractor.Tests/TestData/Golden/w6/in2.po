@@ -1,0 +1,27 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgctxt "emojiW"
+msgid "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 😀 tail"
+msgstr ""
+
+msgctxt "combW"
+msgid "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx éééééé tail tail"
+msgstr ""
+
+msgctxt "ambig"
+msgid "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx ±±±±±± tail"
+msgstr ""
+
+msgctxt "hangul"
+msgid "한국어한국어한국어한국어한국어한국어한국어한국어한국어한국어한국어한국어한국어한국어한국어한국어한국어한국어한국어한국어한국어한국어한국어한국어한국어한국어한국어한국어한국어한국어"
+msgstr ""
+
+msgctxt "fullwidthpunct"
+msgid "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 「quoted」 tail"
+msgstr ""
+
+msgctxt "cjkpunct"
+msgid "日本語、日本語。日本語、日本語。日本語、日本語。日本語、日本語。日本語、日本語。日本語、日本語。日本語、日本語。日本語、日本語。日本語、日本語。日本語、日本語。日本語、日本語。日本語、日本語。"
+msgstr ""

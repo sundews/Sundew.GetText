@@ -1,0 +1,17 @@
+﻿<UserControl x:Class="Sundew.GetText.WinUI.Development.Tester.Pages.RecyclePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:sgt="using:Sundew.GetText"
+    xmlns:vm="using:Sundew.GetText.WinUI.Development.Tester.ViewModels">
+    <!-- D2: a ListView that recycles its containers; its ItemsSource is replaced while the checks scroll. -->
+    <ListView x:Name="PairList" Height="160">
+        <ListView.ItemTemplate>
+            <DataTemplate x:DataType="vm:Pair">
+                <TextBlock Tag="D2"
+                           Text="{sgt:Localize Text='\{Done} of {Total} files'}"
+                           sgt:Localizations.Argument0="{x:Bind Total}"
+                           sgt:Localizations.Argument1="{x:Bind Done}" />
+            </DataTemplate>
+        </ListView.ItemTemplate>
+    </ListView>
+</UserControl>

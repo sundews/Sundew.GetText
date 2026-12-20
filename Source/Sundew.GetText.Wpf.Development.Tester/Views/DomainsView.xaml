@@ -1,0 +1,16 @@
+﻿<UserControl x:Class="Sundew.GetText.Wpf.Development.Tester.Views.DomainsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:lib="clr-namespace:Sundew.GetText.Wpf.Development.SampleLibrary;assembly=Sundew.GetText.Wpf.Development.SampleLibrary"
+             xmlns:raw="clr-namespace:Sundew.GetText.Wpf.Development.SampleLibraryWithoutGenerator;assembly=Sundew.GetText.Wpf.Development.SampleLibraryWithoutGenerator">
+    <StackPanel>
+        <!-- D1, D6a, D7: a UserControl of the library with the generator. -->
+        <lib:LibraryControl x:Name="LibraryControl" />
+        <!-- D2: the library's style from its ResourceDictionary, merged in App.xaml. -->
+        <TextBlock x:Name="LibraryHint" Style="{StaticResource LibraryHintStyle}" />
+        <!-- D4, D7: a UserControl of the library without the generator. -->
+        <raw:RawControl x:Name="RawControl" />
+        <!-- D5: a templated control of the library without the generator (Generic.xaml). -->
+        <raw:RawCard x:Name="RawCard" />
+    </StackPanel>
+</UserControl>

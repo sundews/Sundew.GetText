@@ -1,0 +1,71 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sgt="https://github.com/sundews/Sundew.GetText"
+             xmlns:vm="using:Sundew.GetText.Avalonia.Development.Tester.ViewModels"
+             x:Class="Sundew.GetText.Avalonia.Development.Tester.Views.ValuesView"
+             x:DataType="vm:MainViewModel">
+  <StackPanel>
+    <!-- P: plurals. -->
+    <TextBlock Name="Plural" Text="{sgt:Plural '{}{0} file', '{}{0} files', Count={Binding FileCount}}" />
+    <TextBlock Name="PluralByName" Text="{sgt:Plural '{}{Done} of {Total} file', '{}{Done} of {Total} files', {Binding Done}, {Binding Total}, Count=Total}" />
+    <TextBlock Name="PluralOnlyArgument" Text="{sgt:Plural '{}{Count} file', '{}{Count} files', {Binding Count}}" />
+    <TextBlock Name="PluralConstant" Text="{sgt:Plural '{}{0} file', '{}{0} files', Count=2}" />
+    <TextBlock Name="PluralNull" Text="{sgt:Plural '{}{0} file', '{}{0} files', Count={Binding NullableCount}}" />
+    <TextBlock Name="PluralNullNamed" Text="{sgt:Plural '{}{NullableCount} file', '{}{NullableCount} files', {Binding NullableCount}}" />
+    <TextBlock Name="PluralContext" Text="{sgt:Plural '{}{0} file', '{}{0} files', Count={Binding FileCount}, Context=Disk}" />
+    <!-- V: enums. -->
+    <TextBlock Name="Enum" Text="{sgt:Localize Value={Binding Status}}" />
+    <TextBlock Name="EnumShort" Text="{sgt:Localize Value={Binding Status}, Context=Short}" />
+    <TextBlock Name="EnumFormat" Text="{sgt:Localize 'Status: {0}', Value={Binding Status}}" />
+    <TextBlock Name="EnumPlain" Text="{sgt:Localize Value={Binding Shade}}" />
+    <TextBlock Name="EnumSetter" Classes="enumSetter">
+      <TextBlock.Styles>
+        <Style Selector="TextBlock.enumSetter" x:DataType="vm:MainViewModel">
+          <Setter Property="Text" Value="{sgt:Localize Value={Binding Status}}" />
+        </Style>
+      </TextBlock.Styles>
+    </TextBlock>
+    <!-- F: format arguments. -->
+    <TextBlock Name="SignedIn" Text="{sgt:Localize 'Signed in as {0}', Argument0={Binding UserName}}" />
+    <TextBlock Name="Balance" Text="{sgt:Localize 'Balance: {0:N2}', Argument0={Binding Balance}}" />
+    <TextBlock Name="Untranslated" Text="{sgt:Localize 'Total: {0:N2}', Argument0={Binding Balance}}" />
+    <TextBlock Name="ArgumentFirst" Text="{sgt:Localize '{}{0} is signed in', Argument0={Binding UserName}}" />
+    <TextBlock Name="Constant" Text="{sgt:Localize 'Signed in as {0}', Argument0=Carol}" />
+    <TextBlock Name="TwoArguments" Text="{sgt:Localize '{}{0} has {1:N2}', {Binding UserName}, {Binding Balance}}" />
+    <TextBlock Name="BackslashEscape" Text="{sgt:Localize '\{0} has {1:N2}', Argument0={Binding UserName}, Argument1={Binding Balance}}" />
+    <TextBlock Name="DateArgument" Text="{sgt:Localize 'Balance: {0:N2} on {1:d}', Argument0={Binding Balance}, Argument1={Binding Date}}" />
+    <TextBlock Name="DateElement">
+      <TextBlock.Text>
+        <sgt:Localize Text="Balance: {0:N2} on {1:d}">
+          <Binding Path="Balance" />
+          <Binding Path="Date" />
+        </sgt:Localize>
+      </TextBlock.Text>
+    </TextBlock>
+    <!-- N: named arguments. -->
+    <TextBlock Name="Named" Text="{sgt:Localize '{}{Done} of {Total} files', {Binding Done}, {Binding Total}}" />
+    <TextBlock Name="NamedReversed" Text="{sgt:Localize '{}{Done} of {Total} files', {Binding Total}, {Binding Done}}" />
+    <TextBlock Name="NamedNested" Text="{sgt:Localize '{}{Done} of {Total} files', {Binding Done}, {Binding Sub.Total}}" />
+    <TextBlock Name="ArgInline" Text="{sgt:Localize '{}{Who} signed in', {sgt:Arg Who, {Binding UserName}}}" />
+    <TextBlock Name="ArgElement">
+      <TextBlock.Text>
+        <sgt:Localize Text="{}{Who} signed in">
+          <sgt:Arg Name="Who" Value="{Binding UserName}" />
+        </sgt:Localize>
+      </TextBlock.Text>
+    </TextBlock>
+    <TextBlock Name="ElementArguments">
+      <TextBlock.Text>
+        <sgt:Localize Text="{}{0} has {1:N2}">
+          <Binding Path="UserName" />
+          <Binding Path="Balance" />
+        </sgt:Localize>
+      </TextBlock.Text>
+    </TextBlock>
+    <TextBlock Name="Mismatch" Text="{sgt:Localize '{}{Done} files', {Binding Done}}" />
+    <!-- N8: a nested positional {sgt:Localize} is live on Avalonia (it gets the outer target). -->
+    <TextBlock Name="NestedLocalize" Text="{sgt:Localize '{}{0}: {1}', {sgt:Localize Open}, {Binding UserName}}" />
+    <!-- P9: a plural shows its NullText while its count is null. -->
+    <TextBlock Name="PluralNullText" Text="{sgt:Plural '{}{0} file', '{}{0} files', Count={Binding NullableCount}, NullText='No count yet'}" />
+  </StackPanel>
+</UserControl>

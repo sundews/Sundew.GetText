@@ -2,24 +2,49 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <!--MSBuildLocator and MSBuildWorkspace do not sufficiently support .NET Core-->
-    <TargetFrameworks>net8.0</TargetFrameworks> 
-    <Description>Extracts string from .NET solutions and projects for GetText Catalog template files (.pot).</Description>
-    <AssemblyTitle>GetText.NET.Extractor</AssemblyTitle>
-    <AssemblyName>GetText.Extractor</AssemblyName>
-    <PackageId>GetText.NET.Extractor</PackageId>
+    <TargetFramework>net10.0</TargetFramework>
+    <Description>sgx: extracts the texts of Sundew.GetText from C#, XAML and AXAML into stable .pot templates and keeps the translations in step with GNU gettext.</Description>
+    <AssemblyTitle>Sundew.GetText.Extractor</AssemblyTitle>
+    <PackageId>Sundew.GetText.Extractor</PackageId>
+    <RootNamespace>Sundew.GetText.Extractor</RootNamespace>
 
     <PackAsTool>true</PackAsTool>
-    <ToolCommandName>GetText.Extractor</ToolCommandName>
+    <ToolCommandName>sgx</ToolCommandName>
     <IsTool>true</IsTool>
     <IncludeBuildOutput>true</IncludeBuildOutput>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.CodeAnalysis" Version="4.9.2" />
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.9.2" />
-    <PackageReference Include="System.CommandLine" Version="2.0.0-beta3.22114.1" />
-    <PackageReference Include="System.Memory" Version="4.5.5" />
-    <PackageReference Include="System.Threading.Tasks.Dataflow" Version="8.0.0" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <PackageReference Include="Sundew.CommandLine" />
   </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Sundew.GetText.Extractor.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The named msgid rule of the C# shorthand and the named-hole reader of the run time, so sgx names holes as the run time does. -->
+    <Compile Include="..\Sundew.GetText\Internal\HoleNames.cs" Link="Shared\Core\HoleNames.cs" />
+    <Compile Include="..\Sundew.GetText\Internal\MsgIdShape.cs" Link="Shared\Core\MsgIdShape.cs" />
+    <Compile Include="..\Sundew.GetText\Internal\MsgIdPart.cs" Link="Shared\Core\MsgIdPart.cs" />
+    <Compile Include="..\Sundew.GetText\Internal\MsgIdFallback.cs" Link="Shared\Core\MsgIdFallback.cs" />
+    <Compile Include="..\Sundew.GetText\Internal\MsgIdFallbackReason.cs" Link="Shared\Core\MsgIdFallbackReason.cs" />
+    <Compile Include="..\Sundew.GetText\Internal\ExpressionText.cs" Link="Shared\Core\ExpressionText.cs" />
+    <Compile Include="..\Sundew.GetText\Internal\NamedHoles.cs" Link="Shared\Core\NamedHoles.cs" />
+    <Compile Include="..\Sundew.GetText\Internal\NamedLayout.cs" Link="Shared\Core\NamedLayout.cs" />
+    <!-- An interpolated string read from syntax into the parts the compiler passes to LocalizeFormat; the generator's, written for sgx. -->
+    <Compile Include="..\Sundew.GetText.Generator\Analysis\SyntaxParts.cs" Link="Shared\Generator\SyntaxParts.cs" />
+    <Compile Include="..\Sundew.GetText.Generator\Model\EquatableArray{T}.cs" Link="Shared\Generator\EquatableArray{T}.cs" />
+    <!-- The WPF and Avalonia XAML scan, exactly as their generators see the files. -->
+    <Compile Include="..\Shared\Generator\Xaml\*.cs" Link="Shared\Xaml\Generator\Xaml\%(Filename)%(Extension)" />
+    <Compile Include="..\Shared\Generator\Model\XamlArgument.cs;..\Shared\Generator\Model\XamlArgumentSource.cs;..\Shared\Generator\Model\XamlFileModel.cs;..\Shared\Generator\Model\XamlTypeName.cs;..\Shared\Generator\Model\XamlUsage.cs;..\Shared\Generator\Model\XamlUsageContext.cs;..\Shared\Generator\Model\XamlValue.cs;..\Shared\Generator\Model\XamlValueKind.cs" Link="Shared\Xaml\Generator\Model\%(Filename)%(Extension)" />
+    <Compile Include="..\Shared\Generator\Resolution\ExtensionKind.cs;..\Shared\Generator\Resolution\TextUsage.cs" Link="Shared\Xaml\Generator\Resolution\%(Filename)%(Extension)" />
+    <Compile Include="..\Shared\Generator\XamlDialect.cs" Link="Shared\Xaml\Generator\XamlDialect.cs" />
+    <Compile Include="..\Shared\Xaml\BindingPathName.cs" Link="Shared\Xaml\BindingPathName.cs" />
+    <!-- The WinUI XAML scan, exactly as the WinUI generator sees the files. -->
+    <Compile Include="..\Sundew.GetText.WinUI.Generator\Xaml\*.cs" Link="Shared\WinUI\Xaml\%(Filename)%(Extension)" />
+    <Compile Include="..\Sundew.GetText.WinUI.Generator\Model\ArgumentUse.cs;..\Sundew.GetText.WinUI.Generator\Model\ElementArgument.cs;..\Sundew.GetText.WinUI.Generator\Model\ExtensionUsage.cs;..\Sundew.GetText.WinUI.Generator\Model\ExtensionValues.cs;..\Sundew.GetText.WinUI.Generator\Model\UsageKind.cs;..\Sundew.GetText.WinUI.Generator\Model\XamlElementScan.cs;..\Sundew.GetText.WinUI.Generator\Model\XamlFileScan.cs;..\Sundew.GetText.WinUI.Generator\Model\XamlRootInfo.cs;..\Sundew.GetText.WinUI.Generator\Model\XamlTypeName.cs" Link="Shared\WinUI\Model\%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>

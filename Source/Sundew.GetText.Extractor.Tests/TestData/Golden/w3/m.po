@@ -1,0 +1,70 @@
+msgid ""
+msgstr "Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Last synced {time}"
+msgstr ""
+
+#, fuzzy
+#| msgid "Open"
+msgid "Open file"
+msgstr "X1"
+
+msgid "Save all files now"
+msgstr ""
+
+msgid "Close"
+msgstr ""
+
+#, fuzzy
+#| msgid "File"
+msgid "Files"
+msgstr "X4"
+
+#, fuzzy
+#| msgid "Could not connect to the server."
+msgid "Could not reach the server."
+msgstr "X5"
+
+msgid "Delete {count} items?"
+msgstr ""
+
+msgid "Rename"
+msgstr ""
+
+msgid "Status"
+msgstr ""
+
+msgid "Reset settings to default values"
+msgstr ""
+
+msgid "An error occurred while saving {file}"
+msgstr ""
+
+#, fuzzy
+#| msgid "{done} of {total} files"
+msgid "{done} of {total} files copied in {elapsed}"
+msgstr "X11"
+
+#~ msgid "Pause sync"
+#~ msgstr "X0"
+
+#~ msgid "Save"
+#~ msgstr "X2"
+
+#~ msgid "Cancel"
+#~ msgstr "X3"
+
+#~ msgid "Delete"
+#~ msgstr "X6"
+
+#~ msgid "Name"
+#~ msgstr "X7"
+
+#~ msgid "Status: {status}"
+#~ msgstr "X8"
+
+#~ msgid "Settings"
+#~ msgstr "X9"
+
+#~ msgid "Error"
+#~ msgstr "X10"

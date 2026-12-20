@@ -1,108 +1,124 @@
-﻿namespace GetText.Plural.Ast
+﻿// --------------------------------------------------------------------------------------------------------------------
+// <copyright file="TokenType.cs" company="Sundews">
+// Copyright (c) Sundews. Portions copyright (c) 2012 Vitaly Zilnik (NGettext) and (c) 2020 perpetualKid (GetText.NET).
+// Licensed under the MIT license. See LICENSE file in the project root for full license information.
+// </copyright>
+// --------------------------------------------------------------------------------------------------------------------
+
+namespace Sundew.GetText.Plural.Ast;
+
+/// <summary>
+/// The types of the tokens in a plural formula.
+/// </summary>
+public enum TokenType : int
 {
-    public enum TokenType : int
-    {
-        None,
+    /// <summary>
+    /// No token.
+    /// </summary>
+    None,
 
-        /// <summary>
-        /// ?
-        /// </summary>
-        TernaryIf,
+    /// <summary>
+    /// The ternary if operator (<c>?</c>).
+    /// </summary>
+    TernaryIf,
 
-        /// <summary>
-        /// :
-        /// </summary>
-        TernaryElse,
+    /// <summary>
+    /// The ternary else operator (<c>:</c>).
+    /// </summary>
+    TernaryElse,
 
-        /// <summary>
-        /// ||
-        /// </summary>
-        Or,
+    /// <summary>
+    /// The logical or operator (<c>||</c>).
+    /// </summary>
+    Or,
 
-        /// <summary>
-        /// &amp;&amp;
-        /// </summary>
-        And,
+    /// <summary>
+    /// The logical and operator (<c>&amp;&amp;</c>).
+    /// </summary>
+    And,
 
-        /// <summary>
-        /// ==
-        /// </summary>
-        Equals,
+    /// <summary>
+    /// The equality operator (<c>==</c>).
+    /// </summary>
+    Equals,
 
-        /// <summary>
-        /// !=
-        /// </summary>
-        NotEquals,
+    /// <summary>
+    /// The inequality operator (<c>!=</c>).
+    /// </summary>
+    NotEquals,
 
-        /// <summary>
-        /// &gt;
-        /// </summary>
-        GreaterThan,
+    /// <summary>
+    /// The greater than operator (<c>&gt;</c>).
+    /// </summary>
+    GreaterThan,
 
-        /// <summary>
-        /// &lt;
-        /// </summary>
-        LessThan,
+    /// <summary>
+    /// The less than operator (<c>&lt;</c>).
+    /// </summary>
+    LessThan,
 
-        /// <summary>
-        /// &gt;=
-        /// </summary>
-        GreaterOrEquals,
+    /// <summary>
+    /// The greater than or equal operator (<c>&gt;=</c>).
+    /// </summary>
+    GreaterOrEquals,
 
-        /// <summary>
-        /// &lt;=
-        /// </summary>
-        LessOrEquals,
+    /// <summary>
+    /// The less than or equal operator (<c>&lt;=</c>).
+    /// </summary>
+    LessOrEquals,
 
-        /// <summary>
-        /// -
-        /// </summary>
-        Minus,
+    /// <summary>
+    /// The subtraction operator (<c>-</c>).
+    /// </summary>
+    Minus,
 
-        /// <summary>
-        /// +
-        /// </summary>
-        Plus,
+    /// <summary>
+    /// The addition operator (<c>+</c>).
+    /// </summary>
+    Plus,
 
-        /// <summary>
-        /// *
-        /// </summary>
-        Multiply,
+    /// <summary>
+    /// The multiplication operator (<c>*</c>).
+    /// </summary>
+    Multiply,
 
-        /// <summary>
-        /// /
-        /// </summary>
-        Divide,
+    /// <summary>
+    /// The division operator (<c>/</c>).
+    /// </summary>
+    Divide,
 
-        /// <summary>
-        /// %
-        /// </summary>
-        Modulo,
+    /// <summary>
+    /// The remainder operator (<c>%</c>).
+    /// </summary>
+    Modulo,
 
-        /// <summary>
-        /// !
-        /// </summary>
-        Not,
+    /// <summary>
+    /// The logical not operator (<c>!</c>).
+    /// </summary>
+    Not,
 
-        /// <summary>
-        /// n
-        /// </summary>
-        N,
+    /// <summary>
+    /// The variable <c>n</c>, the number to find the plural form for.
+    /// </summary>
+    N,
 
+    /// <summary>
+    /// A number literal.
+    /// </summary>
+    Number,
 
-        Number,
+    /// <summary>
+    /// A left parenthesis (<c>(</c>).
+    /// </summary>
+    LeftParenthesis,
 
-        /// <summary>
-        /// (
-        /// </summary>
-        LeftParenthesis,
+    /// <summary>
+    /// A right parenthesis (<c>)</c>).
+    /// </summary>
+    RightParenthesis,
 
-        /// <summary>
-        /// )
-        /// </summary>
-        RightParenthesis,
-
-
-        EOF,
-    }
+    /// <summary>
+    /// The end of the formula.
+    /// </summary>
+    EOF,
 }

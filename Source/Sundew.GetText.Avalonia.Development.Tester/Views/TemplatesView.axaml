@@ -1,0 +1,74 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sgt="https://github.com/sundews/Sundew.GetText"
+             xmlns:vm="using:Sundew.GetText.Avalonia.Development.Tester.ViewModels"
+             xmlns:controls="using:Sundew.GetText.Avalonia.Development.Tester.Controls"
+             x:Class="Sundew.GetText.Avalonia.Development.Tester.Views.TemplatesView"
+             x:DataType="vm:MainViewModel">
+  <UserControl.Resources>
+    <!-- T2-T5, N6: a ControlTemplate in a ControlTheme; its texts get Template priority (decision 17). -->
+    <ControlTheme x:Key="TemplatedCardTheme" TargetType="controls:TemplatedCard">
+      <Setter Property="Template">
+        <ControlTemplate>
+          <StackPanel x:DataType="vm:MainViewModel">
+            <TextBlock Name="PART_Text" Text="{sgt:Localize 'Template text'}" />
+            <TextBlock Name="PART_Named" Text="{sgt:Localize '{}{Done} of {Total} files', {Binding Done}, {Binding Total}}" />
+            <!-- N6: a TemplateBinding argument is named by its property. -->
+            <TextBlock Name="PART_Tag" Text="{sgt:Localize '{}{Tag} tag', {TemplateBinding Tag}}" />
+            <TextBlock Name="PART_Theme" Text="{sgt:Localize 'Template text'}" />
+          </StackPanel>
+        </ControlTemplate>
+      </Setter>
+      <!-- T4b: a style trigger of the ControlTheme itself overrides the template's text. -->
+      <Style Selector="^.warm /template/ TextBlock#PART_Theme">
+        <Setter Property="Text" Value="WARM" />
+      </Style>
+    </ControlTheme>
+  </UserControl.Resources>
+  <UserControl.Styles>
+    <!-- S1: one setter, live per element. -->
+    <Style Selector="Button.save">
+      <Setter Property="ToolTip.Tip" Value="{sgt:Localize Save}" />
+    </Style>
+    <!-- S2: a class style over another (the Avalonia form of a DataTrigger); IsBusy changes from true to false after the switch. -->
+    <Style Selector="TextBlock.trigger">
+      <Setter Property="Text" Value="{sgt:Localize Ready}" />
+    </Style>
+    <Style Selector="TextBlock.trigger.busy">
+      <Setter Property="Text" Value="{sgt:Localize Busy}" />
+    </Style>
+    <!-- S4, S5: setters with named arguments and a plural counted by name (a MultiBinding per element). -->
+    <Style Selector="TextBlock.namedSetter" x:DataType="vm:MainViewModel">
+      <Setter Property="Text" Value="{sgt:Localize '{}{Done} of {Total} files', {Binding Done}, {Binding Total}}" />
+    </Style>
+    <Style Selector="TextBlock.pluralSetter" x:DataType="vm:MainViewModel">
+      <Setter Property="Text" Value="{sgt:Plural '{}{Done} of {Total} file', '{}{Done} of {Total} files', {Binding Done}, {Binding Total}, Count=Total}" />
+    </Style>
+    <!-- T4a: a style trigger outside the theme overrides the template's text (decision 17). -->
+    <Style Selector="controls|TemplatedCard.hot /template/ TextBlock#PART_Text">
+      <Setter Property="Text" Value="OVERRIDE" />
+    </Style>
+  </UserControl.Styles>
+  <StackPanel>
+    <Button Name="SaveFirst" Classes="save" Content="1" />
+    <Button Name="SaveSecond" Classes="save" Content="2" />
+    <TextBlock Name="Trigger" Classes="trigger" Classes.busy="{Binding IsBusy}" />
+    <TextBlock Name="NamedSetterFirst" Classes="namedSetter" />
+    <TextBlock Name="NamedSetterSecond" Classes="namedSetter" />
+    <TextBlock Name="PluralSetter" Classes="pluralSetter" />
+    <controls:TemplatedCard Name="TemplatedFirst" Theme="{StaticResource TemplatedCardTheme}" Tag="Blue" />
+    <controls:TemplatedCard Name="TemplatedSecond" Theme="{StaticResource TemplatedCardTheme}" Tag="Red" />
+    <controls:TemplatedCard Name="TemplatedHot" Theme="{StaticResource TemplatedCardTheme}" Tag="Green" Classes="hot warm" />
+    <!-- T1: DataTemplate rows. -->
+    <ItemsControl Name="Rows" ItemsSource="{Binding Rows}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:Row">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="{sgt:Localize Unnamed}" />
+            <TextBlock Text="{sgt:Localize '{}{Name} row', {Binding Name}}" />
+          </StackPanel>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </StackPanel>
+</UserControl>

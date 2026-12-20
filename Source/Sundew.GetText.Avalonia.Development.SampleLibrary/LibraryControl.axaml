@@ -1,0 +1,20 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:Sundew.GetText.Avalonia.Development.SampleLibrary"
+             x:Class="Sundew.GetText.Avalonia.Development.SampleLibrary.LibraryControl"
+             x:DataType="l:ILibraryModel">
+  <StackPanel>
+    <!-- D1: the library's generated extension, so the library's catalogs. -->
+    <TextBlock Name="LibraryText" Text="{l:Localize Summary}" />
+    <!-- D1: the library's generated plural, counted by the app's view model. -->
+    <TextBlock Name="LibraryPlural" Text="{l:Plural '{}{0} item', '{}{0} items', Count={Binding FileCount}}" />
+    <!-- D1: element syntax with the library's generated extension. -->
+    <TextBlock Name="LibraryElement">
+      <TextBlock.Text>
+        <l:Localize Text="Hint" />
+      </TextBlock.Text>
+    </TextBlock>
+    <!-- D6: Domain= overrides the library's domain. -->
+    <TextBlock Name="LibraryOverride" Text="{l:Localize Summary, Domain=Sundew.GetText.Avalonia.Development.Tester}" />
+  </StackPanel>
+</UserControl>

@@ -1,0 +1,38 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <Description>Source generators and analyzers of Sundew.GetText: the per-assembly Texts class, enum texts, plural formulas and the L-family checks.</Description>
+    <IsRoslynComponent>true</IsRoslynComponent>
+    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+    <!-- Shipped inside the Sundew.GetText package as an analyzer, not as a package of its own. -->
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);RS2008</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!--
+      4.14.0 is the version the Sundew.Base.Notifications generator in the same packages references, so this generator loads in
+      every Visual Studio that loads that one. It brings System.Collections.Immutable 9.0, which must not be raised to 11.
+    -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="4.14.0" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The plural formula parser, normalizer and the built-in formula table are shared with the core, so build time and run time agree. -->
+    <Compile Include="..\Sundew.GetText\Plural\Formulas\*.cs" Link="Plural\Formulas\%(Filename)%(Extension)" />
+    <Compile Include="..\Sundew.GetText\Internal\FormatPlaceholders.cs" Link="Analysis\FormatPlaceholders.cs" />
+    <!-- Decision 3: the rule that decides which holes of a plural hold its count, so SGT0004 accepts exactly what the runtime finds. -->
+    <Compile Include="..\Sundew.GetText\Internal\ExpressionText.cs" Link="Analysis\ExpressionText.cs" />
+    <!-- The named msgid rule of the C# shorthand and the msgstr scanner, so the generator and the extractor name holes as the runtime does. -->
+    <Compile Include="..\Sundew.GetText\Internal\HoleNames.cs" Link="Analysis\HoleNames.cs" />
+    <Compile Include="..\Sundew.GetText\Internal\MsgIdShape.cs" Link="Analysis\MsgIdShape.cs" />
+    <Compile Include="..\Sundew.GetText\Internal\MsgIdPart.cs" Link="Analysis\MsgIdPart.cs" />
+    <Compile Include="..\Sundew.GetText\Internal\MsgIdFallback.cs" Link="Analysis\MsgIdFallback.cs" />
+    <Compile Include="..\Sundew.GetText\Internal\MsgIdFallbackReason.cs" Link="Analysis\MsgIdFallbackReason.cs" />
+    <Compile Include="..\Sundew.GetText\Internal\NamedHoles.cs" Link="Analysis\NamedHoles.cs" />
+    <Compile Include="..\Sundew.GetText\Internal\NamedLayout.cs" Link="Analysis\NamedLayout.cs" />
+  </ItemGroup>
+
+</Project>

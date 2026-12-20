@@ -1,0 +1,22 @@
+# The files of this folder written by msgmerge or msgcat of GNU gettext 1.0 (Gettext.Tools 1.0.0, LC_ALL=C); the other files are their
+# inputs. Each output is read and written back by PoRoundTripTest, which expects identical bytes.
+w1/m1.po
+w1/m1-locale.po
+w1/m2.po
+w1/c1.po
+w2/m.po
+w2/m2.po
+w3/m.po
+w5/fm.po
+w6/out.po
+w6/out2.po
+w6/out3.po
+w7/m.po
+w8/out.po
+w8/bdo.po
+w8/nwo.po
+w8/flo.po
+w8/allo.po
+# w8/fzo.po is msgcat output with #| on a non-fuzzy entry, which msgcat keeps and msgmerge (and sgx) drop.
+w8/fzm.po
+w9/m.po

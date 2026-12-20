@@ -1,355 +1,394 @@
-﻿using System;
+﻿// --------------------------------------------------------------------------------------------------------------------
+// <copyright file="MoLoader.cs" company="Sundews">
+// Copyright (c) Sundews. Portions copyright (c) 2012 Vitaly Zilnik (NGettext) and (c) 2020 perpetualKid (GetText.NET).
+// Licensed under the MIT license. See LICENSE file in the project root for full license information.
+// </copyright>
+// --------------------------------------------------------------------------------------------------------------------
+
+namespace Sundew.GetText.Loaders;
+
+using System;
 using System.Collections.Generic;
-#if DEBUG
 using System.Diagnostics;
-#endif
 using System.Globalization;
 using System.IO;
 
-using GetText.Plural;
+using Sundew.GetText.Plural;
 
-namespace GetText.Loaders
+/// <summary>
+/// A catalog loader that loads data from files in the GNU/Gettext MO file format.
+/// </summary>
+public class MoLoader : ILoader
 {
+    private const string MoFileExtension = ".mo";
+
+    private readonly Stream? moStream;
+
+    private readonly string? filePath;
+    private readonly string? domain;
+    private readonly string? localeDir;
+
     /// <summary>
-    /// A catalog loader that loads data from files in the GNU/Gettext MO file format.
+    /// Gets the plural rule generator for catalogs without a Plural-Forms header (or with a malformed one).
     /// </summary>
-    public class MoLoader : ILoader
+    /// <remarks>
+    /// A catalog's Plural-Forms header decides its plural rule. Only a generator that reads the header itself (<see cref="IPluralRuleTextParser"/>,
+    /// such as <see cref="AstPluralRuleGenerator"/>) is given the header and creates the rule of every catalog.
+    /// </remarks>
+    public IPluralRuleGenerator PluralRuleGenerator { get; private set; }
+
+    /// <summary>
+    /// Gets a MO file format parser instance.
+    /// </summary>
+    public MoFileParser Parser { get; private set; }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="MoLoader"/> class which will try to load a MO file
+    /// that will be located in the localeDir using the domain name and catalog's culture info.
+    /// </summary>
+    /// <param name="domain">The catalog domain name, which is the MO file name without its extension.</param>
+    /// <param name="localeDir">The locale directory that contains a folder per locale with the MO files.</param>
+    /// <param name="pluralRuleGenerator">The generator that creates the plural rule for the catalog.</param>
+    /// <param name="parser">The parser that parses the MO file.</param>
+    public MoLoader(string domain, string localeDir, IPluralRuleGenerator pluralRuleGenerator, MoFileParser parser)
     {
-        private const string MO_FILE_EXT = ".mo";
+        this.domain = domain ?? throw new ArgumentNullException(nameof(domain));
+        this.localeDir = localeDir ?? throw new ArgumentNullException(nameof(localeDir));
+        this.PluralRuleGenerator = pluralRuleGenerator ?? throw new ArgumentNullException(nameof(pluralRuleGenerator));
+        this.Parser = parser ?? throw new ArgumentNullException(nameof(parser));
+    }
 
-        private readonly Stream moStream;
+    /// <summary>
+    /// Initializes a new instance of the <see cref="MoLoader"/> class which will try to load a MO file
+    /// from the specified path.
+    /// </summary>
+    /// <param name="filePath">The path of the MO file.</param>
+    /// <param name="pluralRuleGenerator">The generator that creates the plural rule for the catalog.</param>
+    /// <param name="parser">The parser that parses the MO file.</param>
+    public MoLoader(string filePath, IPluralRuleGenerator pluralRuleGenerator, MoFileParser parser)
+    {
+        this.filePath = filePath ?? throw new ArgumentNullException(nameof(filePath));
+        this.PluralRuleGenerator = pluralRuleGenerator ?? throw new ArgumentNullException(nameof(pluralRuleGenerator));
+        this.Parser = parser ?? throw new ArgumentNullException(nameof(parser));
+    }
 
-        private readonly string filePath;
-        private readonly string domain;
-        private readonly string localeDir;
+    /// <summary>
+    /// Initializes a new instance of the <see cref="MoLoader"/> class which will try to load a MO file
+    /// from the specified stream.
+    /// </summary>
+    /// <param name="moStream">The stream that contains the MO file data.</param>
+    /// <param name="pluralRuleGenerator">The generator that creates the plural rule for the catalog.</param>
+    /// <param name="parser">The parser that parses the MO file.</param>
+    public MoLoader(Stream moStream, IPluralRuleGenerator pluralRuleGenerator, MoFileParser parser)
+    {
+        this.moStream = moStream ?? throw new ArgumentNullException(nameof(moStream));
+        this.PluralRuleGenerator = pluralRuleGenerator ?? throw new ArgumentNullException(nameof(pluralRuleGenerator));
+        this.Parser = parser ?? throw new ArgumentNullException(nameof(parser));
+    }
 
-        /// <summary>
-        /// Gets a current plural generator instance.
-        /// </summary>
-        public IPluralRuleGenerator PluralRuleGenerator { get; private set; }
+    /// <summary>
+    /// Initializes a new instance of the <see cref="MoLoader"/> class which will try to load a MO file
+    /// that will be located in the localeDir using the domain name and catalog's culture info.
+    /// </summary>
+    /// <param name="domain">The catalog domain name, which is the MO file name without its extension.</param>
+    /// <param name="localeDir">The locale directory that contains a folder per locale with the MO files.</param>
+    /// <param name="pluralRuleGenerator">The generator that creates the plural rule for the catalog.</param>
+    public MoLoader(string domain, string localeDir, IPluralRuleGenerator pluralRuleGenerator)
+        : this(domain, localeDir, pluralRuleGenerator, new MoFileParser())
+    {
+    }
 
-        /// <summary>
-        /// Gets a MO file format parser instance.
-        /// </summary>
-        public MoFileParser Parser { get; private set; }
+    /// <summary>
+    /// Initializes a new instance of the <see cref="MoLoader"/> class which will try to load a MO file
+    /// that will be located in the localeDir using the domain name and catalog's culture info.
+    /// </summary>
+    /// <param name="domain">The catalog domain name, which is the MO file name without its extension.</param>
+    /// <param name="localeDir">The locale directory that contains a folder per locale with the MO files.</param>
+    /// <param name="parser">The parser that parses the MO file.</param>
+    public MoLoader(string domain, string localeDir, MoFileParser parser)
+        : this(domain, localeDir, new DefaultPluralRuleGenerator(), parser)
+    {
+    }
 
-        #region Constructors
+    /// <summary>
+    /// Initializes a new instance of the <see cref="MoLoader"/> class which will try to load a MO file
+    /// that will be located in the localeDir using the domain name and catalog's culture info.
+    /// </summary>
+    /// <param name="domain">The catalog domain name, which is the MO file name without its extension.</param>
+    /// <param name="localeDir">The locale directory that contains a folder per locale with the MO files.</param>
+    public MoLoader(string domain, string localeDir)
+        : this(domain, localeDir, new DefaultPluralRuleGenerator(), new MoFileParser())
+    {
+    }
 
-        /// <summary>
-        /// Initializes a new instance of the <see cref="MoLoader"/> class which will try to load a MO file
-        /// that will be located in the localeDir using the domain name and catalog's culture info.
-        /// </summary>
-        /// <param name="domain"></param>
-        /// <param name="localeDir"></param>
-        /// <param name="pluralRuleGenerator"></param>
-        /// <param name="parser"></param>
-        public MoLoader(string domain, string localeDir, IPluralRuleGenerator pluralRuleGenerator, MoFileParser parser)
+    /// <summary>
+    /// Initializes a new instance of the <see cref="MoLoader"/> class which will try to load a MO file
+    /// from the specified path.
+    /// </summary>
+    /// <param name="filePath">The path of the MO file.</param>
+    /// <param name="pluralRuleGenerator">The generator that creates the plural rule for the catalog.</param>
+    public MoLoader(string filePath, IPluralRuleGenerator pluralRuleGenerator)
+        : this(filePath, pluralRuleGenerator, new MoFileParser())
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="MoLoader"/> class which will try to load a MO file
+    /// from the specified path.
+    /// </summary>
+    /// <param name="filePath">The path of the MO file.</param>
+    /// <param name="parser">The parser that parses the MO file.</param>
+    public MoLoader(string filePath, MoFileParser parser)
+        : this(filePath, new DefaultPluralRuleGenerator(), parser)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="MoLoader"/> class which will try to load a MO file
+    /// from the specified path.
+    /// </summary>
+    /// <param name="filePath">The path of the MO file.</param>
+    public MoLoader(string filePath)
+        : this(filePath, new DefaultPluralRuleGenerator(), new MoFileParser())
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="MoLoader"/> class which will try to load a MO file
+    /// from the specified stream.
+    /// </summary>
+    /// <param name="moStream">The stream that contains the MO file data.</param>
+    /// <param name="pluralRuleGenerator">The generator that creates the plural rule for the catalog.</param>
+    public MoLoader(Stream moStream, IPluralRuleGenerator pluralRuleGenerator)
+        : this(moStream, pluralRuleGenerator, new MoFileParser())
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="MoLoader"/> class which will try to load a MO file
+    /// from the specified stream.
+    /// </summary>
+    /// <param name="moStream">The stream that contains the MO file data.</param>
+    /// <param name="parser">The parser that parses the MO file.</param>
+    public MoLoader(Stream moStream, MoFileParser parser)
+        : this(moStream, new DefaultPluralRuleGenerator(), parser)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="MoLoader"/> class which will try to load a MO file
+    /// from the specified stream.
+    /// </summary>
+    /// <param name="moStream">The stream that contains the MO file data.</param>
+    public MoLoader(Stream moStream)
+        : this(moStream, new DefaultPluralRuleGenerator(), new MoFileParser())
+    {
+    }
+
+    /// <summary>
+    /// Loads translations to the specified catalog using catalog's culture info.
+    /// </summary>
+    /// <param name="catalog">A catalog instance to load translations to.</param>
+    public void Load(Catalog catalog)
+    {
+        if (this.moStream != null)
         {
-            this.domain = domain ?? throw new ArgumentNullException(nameof(domain));
-            this.localeDir = localeDir ?? throw new ArgumentNullException(nameof(localeDir));
-            PluralRuleGenerator = pluralRuleGenerator ?? throw new ArgumentNullException(nameof(pluralRuleGenerator));
-            Parser = parser ?? throw new ArgumentNullException(nameof(parser));
+            this.Load(this.moStream, catalog);
+        }
+        else if (this.filePath != null)
+        {
+            this.Load(this.filePath, catalog);
+        }
+        else
+        {
+            this.Load(this.domain!, this.localeDir, catalog);
+        }
+    }
+
+    /// <summary>
+    /// Loads translations to the specified catalog using catalog's culture info from specified locale directory and specified domain.
+    /// </summary>
+    /// <param name="domain">The catalog domain name, which is the MO file name without its extension.</param>
+    /// <param name="localeDir">The locale directory that contains a folder per locale with the MO files.</param>
+    /// <param name="catalog">The catalog to load the translations into.</param>
+    protected virtual void Load(string domain, string? localeDir, Catalog catalog)
+    {
+        if (catalog == null)
+        {
+            throw new ArgumentNullException(nameof(catalog));
         }
 
-        /// <summary>
-        /// Initializes a new instance of the <see cref="MoLoader"/> class which will try to load a MO file
-        /// from the specified path.
-        /// </summary>
-        /// <param name="filePath"></param>
-        /// <param name="pluralRuleGenerator"></param>
-        /// <param name="parser"></param>
-        public MoLoader(string filePath, IPluralRuleGenerator pluralRuleGenerator, MoFileParser parser)
+        string? path = this.FindTranslationFile(catalog.CultureInfo, domain, localeDir);
+        if (path == null)
         {
-            this.filePath = filePath ?? throw new ArgumentNullException(nameof(filePath));
-            PluralRuleGenerator = pluralRuleGenerator ?? throw new ArgumentNullException(nameof(pluralRuleGenerator));
-            Parser = parser ?? throw new ArgumentNullException(nameof(parser));
+#if DEBUG
+            // Suppress FileNotFound exceptions
+            Trace.WriteLine($"Translation file loading fail. Can not find MO file name in locale directory \"{localeDir ?? "\\."}\".", "GetText");
+#endif
+        }
+        else
+        {
+            this.Load(path, catalog);
+        }
+    }
+
+    /// <summary>
+    /// Loads translations to the specified catalog from specified MO file path.
+    /// </summary>
+    /// <param name="filePath">The path of the MO file.</param>
+    /// <param name="catalog">The catalog to load the translations into.</param>
+    protected virtual void Load(string filePath, Catalog catalog)
+    {
+#if DEBUG
+        Trace.WriteLine($"Loading translations from file \"{filePath}\"...", "GetText");
+#endif
+
+        using (FileStream stream = File.OpenRead(filePath))
+        {
+            this.Load(stream, catalog);
+        }
+    }
+
+    /// <summary>
+    /// Loads translations to the specified catalog from specified MO file stream.
+    /// </summary>
+    /// <param name="moStream">The stream that contains the MO file data.</param>
+    /// <param name="catalog">The catalog to load the translations into.</param>
+    protected virtual void Load(Stream moStream, Catalog catalog)
+    {
+        MoFile parsedMoFile = this.Parser.Parse(moStream);
+
+        this.Load(parsedMoFile, catalog);
+    }
+
+    /// <summary>
+    /// Loads translations to the specified catalog using specified MO file parser.
+    /// </summary>
+    /// <param name="parsedMoFile">The parsed MO file.</param>
+    /// <param name="catalog">The catalog to load the translations into.</param>
+    protected virtual void Load(MoFile parsedMoFile, Catalog catalog)
+    {
+        if (parsedMoFile == null)
+        {
+            throw new ArgumentNullException(nameof(parsedMoFile));
         }
 
-        /// <summary>
-        /// Initializes a new instance of the <see cref="MoLoader"/> class which will try to load a MO file
-        /// from the specified stream.
-        /// </summary>
-        /// <param name="moStream"></param>
-        /// <param name="pluralRuleGenerator"></param>
-        /// <param name="parser"></param>
-        public MoLoader(Stream moStream, IPluralRuleGenerator pluralRuleGenerator, MoFileParser parser)
+        if (catalog == null)
         {
-            this.moStream = moStream ?? throw new ArgumentNullException(nameof(moStream));
-            PluralRuleGenerator = pluralRuleGenerator ?? throw new ArgumentNullException(nameof(pluralRuleGenerator));
-            Parser = parser ?? throw new ArgumentNullException(nameof(parser));
+            throw new ArgumentNullException(nameof(catalog));
         }
 
-        #endregion
-
-        #region Constructor overloads
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="MoLoader"/> class which will try to load a MO file
-        /// that will be located in the localeDir using the domain name and catalog's culture info.
-        /// </summary>
-        /// <param name="domain"></param>
-        /// <param name="localeDir"></param>
-        /// <param name="pluralRuleGenerator"></param>
-        public MoLoader(string domain, string localeDir, IPluralRuleGenerator pluralRuleGenerator)
-            : this(domain, localeDir, pluralRuleGenerator, new MoFileParser())
+        foreach (KeyValuePair<string, string[]> translation in parsedMoFile.Translations)
         {
-        }
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="MoLoader"/> class which will try to load a MO file
-        /// that will be located in the localeDir using the domain name and catalog's culture info.
-        /// </summary>
-        /// <param name="domain"></param>
-        /// <param name="localeDir"></param>
-        /// <param name="parser"></param>
-        public MoLoader(string domain, string localeDir, MoFileParser parser)
-            : this(domain, localeDir, new DefaultPluralRuleGenerator(), parser)
-        {
-        }
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="MoLoader"/> class which will try to load a MO file
-        /// that will be located in the localeDir using the domain name and catalog's culture info.
-        /// </summary>
-        /// <param name="domain"></param>
-        /// <param name="localeDir"></param>
-        public MoLoader(string domain, string localeDir)
-            : this(domain, localeDir, new DefaultPluralRuleGenerator(), new MoFileParser())
-        {
-        }
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="MoLoader"/> class which will try to load a MO file
-        /// from the specified path.
-        /// </summary>
-        /// <param name="filePath"></param>
-        /// <param name="pluralRuleGenerator"></param>
-        public MoLoader(string filePath, IPluralRuleGenerator pluralRuleGenerator)
-            : this(filePath, pluralRuleGenerator, new MoFileParser())
-        {
-        }
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="MoLoader"/> class which will try to load a MO file
-        /// from the specified path.
-        /// </summary>
-        /// <param name="filePath"></param>
-        /// <param name="parser"></param>
-        public MoLoader(string filePath, MoFileParser parser)
-            : this(filePath, new DefaultPluralRuleGenerator(), parser)
-        {
-        }
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="MoLoader"/> class which will try to load a MO file
-        /// from the specified path.
-        /// </summary>
-        /// <param name="filePath"></param>
-        public MoLoader(string filePath)
-            : this(filePath, new DefaultPluralRuleGenerator(), new MoFileParser())
-        {
-        }
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="MoLoader"/> class which will try to load a MO file
-        /// from the specified stream.
-        /// </summary>
-        /// <param name="moStream"></param>
-        /// <param name="pluralRuleGenerator"></param>
-        public MoLoader(Stream moStream, IPluralRuleGenerator pluralRuleGenerator)
-            : this(moStream, pluralRuleGenerator, new MoFileParser())
-        {
-        }
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="MoLoader"/> class which will try to load a MO file
-        /// from the specified stream.
-        /// </summary>
-        /// <param name="moStream"></param>
-        /// <param name="parser"></param>
-        public MoLoader(Stream moStream, MoFileParser parser)
-            : this(moStream, new DefaultPluralRuleGenerator(), parser)
-        {
-        }
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="MoLoader"/> class which will try to load a MO file
-        /// from the specified stream.
-        /// </summary>
-        /// <param name="moStream"></param>
-        public MoLoader(Stream moStream)
-            : this(moStream, new DefaultPluralRuleGenerator(), new MoFileParser())
-        {
-        }
-
-        #endregion
-
-
-        /// <summary>
-        /// Loads translations to the specified catalog using catalog's culture info.
-        /// </summary>
-        /// <param name="catalog">A catalog instance to load translations to.</param>
-        public void Load(Catalog catalog)
-        {
-            if (moStream != null)
+            if (!catalog.Translations.ContainsKey(translation.Key))
             {
-                Load(moStream, catalog);
-            }
-            else if (filePath != null)
-            {
-                Load(filePath, catalog);
+                catalog.Translations.Add(translation.Key, translation.Value);
             }
             else
             {
-                Load(domain, localeDir, catalog);
-            }
-        }
-
-        /// <summary>
-        /// Loads translations to the specified catalog using catalog's culture info from specified locale directory and specified domain.
-        /// </summary>
-        /// <param name="domain"></param>
-        /// <param name="localeDir"></param>
-        /// <param name="catalog"></param>
-        protected virtual void Load(string domain, string localeDir, Catalog catalog)
-        {
-            if (catalog == null)
-                throw new ArgumentNullException(nameof(catalog));
-
-            string path = FindTranslationFile(catalog.CultureInfo, domain, localeDir);
-            if (path == null)
-            {
 #if DEBUG
-                // Suppress FileNotFound exceptions
-                Trace.WriteLine($"Translation file loading fail. Can not find MO file name in locale directory \"{localeDir ?? "\\."}\".", "GetText");
+                Trace.WriteLine($"Duplicate Translation Key: \"{translation.Key}\".", "GetText");
 #endif
             }
-            else
-                Load(path, catalog);
         }
 
-        /// <summary>
-        /// Loads translations to the specified catalog from specified MO file path.
-        /// </summary>
-        /// <param name="filePath"></param>
-        /// <param name="catalog"></param>
-        protected virtual void Load(string filePath, Catalog catalog)
+        parsedMoFile.Headers.TryGetValue("Plural-Forms", out string? pluralForms);
+        if (pluralForms != null && this.PluralRuleGenerator is IPluralRuleTextParser generator)
         {
-#if DEBUG
-            Trace.WriteLine($"Loading translations from file \"{filePath}\"...", "GetText");
-#endif
+            generator.SetPluralRuleText(pluralForms);
+        }
 
-            using (FileStream stream = File.OpenRead(filePath))
+        if (parsedMoFile.Headers.TryGetValue("Language", out string? language))
+        {
+            try
             {
-                Load(stream, catalog);
-            }
-        }
-
-        /// <summary>
-        /// Loads translations to the specified catalog from specified MO file stream.
-        /// </summary>
-        /// <param name="moStream"></param>
-        /// <param name="catalog"></param>
-        protected virtual void Load(Stream moStream, Catalog catalog)
-        {
-            MoFile parsedMoFile = Parser.Parse(moStream);
-
-            Load(parsedMoFile, catalog);
-        }
-
-        /// <summary>
-        /// Loads translations to the specified catalog using specified MO file parser.
-        /// </summary>
-        /// <param name="parsedMoFile"></param>
-        /// <param name="catalog"></param>
-        protected virtual void Load(MoFile parsedMoFile, Catalog catalog)
-        {
-            if (parsedMoFile == null)
-                throw new ArgumentNullException(nameof(parsedMoFile));
-            if (catalog == null)
-                throw new ArgumentNullException(nameof(catalog));
-
-            foreach (KeyValuePair<string, string[]> translation in parsedMoFile.Translations)
-            {
-                if (!catalog.Translations.ContainsKey(translation.Key))
-                {
-                    catalog.Translations.Add(translation.Key, translation.Value);
-                }
-                else
+                CultureInfo cultureInfo = new CultureInfo(language);
+                if (!cultureInfo.Equals(catalog.CultureInfo))
                 {
 #if DEBUG
-                    Trace.WriteLine($"Duplicate Translation Key: \"{translation.Key}\".", "GetText");
+                    Trace.WriteLine($"Updating catalog's CultureInfo from {catalog.CultureInfo.Name} to {language} from file.", "GetText");
 #endif
+                    catalog.UpdateCultureInfo(cultureInfo);
                 }
             }
-
-            if (parsedMoFile.Headers.TryGetValue("Plural-Forms", out string pluralForms) && (PluralRuleGenerator is IPluralRuleTextParser generator))
+            catch (CultureNotFoundException)
             {
-                generator.SetPluralRuleText(pluralForms);
-            }
-            if (parsedMoFile.Headers.TryGetValue("Language", out string language))
-            {
-                try
-                {
-                    CultureInfo cultureInfo = new CultureInfo(language);
-                    if (!cultureInfo.Equals(catalog.CultureInfo))
-                    {
 #if DEBUG
-                        Trace.WriteLine($"Updating catalog's CultureInfo from {catalog.CultureInfo.Name} to {language} from file.", "GetText");
+                Trace.WriteLine($"Could not create CultureInfo from language code {language}.", "GetText");
 #endif
-                        catalog.UpdateCultureInfo(cultureInfo);
-                    }
-                }
-                catch (CultureNotFoundException) 
-                {
-#if DEBUG
-                    Trace.WriteLine($"Could not create CultureInfo from language code {language}.", "GetText");
-#endif
-                }
             }
-            catalog.PluralRule = PluralRuleGenerator.CreateRule(catalog.CultureInfo);
         }
 
-        /// <summary>
-        /// Finds corresponding translation file using specified culture info, domain and a locale directory.
-        /// </summary>
-        /// <param name="cultureInfo"></param>
-        /// <param name="domain"></param>
-        /// <param name="localeDir"></param>
-        /// <returns></returns>
-        protected virtual string FindTranslationFile(CultureInfo cultureInfo, string domain, string localeDir)
+        catalog.PluralRule = this.CreatePluralRule(pluralForms, catalog.CultureInfo);
+    }
+
+    /// <summary>
+    /// Finds corresponding translation file using specified culture info, domain and a locale directory.
+    /// </summary>
+    /// <param name="cultureInfo">The culture to find the translation file for.</param>
+    /// <param name="domain">The catalog domain name, which is the MO file name without its extension.</param>
+    /// <param name="localeDir">The locale directory that contains a folder per locale with the MO files.</param>
+    /// <returns>The path of the first translation file that exists, or <see langword="null"/> if none exists.</returns>
+    protected virtual string? FindTranslationFile(CultureInfo cultureInfo, string domain, string? localeDir)
+    {
+        if (cultureInfo == null)
         {
-            if (cultureInfo == null)
-                throw new ArgumentNullException(nameof(cultureInfo));
+            throw new ArgumentNullException(nameof(cultureInfo));
+        }
 
-            string[] possibleFiles = new[] {
-                GetFileName(localeDir, domain, cultureInfo.Name.Replace('-', '_')),
-                GetFileName(localeDir, domain, cultureInfo.Name),
-                GetFileName(localeDir, domain, cultureInfo.TwoLetterISOLanguageName)
-            };
+        string[] possibleFiles = new[]
+        {
+            this.GetFileName(localeDir, domain, cultureInfo.Name.Replace('-', '_')),
+            this.GetFileName(localeDir, domain, cultureInfo.Name),
+            this.GetFileName(localeDir, domain, cultureInfo.TwoLetterISOLanguageName),
+        };
 
-            foreach (string possibleFilePath in possibleFiles)
+        foreach (string possibleFilePath in possibleFiles)
+        {
+            if (File.Exists(possibleFilePath))
             {
-                if (File.Exists(possibleFilePath))
-                {
-                    return possibleFilePath;
-                }
+                return possibleFilePath;
             }
-
-            return null;
         }
 
-        /// <summary>
-        /// Constructs a standard path to the MO translation file using specified path to the locale directory, 
-        /// domain and locale's TwoLetterISOLanguageName string.
-        /// </summary>
-        /// <param name="localeDir"></param>
-        /// <param name="domain"></param>
-        /// <param name="locale"></param>
-        /// <returns></returns>
-        protected virtual string GetFileName(string localeDir, string domain, string locale)
+        return null;
+    }
+
+    /// <summary>
+    /// Constructs a standard path to the MO translation file using specified path to the locale directory,
+    /// domain and locale's TwoLetterISOLanguageName string.
+    /// </summary>
+    /// <param name="localeDir">The locale directory that contains a folder per locale with the MO files, or <see langword="null"/> or empty for the application folder, <see cref="AppContext.BaseDirectory"/>.</param>
+    /// <param name="domain">The catalog domain name, which is the MO file name without its extension.</param>
+    /// <param name="locale">The locale name, which is the name of the folder that contains the MO file.</param>
+    /// <returns>The path of the MO file.</returns>
+    protected virtual string GetFileName(string? localeDir, string domain, string locale)
+    {
+        return Path.Combine(string.IsNullOrEmpty(localeDir) ? AppContext.BaseDirectory : localeDir, locale, domain + MoFileExtension);
+    }
+
+    /// <summary>
+    /// Creates the plural rule of a catalog: the rule of its Plural-Forms header, or the rule <see cref="PluralRuleGenerator"/> creates for the culture
+    /// when the catalog has no header, the header is malformed, or <see cref="PluralRuleGenerator"/> reads the header itself (<see cref="IPluralRuleTextParser"/>).
+    /// </summary>
+    /// <param name="pluralForms">The value of the Plural-Forms header, or <see langword="null"/>.</param>
+    /// <param name="cultureInfo">The culture of the catalog.</param>
+    /// <returns>The plural rule.</returns>
+    private IPluralRule CreatePluralRule(string? pluralForms, CultureInfo cultureInfo)
+    {
+        // A generator that reads the header itself (the tree interpreter, as MoAstPluralLoader uses) was given the header above.
+        if (string.IsNullOrWhiteSpace(pluralForms) || this.PluralRuleGenerator is IPluralRuleTextParser)
         {
-            return string.IsNullOrEmpty(localeDir) ? Path.Combine(locale, domain + MO_FILE_EXT) : Path.Combine(localeDir, locale, domain + MO_FILE_EXT);
+            return this.PluralRuleGenerator.CreateRule(cultureInfo);
         }
+
+        // NativeAOT section of the plan: the header is always read, so the plural forms do not depend on culture data.
+        if (PluralForms.TryParse(pluralForms, out var parsedPluralForms))
+        {
+            return parsedPluralForms.CreateRule();
+        }
+
+        Trace.TraceWarning("GetText: the Plural-Forms header \"{0}\" is malformed; the plural rule of the culture \"{1}\" is used instead.", pluralForms, cultureInfo.Name);
+        return this.PluralRuleGenerator.CreateRule(cultureInfo);
     }
 }

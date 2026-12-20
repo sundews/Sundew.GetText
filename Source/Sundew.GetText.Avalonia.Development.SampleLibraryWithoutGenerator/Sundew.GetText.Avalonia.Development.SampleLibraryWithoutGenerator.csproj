@@ -1,0 +1,28 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    An Avalonia library with its own catalogs (domain Sundew.GetText.Avalonia.Raw, not its assembly name) but without the Avalonia
+    generator, used by Sundew.GetText.Avalonia.Development.Tester: its XAML writes {sgt:Localize}, so the run time finds the domain from
+    the XAML file's avares://<assembly>/ URI (D4, D5), also inside a ControlTemplate and a DataTemplate, and maps the assembly to its
+    registered domain.
+  -->
+  <PropertyGroup>
+    <TargetFrameworks>net11.0;net10.0</TargetFrameworks>
+    <IsPackable>false</IsPackable>
+    <IsAotCompatible>true</IsAotCompatible>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <UseSundewGetTextGenerator>true</UseSundewGetTextGenerator>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <ProjectReference Include="..\Sundew.GetText\Sundew.GetText.csproj" />
+    <ProjectReference Include="..\Sundew.GetText.Avalonia\Sundew.GetText.Avalonia.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- msgfmt for the build, which compiles Catalogs\*.po (kept by sgx) into obj and embeds the .mo; no .mo is committed. -->
+    <PackageReference Include="Gettext.Tools" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

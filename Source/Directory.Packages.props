@@ -1,0 +1,53 @@
+﻿<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Sundew.GetText.Avalonia, its tests and its tester. -->
+    <PackageVersion Include="Avalonia" Version="12.2.1" />
+    <PackageVersion Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageVersion Include="Avalonia.Headless" Version="12.2.1" />
+    <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+    <PackageVersion Include="AwesomeAssertions" Version="9.6.0" />
+    <PackageVersion Include="Gettext.Tools" Version="1.0.0" />
+    <!--
+      The extractor's version: the compiler of the SDK in global.json, so sgx parses every syntax the repository compiles. The generators
+      and their tests use VersionOverride 4.14.0, the version Sundew.Base.Notifications' generator references.
+    -->
+    <!--
+      The build task's MSBuild API: 17.0.0, the oldest MSBuild 17 and the floor Sundew.Packaging.Publish's task uses, so the task loads in every
+      Visual Studio 2022 and later and every .NET SDK since 6.0. Compiled against only (ExcludeAssets="runtime"); do not raise.
+    -->
+    <PackageVersion Include="Microsoft.Build.Framework" Version="17.0.0" />
+    <PackageVersion Include="Microsoft.Build.Utilities.Core" Version="17.0.0" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.12.0" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.Analyzers" Version="4.14.0" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.NetAnalyzers" Version="11.0.100" />
+    <PackageVersion Include="Microsoft.SourceLink.GitHub" Version="11.0.100" />
+    <!-- Sundew.GetText.WinUI and its tester; route 1 relies on observed WinUI behaviour, so it stays pinned until the tester passes on a newer one. -->
+    <PackageVersion Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
+    <PackageVersion Include="PolySharp" Version="1.17.1" />
+    <PackageVersion Include="StyleCop.Analyzers" Version="1.3.180" />
+    <!-- sgx's command line. -->
+    <PackageVersion Include="Sundew.CommandLine" Version="10.0.20" />
+    <!-- Prerelease from nuget.org; replace with the next Sundew.Base release. -->
+    <PackageVersion Include="Sundew.Base.Notifications" Version="18.0.1-u20261219-092513-ci" />
+    <PackageVersion Include="Sundew.Packaging.Publish" Version="10.0.17" />
+    <!--
+      Not referenced for its own sake, see Sundew.GetText.BuildTask.Tests. Microsoft.Build.Utilities.Core 17.0.0 brings System.Drawing.Common
+      4.7.0 to .NET test projects, which has a known critical severity vulnerability (NU1904); 4.7.3 is the patched 4.7.
+    -->
+    <PackageVersion Include="System.Drawing.Common" Version="4.7.3" />
+    <!--
+      Not referenced for its own sake, see the conditional reference to it in Directory.Build.targets. The version
+      has to be the one Microsoft.SourceLink.GitHub pulls in, since referencing anything older is a downgrade.
+    -->
+    <PackageVersion Include="System.IO.Hashing" Version="11.0.0" />
+    <!--
+      Not referenced for its own sake, see the conditional reference to it in Directory.Build.targets. TUnit brings
+      10.0.10 to test projects on frameworks below net10.0, which has known high severity vulnerabilities (NU1903).
+    -->
+    <PackageVersion Include="System.Text.Json" Version="10.0.16" />
+    <PackageVersion Include="TUnit" Version="1.87.12" />
+  </ItemGroup>
+</Project>

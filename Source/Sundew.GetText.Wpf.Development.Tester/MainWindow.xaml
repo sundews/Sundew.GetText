@@ -1,0 +1,19 @@
+﻿<Window x:Class="Sundew.GetText.Wpf.Development.Tester.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:sgt="https://github.com/sundews/Sundew.GetText"
+        xmlns:views="clr-namespace:Sundew.GetText.Wpf.Development.Tester.Views"
+        Title="{sgt:Localize 'Tester window'}"
+        Width="900"
+        Height="700">
+    <ScrollViewer>
+        <WrapPanel x:Name="Root" Orientation="Vertical">
+            <views:TextsView x:Name="TextsView" />
+            <views:ValuesView x:Name="ValuesView" />
+            <views:TemplatesView x:Name="TemplatesView" />
+            <views:DomainsView x:Name="DomainsView" />
+            <StackPanel x:Name="DynamicHost" />
+            <WrapPanel x:Name="LeakHost" />
+        </WrapPanel>
+    </ScrollViewer>
+</Window>

@@ -1,0 +1,6 @@
+﻿<UserControl x:Class="Sundew.GetText.WinUI.Development.Tester.Leak.LeakBaseline"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- G2: the same x:Bind without a translation: the baseline for collection. -->
+    <TextBlock Text="{x:Bind ViewModel.UserName, Mode=OneWay}" />
+</UserControl>

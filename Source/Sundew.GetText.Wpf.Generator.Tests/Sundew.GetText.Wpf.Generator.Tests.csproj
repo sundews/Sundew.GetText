@@ -1,0 +1,28 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- WPF, so the in-memory compilations reference the WPF assemblies and the built Sundew.GetText.Wpf as the process loads them. -->
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Sundew.GetText.Wpf.Generator\Sundew.GetText.Wpf.Generator.csproj" />
+    <ProjectReference Include="..\Sundew.GetText.Wpf\Sundew.GetText.Wpf.csproj" />
+    <ProjectReference Include="..\Sundew.GetText\Sundew.GetText.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The generator's Roslyn version; the in-memory compilations and the driver run on it. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="4.14.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The WinUI generator's rule for argument names, which the shared BindingPathName must agree with (CrossCheckTest). -->
+    <Compile Include="..\Sundew.GetText.WinUI.Generator\Xaml\ArgumentNameDeriver.cs" Link="Linked\WinUI\ArgumentNameDeriver.cs" />
+    <Compile Include="..\Sundew.GetText.WinUI.Generator\Xaml\MarkupExtensionSyntax.cs" Link="Linked\WinUI\MarkupExtensionSyntax.cs" />
+    <Compile Include="..\Sundew.GetText.WinUI.Generator\Xaml\XamlNamespaces.cs" Link="Linked\WinUI\XamlNamespaces.cs" />
+    <Compile Include="..\Sundew.GetText.WinUI.Generator\Model\XamlTypeName.cs" Link="Linked\WinUI\XamlTypeName.cs" />
+  </ItemGroup>
+
+</Project>

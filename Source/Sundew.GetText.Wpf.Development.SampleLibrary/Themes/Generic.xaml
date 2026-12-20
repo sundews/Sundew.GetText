@@ -1,0 +1,17 @@
+﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:l="clr-namespace:Sundew.GetText.Wpf.Development.SampleLibrary">
+    <!-- D3: the library's generated {l:Localize} in a ControlTemplate of Generic.xaml, which has no pack URI on WPF. -->
+    <Style TargetType="l:LibraryCard">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="l:LibraryCard">
+                    <StackPanel>
+                        <TextBlock Text="{TemplateBinding Title}" />
+                        <TextBlock x:Name="PART_Footer" Text="{l:Localize 'Card footer'}" />
+                    </StackPanel>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

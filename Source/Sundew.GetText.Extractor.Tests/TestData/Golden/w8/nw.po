@@ -1,0 +1,6 @@
+msgid ""
+msgstr "Content-Type: text/plain; charset=UTF-8\n"
+
+#, no-wrap
+msgid "Line one that is quite long and goes on and on and on and on and on past the limit\nLine two"
+msgstr ""

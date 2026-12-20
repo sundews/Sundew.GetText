@@ -1,12 +1,45 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>A .NET Standard implementation of the GNU Gettext library.</Description>
-    <AssemblyTitle>GetText.NET</AssemblyTitle>
-    <TargetFramework>netstandard2.0</TargetFramework>
-    <AssemblyName>GetText</AssemblyName>
-    <PackageId>GetText.NET</PackageId>
-    <SignAssembly>True</SignAssembly>
-    <AssemblyOriginatorKeyFile>..\..\gettext.snk</AssemblyOriginatorKeyFile>
+    <TargetFrameworks>net11.0;net10.0;net8.0;netstandard2.1</TargetFrameworks>
+    <Description>GNU gettext for .NET with live language change: catalogs, plural rules, a localization manager and translations that update themselves.</Description>
+    <AssemblyTitle>Sundew.GetText</AssemblyTitle>
+    <PackageId>Sundew.GetText</PackageId>
+    <!-- A library of Sundew.GetText itself: its calls pass the caller's texts through, so sgx has nothing to extract here. -->
+    <SundewGetTextExtract>false</SundewGetTextExtract>
+    <!-- NU5100: tasks/netstandard2.0/Sundew.GetText.BuildTask.dll is the build target's task assembly, which consumers must not reference. -->
+    <NoWarn>$(NoWarn);NU5100</NoWarn>
   </PropertyGroup>
+
+  <PropertyGroup Condition="'$(TargetFramework)' != 'netstandard2.1'">
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Sundew.Base.Notifications" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Built first and packed into this package as an analyzer; not run on this project and not a package dependency. -->
+    <ProjectReference Include="..\Sundew.GetText.Generator\Sundew.GetText.Generator.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <!-- Built first and packed into this package as the build target's tasks (tasks/netstandard2.0); not a package dependency. -->
+    <ProjectReference Include="..\Sundew.GetText.BuildTask\Sundew.GetText.BuildTask.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- NuGet imports build/ only for projects that reference the package directly (no buildTransitive/), so only they get the generated Texts. -->
+    <!-- Remove, then Include: default None items exist in the inner builds only, and pack runs in the outer build. -->
+    <None Remove="build\Sundew.GetText.props;build\Sundew.GetText.targets" />
+    <None Include="build\Sundew.GetText.props;build\Sundew.GetText.targets" Pack="true" PackagePath="build" />
+  </ItemGroup>
+
+  <Target Name="PackGeneratorAssembly" BeforeTargets="_GetPackageFiles">
+    <ItemGroup>
+      <!-- Pack runs in the outer build, where analyzer items are not resolved, so the path is spelled out (OutputPath follows Directory.Build.props). -->
+      <None Include="..\Sundew.GetText.Generator\bin\$(Configuration)\netstandard2.0\Sundew.GetText.Generator.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+      <!-- build/Sundew.GetText.targets loads the tasks from ..\tasks\netstandard2.0. -->
+      <None Include="..\Sundew.GetText.BuildTask\bin\$(Configuration)\netstandard2.0\Sundew.GetText.BuildTask.dll" Pack="true" PackagePath="tasks/netstandard2.0" Visible="false" />
+    </ItemGroup>
+  </Target>
+
 </Project>

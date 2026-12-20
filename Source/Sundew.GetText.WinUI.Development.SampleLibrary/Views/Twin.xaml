@@ -1,0 +1,11 @@
+﻿<UserControl x:Class="Sundew.GetText.WinUI.Development.SampleLibrary.Views.Twin"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:sgt="using:Sundew.GetText"
+    xmlns:l="using:Sundew.GetText.WinUI.Development.SampleLibrary">
+    <!-- The same relative path as the app's Views/Twin.xaml, with the arguments in the other order: its URI has the library's prefix. -->
+    <TextBlock Tag="LibraryTwin"
+               Text="{l:Localize Text='\{Done} of {Total} files'}"
+               sgt:Localizations.Argument0="{x:Bind Done, Mode=OneWay}"
+               sgt:Localizations.Argument1="{x:Bind Total, Mode=OneWay}" />
+</UserControl>

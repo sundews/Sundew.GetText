@@ -1,0 +1,29 @@
+﻿<Project>
+  <!--
+    Imported by NuGet for projects that reference Sundew.GetText directly; transitive consumers do not import it, so they get no
+    generated Texts: the generator treats a missing switch as off. The defaults are only set when the project has not set them.
+  -->
+  <PropertyGroup>
+    <SundewGetTextTexts Condition="'$(SundewGetTextTexts)' == ''">true</SundewGetTextTexts>
+    <SundewGetTextGlobalUsing Condition="'$(SundewGetTextGlobalUsing)' == ''">true</SundewGetTextGlobalUsing>
+    <SundewGetTextEnumTexts Condition="'$(SundewGetTextEnumTexts)' == ''">true</SundewGetTextEnumTexts>
+    <SundewGetTextPluralRules Condition="'$(SundewGetTextPluralRules)' == ''">false</SundewGetTextPluralRules>
+    <!-- auto: emit the internal ModuleInitializerAttribute only when the target lacks it and PolySharp will not generate it. -->
+    <SundewGetTextModuleInitializerPolyfill Condition="'$(SundewGetTextModuleInitializerPolyfill)' == ''">auto</SundewGetTextModuleInitializerPolyfill>
+    <!-- auto: emit the internal CallerArgumentExpressionAttribute, which the plurals of Texts use, only when the target lacks it and PolySharp will not generate it. -->
+    <SundewGetTextCallerArgumentExpressionPolyfill Condition="'$(SundewGetTextCallerArgumentExpressionPolyfill)' == ''">auto</SundewGetTextCallerArgumentExpressionPolyfill>
+    <!-- Compile: msgfmt -c each .po catalog into obj and embed the .mo (see Sundew.GetText.targets). None: leave the .po files alone. -->
+    <SundewGetTextPoCatalogs Condition="'$(SundewGetTextPoCatalogs)' == ''">Compile</SundewGetTextPoCatalogs>
+    <!-- true: every .po below the project is a SundewGetTextPo item, besides those the project lists. -->
+    <EnableDefaultSundewGetTextPoItems Condition="'$(EnableDefaultSundewGetTextPoItems)' == ''">true</EnableDefaultSundewGetTextPoItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <CompilerVisibleProperty Include="RootNamespace" />
+    <CompilerVisibleProperty Include="SundewGetTextTexts" />
+    <CompilerVisibleProperty Include="SundewGetTextGlobalUsing" />
+    <CompilerVisibleProperty Include="SundewGetTextEnumTexts" />
+    <CompilerVisibleProperty Include="SundewGetTextPluralRules" />
+    <CompilerVisibleProperty Include="SundewGetTextModuleInitializerPolyfill" />
+    <CompilerVisibleProperty Include="SundewGetTextCallerArgumentExpressionPolyfill" />
+  </ItemGroup>
+</Project>

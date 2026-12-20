@@ -1,0 +1,42 @@
+<Project>
+  <PropertyGroup>
+    <Deterministic>true</Deterministic>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <Version>1.0</Version>
+    <!-- Defaulted here because OutputPath below reads it. This file is imported before the SDK defaults
+         Configuration to Debug, so a solution build, where the solution passes Configuration as a global property,
+         wrote bin/Debug while building or running a project on its own wrote bin/ with no configuration at all.
+         Two output trees meant a run that does not build served whichever of them was the staler. -->
+    <Configuration Condition="'$(Configuration)' == ''">Debug</Configuration>
+    <OutputPath>bin/$(Configuration)</OutputPath>
+    <Nullable>enable</Nullable>
+    <LangVersion>preview</LangVersion>
+    <Company>Sundews</Company>
+    <Authors>Kim Hugener-Ohlsen</Authors>
+    <Copyright>Kim Hugener-Ohlsen</Copyright>
+    <RepositoryUrl>https://github.com/sundews/Sundew.GetText</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/sundews/Sundew.GetText</PackageProjectUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
+    <PackageTags>gettext.net;gettext;internationalization;localization;i18n;l10n;translate</PackageTags>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <NeutralLanguage>en</NeutralLanguage>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <PackageReadmeFile>docs/README.md</PackageReadmeFile>
+    <PackageReleaseNotes>
+    </PackageReleaseNotes>
+    <Configurations>Debug;Release;Debug-Publish;Release-Publish;Release-Stable</Configurations>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(ContinuousIntegrationBuild)' == 'true'">
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedFiles Include="$(GeneratedAssemblyInfoFile)"/>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\docs"/>
+  </ItemGroup>
+  <Import Project="Directory.Build.props.user" Condition="Exists('Directory.Build.props.user')"/>
+</Project>

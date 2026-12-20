@@ -1,0 +1,7 @@
+﻿<Project>
+  <!--
+    Imported by NuGet for projects that reference Sundew.GetText.WinUI directly. The XAML scan is in buildTransitive/.
+    The dependency on Sundew.GetText includes all its assets, so its build/Sundew.GetText.targets also compiles the project's .po catalogs (SundewGetTextPo) and embeds them with the committed .mo catalogs (SundewGetTextCatalog).
+  -->
+  <Import Project="$(MSBuildThisFileDirectory)..\buildTransitive\Sundew.GetText.WinUI.targets" />
+</Project>

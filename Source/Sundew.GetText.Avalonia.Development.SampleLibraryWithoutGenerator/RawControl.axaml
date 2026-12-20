@@ -1,0 +1,21 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sgt="https://github.com/sundews/Sundew.GetText"
+             xmlns:raw="using:Sundew.GetText.Avalonia.Development.SampleLibraryWithoutGenerator"
+             x:Class="Sundew.GetText.Avalonia.Development.SampleLibraryWithoutGenerator.RawControl"
+             x:DataType="raw:IRawModel">
+  <StackPanel>
+    <!-- D4a: no generated extension here; the domain comes from this file's URI (avares://<assembly>/RawControl.axaml). -->
+    <TextBlock Name="RawText" Text="{sgt:Localize Summary}" />
+    <!-- D4b: named arguments from binding paths also work without the generator; the library's own translation reorders them. -->
+    <TextBlock Name="RawNamed" Text="{sgt:Localize '{}{Done} of {Total} files', {Binding Done}, {Binding Total}}" />
+    <!-- D4c: a DataTemplate in this file. -->
+    <ContentControl Name="RawTemplated" Content="{Binding}">
+      <ContentControl.ContentTemplate>
+        <DataTemplate x:DataType="raw:IRawModel">
+          <TextBlock Text="{sgt:Localize Summary}" />
+        </DataTemplate>
+      </ContentControl.ContentTemplate>
+    </ContentControl>
+  </StackPanel>
+</UserControl>

@@ -1,0 +1,21 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-12-19 10:00+0000\n"
+"Language: da\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#, fuzzy, python-brace-format
+#| msgid "{0} of {1} files"
+msgid "{done} of {total} files"
+msgstr "{done} af {total} filer"
+
+msgid "Open file"
+msgstr ""
+
+msgid "Translated with stale previous"
+msgstr "Oversat"
+
+#, python-brace-format
+msgid "Translated fuzzy {x}"
+msgstr "Oversat {y}"

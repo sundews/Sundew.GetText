@@ -1,0 +1,18 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-12-19 10:00+0000\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+#, python-brace-format
+msgid "{done} of {total} files"
+msgstr ""
+
+msgid "Open file"
+msgstr ""
+
+msgid "Translated with stale previous"
+msgstr ""
+
+#, python-brace-format
+msgid "Translated fuzzy {x}"
+msgstr ""

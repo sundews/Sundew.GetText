@@ -1,45 +1,32 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>net48;net8.0</TargetFrameworks>
-    <AssemblyName>GetText.Tests</AssemblyName>
-    <PackageId>GetText.Tests</PackageId>
-    <GenerateRuntimeConfigurationFiles>true</GenerateRuntimeConfigurationFiles>
-    <GenerateAssemblyTitleAttribute>false</GenerateAssemblyTitleAttribute>
-    <GenerateAssemblyDescriptionAttribute>false</GenerateAssemblyDescriptionAttribute>
-    <GenerateAssemblyConfigurationAttribute>false</GenerateAssemblyConfigurationAttribute>
-    <GenerateAssemblyCompanyAttribute>false</GenerateAssemblyCompanyAttribute>
-    <GenerateAssemblyProductAttribute>false</GenerateAssemblyProductAttribute>
-    <GenerateAssemblyCopyrightAttribute>false</GenerateAssemblyCopyrightAttribute>
-    <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
-  </PropertyGroup>
-
-  <PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Debug|net48|AnyCPU'">
-    <DocumentationFile></DocumentationFile>
-  </PropertyGroup>
-
-  <PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Release|net48|AnyCPU'">
-    <DocumentationFile></DocumentationFile>
+    <TargetFrameworks>net11.0;net10.0;net8.0</TargetFrameworks>
+    <!-- Generated Sundew.GetText.Tests.Texts (domain Sundew.GetText.Tests), enum texts and embedded catalogs, as a direct package consumer gets them. -->
+    <UseSundewGetTextGenerator>true</UseSundewGetTextGenerator>
+    <!-- TestResources holds .po files that are reader inputs, not catalogs of this assembly. -->
+    <SundewGetTextPoCatalogs>None</SundewGetTextPoCatalogs>
   </PropertyGroup>
 
   <ItemGroup>
-    <None Update="xunit.runner.json">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
+    <ProjectReference Include="..\Sundew.GetText\Sundew.GetText.csproj" />
+    <ProjectReference Include="..\Sundew.GetText.Development.SampleLibrary\Sundew.GetText.Development.SampleLibrary.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="System.Text.Encoding.CodePages" Version="8.0.0" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="2.5.7">
-      <PrivateAssets>all</PrivateAssets>
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-    </PackageReference>
-    <PackageReference Include="xunit" Version="2.7.0" />
+    <!-- Written from Infrastructure/TestCatalogData.cs and guarded by Infrastructure/TestCatalogFilesTest.cs. -->
+    <SundewGetTextCatalog Include="Catalogs\*.mo" />
+    <!-- Only looked up by the embedded source tests, under the domain Messages. -->
+    <SundewGetTextCatalog Include="Sources\Catalogs\**\*.mo" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\GetText\GetText.csproj" />
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>SourceDirectory</_Parameter1>
+      <_Parameter2>$(MSBuildThisFileDirectory)..</_Parameter2>
+    </AssemblyAttribute>
   </ItemGroup>
+
   <Target Name="CopyTestResources" AfterTargets="PostBuildEvent">
     <ItemGroup>
       <SourceFiles Include="$(MSBuildProjectDirectory)/TestResources/**/*.*" />

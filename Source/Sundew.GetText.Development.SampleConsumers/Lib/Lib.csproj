@@ -1,0 +1,25 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    netstandard2.1 at C# 10 (decision 5) with PolySharp: PolySharp generates ModuleInitializerAttribute and CallerArgumentExpressionAttribute,
+    so Sundew.GetText generates neither. Built with -warnaserror and no warning at all.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>10</LangVersion>
+    <RootNamespace>Lib</RootNamespace>
+    <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Sundew.GetText" Version="$(SundewGetTextVersion)" />
+    <PackageReference Include="PolySharp" Version="1.17.1" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive" />
+    <!-- msgfmt for the build, which compiles Locales\da\Lib.po (kept by sgx) into obj and embeds it as Sundew.GetText.Catalogs/Locales/da/Lib.mo. -->
+    <PackageReference Include="Gettext.Tools" Version="1.0.0" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="LibFriend" />
+  </ItemGroup>
+
+</Project>

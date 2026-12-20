@@ -1,0 +1,20 @@
+﻿<Project>
+  <!--
+    Imported for every project that references Sundew.GetText.WinUI, directly or transitively: the XAML scan of the WinUI generator.
+    SundewGetTextXaml=false turns the scan off (no property table, no argument names, no XAML checks).
+    SundewGetTextXamlExtensions=false stops the per-library {l:Localize} and {l:Plural} (decision 25).
+  -->
+  <PropertyGroup>
+    <SundewGetTextXaml Condition="'$(SundewGetTextXaml)' == ''">true</SundewGetTextXaml>
+    <SundewGetTextXamlExtensions Condition="'$(SundewGetTextXamlExtensions)' == ''">true</SundewGetTextXamlExtensions>
+    <!-- Tells the generator that the targets mark WinUI's XamlPreCompile pass (SundewGetTextMarkXamlPreCompile), whose diagnostics it holds back. -->
+    <SundewGetTextXamlPasses>marked</SundewGetTextXamlPasses>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Remove, then Include: the core's props may add RootNamespace too. -->
+    <CompilerVisibleProperty Remove="RootNamespace;OutputType;SundewGetTextXaml;SundewGetTextXamlExtensions;SundewGetTextXamlPasses" />
+    <CompilerVisibleProperty Include="RootNamespace;OutputType;SundewGetTextXaml;SundewGetTextXamlExtensions;SundewGetTextXamlPasses" />
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="SundewGetTextUri" />
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="SundewGetTextIsApplication" />
+  </ItemGroup>
+</Project>

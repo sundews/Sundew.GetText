@@ -1,0 +1,19 @@
+# Danish texts of the package consumer Lib, kept in step with ../Lib.pot by sgx update; the build compiles this file (GNU gettext msgfmt -c) and embeds it as Sundew.GetText.Catalogs/Locales/da/Lib.mo.
+msgid ""
+msgstr ""
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-19 00:00+0000\n"
+"Language: da\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: ../Greeting.cs:14
+msgid "Hello from the library"
+msgstr "Hej fra biblioteket"
+
+#: ../Greeting.cs:17
+#, python-brace-format
+msgid "{done} of {total} file"
+msgid_plural "{done} of {total} files"
+msgstr[0] ""
+msgstr[1] ""

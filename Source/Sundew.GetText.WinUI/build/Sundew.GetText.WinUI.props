@@ -1,0 +1,21 @@
+﻿<Project>
+  <!--
+    Imported by NuGet for projects that reference Sundew.GetText.WinUI directly, so an app that references only this package gets its
+    generated Texts and its domain as a direct reference of Sundew.GetText does (the core's generator comes through the dependency).
+    The defaults are those of Sundew.GetText's build/Sundew.GetText.props and are only set when the project has not set them.
+  -->
+  <Import Project="$(MSBuildThisFileDirectory)..\buildTransitive\Sundew.GetText.WinUI.props" />
+  <PropertyGroup>
+    <SundewGetTextTexts Condition="'$(SundewGetTextTexts)' == ''">true</SundewGetTextTexts>
+    <SundewGetTextGlobalUsing Condition="'$(SundewGetTextGlobalUsing)' == ''">true</SundewGetTextGlobalUsing>
+    <SundewGetTextEnumTexts Condition="'$(SundewGetTextEnumTexts)' == ''">true</SundewGetTextEnumTexts>
+    <SundewGetTextPluralRules Condition="'$(SundewGetTextPluralRules)' == ''">false</SundewGetTextPluralRules>
+    <SundewGetTextModuleInitializerPolyfill Condition="'$(SundewGetTextModuleInitializerPolyfill)' == ''">auto</SundewGetTextModuleInitializerPolyfill>
+    <SundewGetTextCallerArgumentExpressionPolyfill Condition="'$(SundewGetTextCallerArgumentExpressionPolyfill)' == ''">auto</SundewGetTextCallerArgumentExpressionPolyfill>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Remove, then Include: a direct reference of Sundew.GetText adds the same items. -->
+    <CompilerVisibleProperty Remove="SundewGetTextTexts;SundewGetTextGlobalUsing;SundewGetTextEnumTexts;SundewGetTextPluralRules;SundewGetTextModuleInitializerPolyfill;SundewGetTextCallerArgumentExpressionPolyfill" />
+    <CompilerVisibleProperty Include="SundewGetTextTexts;SundewGetTextGlobalUsing;SundewGetTextEnumTexts;SundewGetTextPluralRules;SundewGetTextModuleInitializerPolyfill;SundewGetTextCallerArgumentExpressionPolyfill" />
+  </ItemGroup>
+</Project>

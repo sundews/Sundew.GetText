@@ -1,0 +1,396 @@
+﻿// --------------------------------------------------------------------------------------------------------------------
+// <copyright file="ProvideValueTest.cs" company="Sundews">
+// Copyright (c) Sundews. Portions copyright (c) 2012 Vitaly Zilnik (NGettext) and (c) 2020 perpetualKid (GetText.NET).
+// Licensed under the MIT license. See LICENSE file in the project root for full license information.
+// </copyright>
+// --------------------------------------------------------------------------------------------------------------------
+
+namespace Sundew.GetText.Avalonia.Tests;
+
+using System;
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+using System.Threading.Tasks;
+using AwesomeAssertions;
+using global::Avalonia.Controls;
+using global::Avalonia.Data;
+using global::Avalonia.Styling;
+using Sundew.GetText.Avalonia.Tests.Infrastructure;
+using Sundew.GetText.Internal;
+using Sundew.GetText.Tests.Infrastructure;
+using TUnit.Core;
+
+/// <summary>
+/// What ProvideValue returns for each kind of target, and the rules a XAML file cannot show (Avalonia has no AOT-safe run time XAML loader).
+/// </summary>
+[NotInParallel]
+public class ProvideValueTest
+{
+    [Test]
+    public Task ProvideValue_When_ThereIsNoTarget_Then_TheCurrentTextIsReturned()
+    {
+        return AvaloniaUi.Run(() =>
+        {
+            using var language = new LanguageScope("da");
+            using var catalogs = LocalizationManager.RegisterCatalogs("AvCode", new DictionaryCatalogSource().Add("da", "Open", "Åbn"));
+
+            new LocalizeExtension("Open") { Domain = "AvCode" }.ProvideValue(new TestServiceProvider(null, null)).Should().Be("Åbn");
+        });
+    }
+
+    [Test]
+    public Task ProvideValue_When_TheTargetIsAnAvaloniaProperty_Then_APlainTextIsBoundToItsLiveText()
+    {
+        return AvaloniaUi.Run(() =>
+        {
+            using var language = new LanguageScope("en");
+            using var catalogs = LocalizationManager.RegisterCatalogs("AvCode", new DictionaryCatalogSource().Add("da", "Open", "Åbn"));
+            var block = new TextBlock();
+
+            var value = new LocalizeExtension("Open") { Domain = "AvCode" }.ProvideValue(new TestServiceProvider(block, TextBlock.TextProperty));
+            block.Bind(TextBlock.TextProperty, (BindingBase)value);
+            AvaloniaUi.Pump();
+
+            value.Should().BeAssignableTo<BindingBase>().And.NotBeOfType<MultiBinding>();
+            block.Text.Should().Be("Open");
+            LanguageScope.Set("da");
+            AvaloniaUi.Pump();
+            block.Text.Should().Be("Åbn");
+        });
+    }
+
+    [Test]
+    public Task ProvideValue_When_TheTargetIsASetter_Then_TheBindingIsReturnedForEachStyledControl()
+    {
+        return AvaloniaUi.Run(() =>
+        {
+            var setter = new Setter();
+
+            new LocalizeExtension("Open").ProvideValue(new TestServiceProvider(setter, null)).Should().BeAssignableTo<BindingBase>();
+            new LocalizeExtension("{0} files", "3").ProvideValue(new TestServiceProvider(setter, null)).Should().BeOfType<MultiBinding>();
+        });
+    }
+
+    [Test]
+    public Task ProvideValue_When_TheTargetIsAClrProperty_Then_TheTextIsTranslatedOnceAndTraced()
+    {
+        return AvaloniaUi.Run(() =>
+        {
+            using var language = new LanguageScope("da");
+            using var catalogs = LocalizationManager.RegisterCatalogs("AvCode", new DictionaryCatalogSource().Add("da", "Open", "Åbn"));
+            using var trace = new TraceRecorder("cannot be bound");
+
+            new LocalizeExtension("Open") { Domain = "AvCode" }.ProvideValue(new TestServiceProvider(new object(), "Header")).Should().Be("Åbn");
+            trace.Messages.Should().ContainSingle();
+        });
+    }
+
+    [Test]
+    public Task ProvideValue_When_NestedInAnotherExtension_Then_TheLiveBindingIsReturned()
+    {
+        return AvaloniaUi.Run(() =>
+        {
+            var outer = new LocalizeExtension("{0} files");
+
+            new LocalizeExtension("Open").ProvideValue(new TestServiceProvider(outer, null)).Should().BeAssignableTo<BindingBase>();
+            new LocalizeExtension("Open").ProvideValue(new TestServiceProvider(new List<object?>(), null)).Should().BeAssignableTo<BindingBase>();
+        });
+    }
+
+    [Test]
+    public Task Localize_When_ReflectionBindingsAreArguments_Then_TheyAreNamedByTheirPathAndFollowTheirValues()
+    {
+        return AvaloniaUi.Run(() =>
+        {
+            using var language = new LanguageScope("en");
+            using var catalogs = LocalizationManager.RegisterCatalogs("AvCode", new DictionaryCatalogSource().Add("da", "{Done} of {Total} files", "{Total} filer, {Done} færdige"));
+            var model = new ViewModel { Done = 2, Total = 7 };
+            var block = new TextBlock { DataContext = model };
+
+            Bind(block, new LocalizeExtension("{Done} of {Total} files", new ReflectionBinding("Sub.Total"), new ReflectionBinding("Done")) { Domain = "AvCode" });
+
+            block.Text.Should().Be("2 of 7 files");
+            LanguageScope.Set("da");
+            model.Total = 8;
+            AvaloniaUi.Pump();
+            block.Text.Should().Be("8 filer, 2 færdige");
+        });
+    }
+
+    [Test]
+    public Task Localize_When_ANameHasNoArgument_Then_TheHoleShowsRaw()
+    {
+        return AvaloniaUi.Run(() =>
+        {
+            using var language = new LanguageScope("en");
+            var block = new TextBlock { DataContext = new ViewModel { Done = 2, Total = 7 } };
+
+            Bind(block, new LocalizeExtension("{Done} of {Total} files", new ReflectionBinding("Done"), new ArgExtension("Other", new ReflectionBinding("Total"))) { Domain = "AvCode" });
+
+            block.Text.Should().Be("2 of {Total} files");
+        });
+    }
+
+    [Test]
+    public Task Localize_When_TheMsgstrHasOtherNames_Then_TheMsgidIsShown()
+    {
+        return AvaloniaUi.Run(() =>
+        {
+            using var language = new LanguageScope("da");
+            using var catalogs = LocalizationManager.RegisterCatalogs("AvMismatch", new DictionaryCatalogSource().Add("da", "{Done} files", "{Gjort} filer"));
+            var block = new TextBlock { DataContext = new ViewModel { Done = 2 } };
+
+            Bind(block, new LocalizeExtension("{Done} files", new ReflectionBinding("Done")) { Domain = "AvMismatch" });
+
+            block.Text.Should().Be("2 files");
+        });
+    }
+
+    [Test]
+    public Task Localize_When_ThereIsNoTextAndNoValue_Then_ItShowsNothingAndTraces()
+    {
+        return AvaloniaUi.Run(() =>
+        {
+            using var trace = new TraceRecorder("has no text");
+            var block = new TextBlock();
+
+            new LocalizeExtension().ProvideValue(new TestServiceProvider(block, TextBlock.TextProperty)).Should().Be(string.Empty);
+            trace.Messages.Should().ContainSingle();
+        });
+    }
+
+    [Test]
+    public Task Localize_When_AnArgumentIsSetTwice_Then_TheTextIsShownAndTraced()
+    {
+        return AvaloniaUi.Run(() =>
+        {
+            using var trace = new TraceRecorder("twice");
+            var block = new TextBlock();
+
+            new LocalizeExtension("{0} files", "3") { Argument0 = "4" }.ProvideValue(new TestServiceProvider(block, TextBlock.TextProperty)).Should().Be("{0} files");
+            trace.Messages.Should().ContainSingle();
+        });
+    }
+
+    [Test]
+    public Task Plural_When_TheCountIsNotBoundYet_Then_ItIsEmpty()
+    {
+        return AvaloniaUi.Run(() =>
+        {
+            using var language = new LanguageScope("en");
+            var block = new TextBlock();
+
+            Bind(block, new PluralExtension("{0} file", "{0} files") { Count = new ReflectionBinding("FileCount"), Domain = "AvCode" });
+
+            block.Text.Should().BeEmpty();
+        });
+    }
+
+    [Test]
+    public Task Plural_When_TheCountIsNull_Then_NumberedAndNamedAreEmptyUntilItIsANumber()
+    {
+        return AvaloniaUi.Run(() =>
+        {
+            using var language = new LanguageScope("en");
+            var model = new ViewModel { Done = 1 };
+            var numbered = new TextBlock { DataContext = model };
+            var named = new TextBlock { DataContext = model };
+            var countedByName = new TextBlock { DataContext = model };
+
+            Bind(numbered, new PluralExtension("{0} file", "{0} files") { Count = new ReflectionBinding("Amount"), Domain = "AvNullCount" });
+            Bind(named, new PluralExtension("{Amount} file", "{Amount} files", new ReflectionBinding("Amount")) { Domain = "AvNullCount" });
+            Bind(countedByName, new PluralExtension("{Done} of {Amount} file", "{Done} of {Amount} files", new ReflectionBinding("Done"), new ReflectionBinding("Amount")) { Count = "Amount", Domain = "AvNullCount" });
+
+            Texts(numbered, named, countedByName).Should().Equal(string.Empty, string.Empty, string.Empty);
+            model.Amount = 4;
+            AvaloniaUi.Pump();
+            Texts(numbered, named, countedByName).Should().Equal("4 files", "4 files", "1 of 4 files");
+            model.Amount = null;
+            AvaloniaUi.Pump();
+            Texts(numbered, named, countedByName).Should().Equal(string.Empty, string.Empty, string.Empty);
+        });
+    }
+
+    [Test]
+    public Task Plural_When_TheCountIsNullAndNullTextIsSet_Then_TheTranslatedNullTextFollowsTheLanguage()
+    {
+        return AvaloniaUi.Run(() =>
+        {
+            using var language = new LanguageScope("en");
+            using var catalogs = LocalizationManager.RegisterCatalogs(
+                "AvNullText",
+                new DictionaryCatalogSource().Add("da", "No files yet", "Ingen filer endnu").Add("da", "{0} file", "{0} fil", "{0} filer").AddParticular("da", "Disk", "No files yet", "Ingen filer på disken"));
+            var model = new ViewModel();
+            var plain = new TextBlock { DataContext = model };
+            var withContext = new TextBlock { DataContext = model };
+
+            Bind(plain, new PluralExtension("{0} file", "{0} files") { Count = new ReflectionBinding("Amount"), NullText = "No files yet", Domain = "AvNullText" });
+            Bind(withContext, new PluralExtension("{0} file", "{0} files") { Count = new ReflectionBinding("Amount"), NullText = "No files yet", Context = "Disk", Domain = "AvNullText" });
+
+            Texts(plain, withContext).Should().Equal("No files yet", "No files yet");
+            LanguageScope.Set("da");
+            AvaloniaUi.Pump();
+            Texts(plain, withContext).Should().Equal("Ingen filer endnu", "Ingen filer på disken");
+            model.Amount = 3;
+            AvaloniaUi.Pump();
+            Texts(plain, withContext).Should().Equal("3 filer", "3 files");
+            model.Amount = null;
+            AvaloniaUi.Pump();
+            Texts(plain, withContext).Should().Equal("Ingen filer endnu", "Ingen filer på disken");
+        });
+    }
+
+    [Test]
+    public Task Plural_When_TheCountIsNotAWholeNumber_Then_TheNullTextShowsAndItIsTraced()
+    {
+        return AvaloniaUi.Run(() =>
+        {
+            using var language = new LanguageScope("en");
+            using var trace = new TraceRecorder("not a whole number");
+            var model = new ViewModel { Amount = 2.5 };
+            var block = new TextBlock { DataContext = model };
+
+            Bind(block, new PluralExtension("{0} file", "{0} files") { Count = new ReflectionBinding("Amount"), NullText = "Unknown", Domain = "AvNotWhole" });
+
+            block.Text.Should().Be("Unknown");
+            trace.Messages.Should().NotBeEmpty().And.OnlyContain(x => x.Contains("which is not a whole number in the range of a long; it shows its NullText until the count is such a number."));
+            model.Amount = 2.0;
+            AvaloniaUi.Pump();
+            block.Text.Should().Be("2 files");
+        });
+    }
+
+    [Test]
+    public Task Plural_When_TheCountIsNotAWholeNumberAndThereIsNoNullText_Then_NothingShowsAndItIsTraced()
+    {
+        return AvaloniaUi.Run(() =>
+        {
+            using var language = new LanguageScope("en");
+            using var trace = new TraceRecorder("not a whole number");
+            var model = new ViewModel { Amount = "many" };
+            var block = new TextBlock { DataContext = model };
+
+            Bind(block, new PluralExtension("{0} file", "{0} files") { Count = new ReflectionBinding("Amount"), Domain = "AvNotWholeNoNullText" });
+
+            block.Text.Should().BeEmpty();
+            trace.Messages.Should().NotBeEmpty().And.OnlyContain(x => x.Contains("which is not a whole number in the range of a long; it shows nothing until the count is such a number."));
+            model.Amount = 1;
+            AvaloniaUi.Pump();
+            block.Text.Should().Be("1 file");
+        });
+    }
+
+    [Test]
+    public Task Localize_When_TheTextHasHolesButNoArguments_Then_ANumberedHoleIsEmptyAndANamedOneRaw()
+    {
+        // What sgx's SGX0018 says the run time shows.
+        return AvaloniaUi.Run(() =>
+        {
+            using var language = new LanguageScope("en");
+            var numbered = new TextBlock();
+            var named = new TextBlock();
+
+            Bind(numbered, new LocalizeExtension("Plain {0} no args") { Domain = "AvHoles" });
+            Bind(named, new LocalizeExtension("{Done} of {Total} files") { Domain = "AvHoles" });
+
+            Texts(numbered, named).Should().Equal("Plain  no args", "{Done} of {Total} files");
+        });
+    }
+
+    [Test]
+    public Task Plural_When_TheCountIsNotANameOrANumber_Then_ItIsTraced()
+    {
+        return AvaloniaUi.Run(() =>
+        {
+            using var trace = new TraceRecorder("neither an argument name nor a whole number");
+            var block = new TextBlock();
+
+            Bind(block, new PluralExtension("{0} file", "{0} files") { Count = "two words", Domain = "AvCode" });
+
+            trace.Messages.Should().ContainSingle();
+        });
+    }
+
+    [Test]
+    public Task Localize_When_TheLanguageChangesOnAnotherThread_Then_TheTextsUpdateOnTheUIThread()
+    {
+        return AvaloniaUi.Run(async () =>
+        {
+            using var language = new LanguageScope("en");
+            using var catalogs = LocalizationManager.RegisterCatalogs("AvThread", new DictionaryCatalogSource().Add("da", "Open", "Åbn").Add("da", "{0} files", "{0} filer"));
+            var plain = new TextBlock();
+            var formatted = new TextBlock();
+            Bind(plain, new LocalizeExtension("Open") { Domain = "AvThread" });
+            Bind(formatted, new LocalizeExtension("{0} files", "3") { Domain = "AvThread" });
+
+            await Task.Run(() => LanguageScope.Set("da"));
+            AvaloniaUi.Pump();
+
+            plain.Text.Should().Be("Åbn");
+            formatted.Text.Should().Be("3 filer");
+        });
+    }
+
+    [Test]
+    public Task Localize_When_ATextBlockWithBindingsIsDropped_Then_ItIsCollected()
+    {
+        return AvaloniaUi.Run(async () =>
+        {
+            using var language = new LanguageScope("en");
+            var blocks = CreateBound();
+            LanguageScope.Set("da");
+            AvaloniaUi.Pump();
+            for (var attempt = 0; attempt < 5 && (blocks.Plain.IsAlive || blocks.Formatted.IsAlive); attempt++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+                await Task.Yield();
+            }
+
+            blocks.Plain.IsAlive.Should().BeFalse();
+            blocks.Formatted.IsAlive.Should().BeFalse();
+        });
+    }
+
+    [Test]
+    public void BindingPathName_When_TheAvaloniaPathStreams_Then_TheStreamOperatorIsNotPartOfTheName()
+    {
+        BindingPathName.DeriveAvalonia("Done^", out _).Should().Be("Done");
+        BindingPathName.DeriveAvalonia("Task^.Done", out _).Should().Be("Done");
+        BindingPathName.DeriveAvalonia("!IsOn", out _).Should().BeNull();
+        BindingPathName.DeriveAvalonia("$parent[Window].Title", out _).Should().Be("Title");
+        BindingPathName.DeriveAvalonia("#box.Text", out _).Should().Be("Text");
+        BindingPathName.DeriveAvalonia(string.Empty, out _).Should().BeNull();
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static (WeakReference Plain, WeakReference Formatted) CreateBound()
+    {
+        var plain = new TextBlock();
+        var formatted = new TextBlock { DataContext = new ViewModel { Done = 3 } };
+        Bind(plain, new LocalizeExtension("Open") { Domain = "AvLifetime" });
+        Bind(formatted, new LocalizeExtension("{0} files", new ReflectionBinding("Done")) { Domain = "AvLifetime" });
+        return (new WeakReference(plain), new WeakReference(formatted));
+    }
+
+    private static string?[] Texts(params TextBlock[] blocks)
+    {
+        return Array.ConvertAll(blocks, x => x.Text);
+    }
+
+    private static void Bind(TextBlock block, global::Avalonia.Markup.Xaml.MarkupExtension extension)
+    {
+        var value = extension.ProvideValue(new TestServiceProvider(block, TextBlock.TextProperty));
+        if (value is BindingBase binding)
+        {
+            block.Bind(TextBlock.TextProperty, binding);
+        }
+        else
+        {
+            block.Text = (string)value;
+        }
+
+        AvaloniaUi.Pump();
+    }
+}

@@ -1,0 +1,16 @@
+﻿// --------------------------------------------------------------------------------------------------------------------
+// <copyright file="Counter.cs" company="Sundews">
+// Copyright (c) Sundews. Portions copyright (c) 2012 Vitaly Zilnik (NGettext) and (c) 2020 perpetualKid (GetText.NET).
+// Licensed under the MIT license. See LICENSE file in the project root for full license information.
+// </copyright>
+// --------------------------------------------------------------------------------------------------------------------
+
+namespace LibNoPolySharp;
+
+using Sundew.GetText;
+
+public static class Counter
+{
+    // Decision 3: the hole written like the count follows Count; the compiler fills in the count's text through the generated attribute.
+    public static LocalizedPlural Files(int done, int total) => LN($"{done} of {total} file", $"{done} of {total} files", total);
+}

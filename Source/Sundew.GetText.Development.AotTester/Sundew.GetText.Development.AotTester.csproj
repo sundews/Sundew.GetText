@@ -1,0 +1,46 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The NativeAOT smoke test (design 8.4, decision 16): published with PublishAot and run, it prints a PASS or FAIL line per check and exits 0 only
+    when all pass. Only running the native executable catches failures such as Assembly.GetCallingAssembly; the analyzers do not.
+      dotnet publish Sundew.GetText.Development.AotTester/Sundew.GetText.Development.AotTester.csproj -c Release -f net10.0 -r win-x64 -p:SppDisable=true
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFrameworks>net11.0;net10.0;net8.0</TargetFrameworks>
+    <IsPackable>false</IsPackable>
+    <PublishAot>true</PublishAot>
+    <IsAotCompatible>true</IsAotCompatible>
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    <UseSundewGetTextGenerator>true</UseSundewGetTextGenerator>
+    <SundewGetTextPluralRules>true</SundewGetTextPluralRules>
+  </PropertyGroup>
+
+  <!--
+    With InvariantGlobalization, .NET 8 and later allow only the invariant culture unless PredefinedCulturesOnly is false; GetCultureInfo(name,
+    predefinedOnly: false) alone still throws. An invariant app that switches languages needs this setting.
+  -->
+  <PropertyGroup Condition="'$(InvariantGlobalization)' == 'true'">
+    <PredefinedCulturesOnly>false</PredefinedCulturesOnly>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Sundew.GetText\Sundew.GetText.csproj" />
+    <ProjectReference Include="..\Sundew.GetText.Development.SampleLibrary\Sundew.GetText.Development.SampleLibrary.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- msgfmt for the build, which compiles Catalogs\br.po (kept by sgx) into obj and embeds the .mo; no .mo is committed. -->
+    <PackageReference Include="Gettext.Tools" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- br.po's Plural-Forms formula is not built in: the plural generator turns it into a method. Also found by the default **\*.po items. -->
+    <SundewGetTextPo Include="Catalogs\br.po" />
+    <!-- The test project's catalogs, embedded under this app's domain. -->
+    <SundewGetTextCatalog Include="..\Sundew.GetText.Tests\Catalogs\*.mo" Link="Catalogs\%(Filename)%(Extension)" />
+    <!-- A code-page catalog: it fails until the app registers CodePagesEncodingProvider, then it loads (decision 4, check 10). -->
+    <EmbeddedResource Include="..\Sundew.GetText.Tests\TestResources\locales\ru_RU\Test_KOI8-R.mo" LogicalName="Test_KOI8-R.mo" WithCulture="false" />
+  </ItemGroup>
+
+</Project>

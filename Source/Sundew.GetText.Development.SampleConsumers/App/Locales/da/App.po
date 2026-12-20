@@ -1,0 +1,49 @@
+# Danish texts of the package consumer App, kept in step with ../App.pot by sgx update; the build compiles this file (GNU gettext msgfmt -c) and embeds it as Sundew.GetText.Catalogs/Locales/da/App.mo.
+msgid ""
+msgstr ""
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-19 00:00+0000\n"
+"Language: da\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: ../Program.cs:24
+msgid "Open"
+msgstr "Åbn"
+
+#: ../Program.cs:26 ../Program.cs:28
+#, python-brace-format
+msgid "{0} file"
+msgid_plural "{0} files"
+msgstr[0] "{0} fil"
+msgstr[1] "{0} filer"
+
+# The named msgid of LN($"{count} file", $"{count} files", count).
+#: ../Program.cs:27
+#, python-brace-format
+msgid "{count} file"
+msgid_plural "{count} files"
+msgstr[0] "{count} fil"
+msgstr[1] "{count} filer"
+
+#: ../Program.cs:31
+#, python-brace-format
+msgid "{done} of {total} file"
+msgid_plural "{done} of {total} files"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ../Program.cs:25
+msgctxt "Menu"
+msgid "Open"
+msgstr "Åbn menu"
+
+#: ../Status.cs:15
+msgctxt "Status"
+msgid "Idle"
+msgstr ""
+
+#: ../Status.cs:17
+msgctxt "Status"
+msgid "In progress"
+msgstr "I gang"

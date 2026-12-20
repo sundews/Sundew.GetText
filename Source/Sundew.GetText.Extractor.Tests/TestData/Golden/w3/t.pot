@@ -1,0 +1,39 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Last synced {time}"
+msgstr ""
+
+msgid "Open file"
+msgstr ""
+
+msgid "Save all files now"
+msgstr ""
+
+msgid "Close"
+msgstr ""
+
+msgid "Files"
+msgstr ""
+
+msgid "Could not reach the server."
+msgstr ""
+
+msgid "Delete {count} items?"
+msgstr ""
+
+msgid "Rename"
+msgstr ""
+
+msgid "Status"
+msgstr ""
+
+msgid "Reset settings to default values"
+msgstr ""
+
+msgid "An error occurred while saving {file}"
+msgstr ""
+
+msgid "{done} of {total} files copied in {elapsed}"
+msgstr ""

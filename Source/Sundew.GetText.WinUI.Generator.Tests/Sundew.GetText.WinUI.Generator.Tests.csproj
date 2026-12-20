@@ -1,0 +1,40 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Sundew.GetText.WinUI.Generator\Sundew.GetText.WinUI.Generator.csproj" />
+    <ProjectReference Include="..\Sundew.GetText\Sundew.GetText.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The generator's Roslyn version; the in-memory compilations and the driver run on it. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="4.14.0" />
+    <!-- Only downloaded (they are in the cache of any WinUI build): the reference assemblies of the in-memory WinUI compilations. -->
+    <PackageDownload Include="Microsoft.WindowsAppSDK.WinUI" Version="[2.7.0]" />
+    <PackageDownload Include="Microsoft.WindowsAppSDK.InteractiveExperiences" Version="[2.7.0]" />
+    <PackageDownload Include="Microsoft.Windows.SDK.NET.Ref" Version="[10.0.19041.87]" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>WinUIReferences</_Parameter1>
+      <_Parameter2>$(NuGetPackageRoot)microsoft.windowsappsdk.winui\2.7.0\lib\net6.0-windows10.0.17763.0\Microsoft.WinUI.dll;$(NuGetPackageRoot)microsoft.windowsappsdk.interactiveexperiences\2.7.0\lib\net6.0-windows10.0.18362.0\Microsoft.InteractiveExperiences.Projection.dll;$(NuGetPackageRoot)microsoft.windows.sdk.net.ref\10.0.19041.87\lib\net9.0\Microsoft.Windows.SDK.NET.dll;$(NuGetPackageRoot)microsoft.windows.sdk.net.ref\10.0.19041.87\lib\net9.0\WinRT.Runtime.dll</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>WinUIRuntime</_Parameter1>
+      <_Parameter2>$(MSBuildThisFileDirectory)..\Sundew.GetText.WinUI\bin\$(Configuration)\net10.0-windows10.0.19041.0\Sundew.GetText.WinUI.dll</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <!--
+    The in-memory compilations reference the WinUI runtime, which targets Windows and so cannot be a project reference of this net10.0
+    project. Building it with the same global properties as its own inner build lets a solution build share that build.
+  -->
+  <Target Name="BuildWinUIRuntime" BeforeTargets="ResolveProjectReferences" Condition="'$(DesignTimeBuild)' != 'true'">
+    <MSBuild Projects="..\Sundew.GetText.WinUI\Sundew.GetText.WinUI.csproj" Targets="Build" Properties="TargetFramework=net10.0-windows10.0.19041.0" RemoveProperties="RuntimeIdentifier;SelfContained" />
+  </Target>
+
+</Project>

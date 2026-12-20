@@ -1,0 +1,37 @@
+# Breton catalog of Sundew.GetText.Development.SampleLibrary (domain Sundew.GetText.Development.SampleLibrary).
+# Kept in step with the .pot by sgx update; compiled by the build (GNU gettext msgfmt -c) into obj and embedded; the translated entries equal TestCatalogData of Sundew.GetText.Tests, which checks the embedded .mo.
+msgid ""
+msgstr ""
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-19 00:00+0000\n"
+"Language: br\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=n%10==1 ? 0 : n%10==2 ? 1 : 2;\n"
+
+#: ../FileDialog.cs:49
+#, python-brace-format
+msgid "Connection: {connection}"
+msgstr ""
+
+#: ../FileDialog.cs:21 ../FileDialog.cs:29 ../FileDialog.cs:59
+msgid "Open"
+msgstr "Digeriñ ar restr"
+
+#: ../FileDialog.cs:39
+#, python-brace-format
+msgid "{count} file selected"
+msgid_plural "{count} files selected"
+msgstr[0] "lib-one:{count}"
+msgstr[1] "lib-two:{count}"
+msgstr[2] "lib-other:{count}"
+
+#: ../Connection.cs:21
+msgctxt "Connection"
+msgid "Connected"
+msgstr ""
+
+#: ../Connection.cs:18
+msgctxt "Connection"
+msgid "Not connected"
+msgstr ""

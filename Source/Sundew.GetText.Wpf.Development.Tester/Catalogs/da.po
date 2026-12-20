@@ -1,0 +1,227 @@
+# Danish catalog of Sundew.GetText.Wpf.Development.Tester (domain Sundew.GetText.Wpf.Development.Tester).
+# Kept in step with the .pot by sgx update; compiled by the build (GNU gettext msgfmt -c) into obj and embedded. Named holes are python-brace-format; the Danish texts reorder them.
+msgid ""
+msgstr ""
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-19 00:00+0000\n"
+"Language: da\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: ../App.xaml:14
+msgid "App hint"
+msgstr "App-tip"
+
+#: ../Leak/LeakControl.xaml:17 ../Views/ValuesView.xaml:28
+#, csharp-format
+msgid "Balance: {0:N2}"
+msgstr "Saldo: {0:N2}"
+
+#: ../Views/TemplatesView.xaml:43
+msgid "Busy"
+msgstr "Optaget"
+
+#: ../Views/TextsView.xaml:27 ../Views/TextsView.xaml:44
+#: ../Views/TextsView.xaml:49
+msgid "Cancel"
+msgstr "Annuller"
+
+#: ../Views/TextsView.xaml:38
+msgid "Name"
+msgstr "Navn"
+
+#: ../Views/ValuesView.xaml:56
+msgid "No count yet"
+msgstr "Intet antal endnu"
+
+#: ../Views/TextsView.xaml:34
+msgid "Notes"
+msgstr "Noter"
+
+#: ../Leak/LeakControl.xaml:18 ../Views/TextsView.xaml:11
+#: ../Views/TextsView.xaml:53
+msgid "Open"
+msgstr "Åbn"
+
+#: ../Leak/LeakControl.xaml:12 ../Views/TextsView.xaml:9
+msgid "Open file"
+msgstr "Åbn fil"
+
+#: ../Views/TemplatesView.xaml:40
+msgid "Ready"
+msgstr "Klar"
+
+#: ../Views/TemplatesView.xaml:8 ../Views/TextsView.xaml:23
+msgid "Save"
+msgstr "Gem"
+
+#: ../Views/TextsView.xaml:23 ../Views/TextsView.xaml:31
+msgid "Save the document"
+msgstr "Gem dokumentet"
+
+#: ../Views/TextsView.xaml:31
+msgid "Search box"
+msgstr "Søgefelt"
+
+#: ../Leak/LeakControl.xaml:21 ../Views/TextsView.xaml:16
+msgid "Signed in as"
+msgstr "Logget ind som"
+
+#: ../Views/ValuesView.xaml:27 ../Views/ValuesView.xaml:31
+#, python-brace-format
+msgid "Signed in as {0}"
+msgstr "Logget ind som {0}"
+
+#: ../Views/ValuesView.xaml:17
+#, python-brace-format
+msgid "Status: {0}"
+msgstr "Status: {0}"
+
+#: ../../Sundew.GetText.Wpf.Development.SampleLibrary/LibraryControl.xaml:11
+#: ../Views/TextsView.xaml:33
+msgid "Summary"
+msgstr "Resumé"
+
+#: ../Views/TemplatesView.xaml:23
+msgid "Template text"
+msgstr "Skabelontekst"
+
+#: ../MainWindow.xaml:6
+msgid "Tester window"
+msgstr "Testvindue"
+
+#: ../Views/ValuesView.xaml:29
+#, fuzzy, csharp-format
+#| msgid "Balance: {0:N2}"
+msgid "Total: {0:N2}"
+msgstr "Saldo: {0:N2}"
+
+#: ../Views/TemplatesView.xaml:59
+msgid "Unnamed"
+msgstr "Unavngivet"
+
+#: ../Leak/LeakControl.xaml:15 ../Views/ValuesView.xaml:7
+#: ../Views/ValuesView.xaml:10 ../Views/ValuesView.xaml:11
+#: ../Views/ValuesView.xaml:56
+#, python-brace-format
+msgid "{0} file"
+msgid_plural "{0} files"
+msgstr[0] "{0} fil"
+msgstr[1] "{0} filer"
+
+#: ../Views/ValuesView.xaml:32 ../Views/ValuesView.xaml:33
+#: ../Views/ValuesView.xaml:48
+#, csharp-format
+msgid "{0} has {1:N2}"
+msgstr "{0} har {1:N2}"
+
+#: ../Views/ValuesView.xaml:30
+#, python-brace-format
+msgid "{0} is signed in"
+msgstr "{0} er logget ind"
+
+#: ../Views/ValuesView.xaml:9
+#, python-brace-format
+msgid "{Count} file"
+msgid_plural "{Count} files"
+msgstr[0] "{Count} fil"
+msgstr[1] "{Count} filer"
+
+#: ../Views/ValuesView.xaml:54
+#, fuzzy, python-brace-format
+#| msgid "{Done} files"
+msgid "{Done} files"
+msgstr "{Finished} filer"
+
+#: ../Views/TemplatesView.xaml:15 ../Views/ValuesView.xaml:8
+#, python-brace-format
+msgid "{Done} of {Total} file"
+msgid_plural "{Done} of {Total} files"
+msgstr[0] "{Total} fil, {Done} er færdig"
+msgstr[1] "{Total} filer, {Done} er færdige"
+
+#: ../Leak/LeakControl.xaml:7 ../Leak/LeakControl.xaml:14
+#: ../Views/TemplatesView.xaml:12 ../Views/TemplatesView.xaml:24
+#: ../Views/ValuesView.xaml:35 ../Views/ValuesView.xaml:36
+#: ../Views/ValuesView.xaml:37
+#, python-brace-format
+msgid "{Done} of {Total} files"
+msgstr "{Total} filer, {Done} er færdige"
+
+#: ../Views/TemplatesView.xaml:60
+#, python-brace-format
+msgid "{Name} row"
+msgstr "Række {Name}"
+
+#: ../Views/ValuesView.xaml:12
+#, fuzzy, python-brace-format
+#| msgid "{Count} file"
+#| msgid_plural "{Count} files"
+msgid "{NullableCount} file"
+msgid_plural "{NullableCount} files"
+msgstr[0] "{NullableCount} fil"
+msgstr[1] "{NullableCount} filer"
+
+#: ../Views/TemplatesView.xaml:26
+#, python-brace-format
+msgid "{Tag} tag"
+msgstr "Mærke {Tag}"
+
+#: ../Views/ValuesView.xaml:38 ../Views/ValuesView.xaml:41
+#, python-brace-format
+msgid "{Who} signed in"
+msgstr "{Who} loggede ind"
+
+#: ../Views/ValuesView.xaml:13
+#, python-brace-format
+msgctxt "Disk"
+msgid "{0} file"
+msgid_plural "{0} files"
+msgstr[0] "{0} diskfil"
+msgstr[1] "{0} diskfiler"
+
+#: ../Views/TextsView.xaml:13 ../Views/TextsView.xaml:24
+msgctxt "Door"
+msgid "Open"
+msgstr "Lås op"
+
+#: ../ViewModels/JobStatus.cs:24
+msgctxt "JobStatus"
+msgid "Done"
+msgstr "Færdig"
+
+#: ../ViewModels/JobStatus.cs:17
+msgctxt "JobStatus"
+msgid "Idle"
+msgstr "Ledig"
+
+#: ../ViewModels/JobStatus.cs:21
+msgctxt "JobStatus"
+msgid "In progress"
+msgstr "I gang"
+
+#: ../Leak/LeakControl.xaml:13 ../Views/TextsView.xaml:12
+#: ../Views/TextsView.xaml:21 ../Views/TextsView.xaml:54
+msgctxt "Menu"
+msgid "Open"
+msgstr "Åbn (menu)"
+
+#: ../ViewModels/JobStatus.cs:24
+msgctxt "Short"
+msgid "Done"
+msgstr "Klar"
+
+#: ../ViewModels/JobStatus.cs:17
+#, fuzzy
+#| msgctxt "JobStatus"
+#| msgid "Idle"
+msgctxt "Short"
+msgid "Idle"
+msgstr "Ledig"
+
+#: ../ViewModels/JobStatus.cs:21
+msgctxt "Short"
+msgid "In progress"
+msgstr "Igang"

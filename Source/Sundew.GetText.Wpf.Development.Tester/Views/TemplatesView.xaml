@@ -1,0 +1,66 @@
+﻿<UserControl x:Class="Sundew.GetText.Wpf.Development.Tester.Views.TemplatesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sgt="https://github.com/sundews/Sundew.GetText">
+    <UserControl.Resources>
+        <!-- S1: one setter, live per element. -->
+        <Style x:Key="SaveButtonStyle" TargetType="Button">
+            <Setter Property="ToolTip" Value="{sgt:Localize Save}" />
+        </Style>
+        <!-- S4, S5: setters with named arguments and a plural counted by name (a MultiBinding per element). -->
+        <Style x:Key="NamedSetterStyle" TargetType="TextBlock">
+            <Setter Property="Text" Value="{sgt:Localize '{}{Done} of {Total} files', {Binding Done}, {Binding Total}}" />
+        </Style>
+        <Style x:Key="PluralSetterStyle" TargetType="TextBlock">
+            <Setter Property="Text" Value="{sgt:Plural '{}{Done} of {Total} file', '{}{Done} of {Total} files', {Binding Done}, {Binding Total}, Count=Total}" />
+        </Style>
+        <!-- T2, T3: a ControlTemplate in a Style. -->
+        <Style x:Key="TemplatedButtonStyle" TargetType="Button">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <StackPanel>
+                            <TextBlock x:Name="PART_Text" Text="{sgt:Localize 'Template text'}" />
+                            <TextBlock x:Name="PART_Named" Text="{sgt:Localize '{}{Done} of {Total} files', {Binding Done}, {Binding Total}}" />
+                            <!-- N6: a TemplateBinding argument is named by its property. -->
+                            <TextBlock x:Name="PART_Tag" Text="{sgt:Localize '{}{Tag} tag', {TemplateBinding Tag}}" />
+                        </StackPanel>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+    <StackPanel>
+        <Button x:Name="SaveFirst" Style="{StaticResource SaveButtonStyle}" Content="1" />
+        <Button x:Name="SaveSecond" Style="{StaticResource SaveButtonStyle}" Content="2" />
+        <!-- S2: a DataTrigger setter over a style setter; IsBusy changes from true to false after the switch. -->
+        <TextBlock x:Name="Trigger">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Setter Property="Text" Value="{sgt:Localize Ready}" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsBusy}" Value="True">
+                            <Setter Property="Text" Value="{sgt:Localize Busy}" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+        <TextBlock x:Name="NamedSetterFirst" Style="{StaticResource NamedSetterStyle}" />
+        <TextBlock x:Name="NamedSetterSecond" Style="{StaticResource NamedSetterStyle}" />
+        <TextBlock x:Name="PluralSetter" Style="{StaticResource PluralSetterStyle}" />
+        <Button x:Name="TemplatedFirst" Style="{StaticResource TemplatedButtonStyle}" Tag="Blue" />
+        <Button x:Name="TemplatedSecond" Style="{StaticResource TemplatedButtonStyle}" Tag="Red" />
+        <!-- T1: DataTemplate rows. -->
+        <ItemsControl x:Name="Rows" ItemsSource="{Binding Rows}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{sgt:Localize Unnamed}" />
+                        <TextBlock Text="{sgt:Localize '{}{Name} row', {Binding Name}}" />
+                    </StackPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</UserControl>

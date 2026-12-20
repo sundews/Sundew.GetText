@@ -1,0 +1,15 @@
+﻿<UserControl x:Class="Sundew.GetText.WinUI.Development.SampleLibrary.LibraryControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:sgt="using:Sundew.GetText"
+    xmlns:l="using:Sundew.GetText.WinUI.Development.SampleLibrary">
+    <StackPanel>
+        <!-- M1: the library's own {l:Localize} uses the library's domain: the same msgid as the app's, another translation. -->
+        <TextBlock x:Name="OpenText" Text="{l:Localize Text=Open}" />
+        <!-- N5: the app's named text with the arguments in the other order, without an x:Name: the library's file has its own names. -->
+        <TextBlock Text="{l:Localize Text='\{Done} of {Total} files'}"
+                   Tag="N5"
+                   sgt:Localizations.Argument0="{x:Bind Total, Mode=OneWay}"
+                   sgt:Localizations.Argument1="{x:Bind Done, Mode=OneWay}" />
+    </StackPanel>
+</UserControl>

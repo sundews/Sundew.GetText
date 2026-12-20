@@ -1,0 +1,21 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    netstandard2.1 at C# 10 without PolySharp: Sundew.GetText generates ModuleInitializerAttribute, CallerArgumentExpressionAttribute and
+    Microsoft.CodeAnalysis.EmbeddedAttribute itself (decisions 3 and 5). Built with -warnaserror and no warning at all.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>10</LangVersion>
+    <RootNamespace>LibNoPolySharp</RootNamespace>
+    <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+    <!-- A compile probe of the package, not a sample with catalogs: sgx skips it. -->
+    <SundewGetTextExtract>false</SundewGetTextExtract>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Sundew.GetText" Version="$(SundewGetTextVersion)" />
+    <InternalsVisibleTo Include="LibFriend" />
+  </ItemGroup>
+
+</Project>

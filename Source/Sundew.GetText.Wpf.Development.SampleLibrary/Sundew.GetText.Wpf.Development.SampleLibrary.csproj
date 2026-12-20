@@ -1,0 +1,29 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    A WPF library localized on its own (decision 25), used by Sundew.GetText.Wpf.Development.Tester: its XAML writes {l:Localize} and
+    {l:Plural} with xmlns:l="clr-namespace:Sundew.GetText.Wpf.Development.SampleLibrary", the extensions the WPF generator emits into this root
+    namespace, so its texts come from this library's catalogs. It holds the cases only a library has: a UserControl, a templated control in
+    Themes/Generic.xaml and a ResourceDictionary the app merges. AssemblyVersion 2.3.0.0 puts ";v2.3.0.0" in its pack URIs.
+  -->
+  <PropertyGroup>
+    <TargetFrameworks>net11.0-windows;net10.0-windows</TargetFrameworks>
+    <UseWPF>true</UseWPF>
+    <IsPackable>false</IsPackable>
+    <AssemblyVersion>2.3.0.0</AssemblyVersion>
+    <UseSundewGetTextGenerator>true</UseSundewGetTextGenerator>
+    <UseSundewGetTextWpfGenerator>true</UseSundewGetTextWpfGenerator>
+    <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Sundew.GetText\Sundew.GetText.csproj" />
+    <ProjectReference Include="..\Sundew.GetText.Wpf\Sundew.GetText.Wpf.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- msgfmt for the build, which compiles Catalogs\*.po (kept by sgx) into obj and embeds the .mo; no .mo is committed. -->
+    <PackageReference Include="Gettext.Tools" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

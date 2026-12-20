@@ -1,0 +1,24 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The route 1 attack (spec 2, N11): a WinUI library built without the Sundew.GetText.WinUI generator that uses the app's named text with
+    the arguments in the other order. Its file has no names, so the text must show raw holes, never the app's names (swapped values). The
+    element form names the arguments explicitly and works without the generator.
+  -->
+  <PropertyGroup>
+    <TargetFrameworks>net11.0-windows10.0.19041.0;net10.0-windows10.0.19041.0</TargetFrameworks>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <UseWinUI>true</UseWinUI>
+    <IsPackable>false</IsPackable>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Sundew.GetText.WinUI\Sundew.GetText.WinUI.csproj" />
+  </ItemGroup>
+
+</Project>

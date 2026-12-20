@@ -1,0 +1,19 @@
+﻿<UserControl x:Class="Sundew.GetText.Wpf.Development.SampleLibraryWithoutGenerator.RawControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sgt="https://github.com/sundews/Sundew.GetText">
+    <StackPanel>
+        <!-- D4: no generated extension here; the domain comes from this file's pack URI (/<assembly>;v1.4.0.0;component/...). -->
+        <TextBlock x:Name="RawText" Text="{sgt:Localize Summary}" />
+        <!-- D4: named arguments from binding paths also work without the generator; the library's own translation reorders them. -->
+        <TextBlock x:Name="RawNamed" Text="{sgt:Localize '{}{Done} of {Total} files', {Binding Done}, {Binding Total}}" />
+        <!-- D4c: a template in this file: WPF gives the URI only when it reads the template, not when it makes each instance. -->
+        <ContentControl x:Name="RawTemplated" Content="{Binding}">
+            <ContentControl.ContentTemplate>
+                <DataTemplate>
+                    <TextBlock Text="{sgt:Localize Summary}" />
+                </DataTemplate>
+            </ContentControl.ContentTemplate>
+        </ContentControl>
+    </StackPanel>
+</UserControl>

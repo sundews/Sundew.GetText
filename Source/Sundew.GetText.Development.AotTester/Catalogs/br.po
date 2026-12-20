@@ -1,0 +1,134 @@
+# Kept in step with Sundew.GetText.Development.AotTester.pot by sgx update; compiled by the build (GNU gettext msgfmt -c) into obj and embedded.
+# Its Plural-Forms formula is not built in, so the plural generator turns it into a method (SundewGetTextPluralRules).
+msgid ""
+msgstr ""
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-19 00:00+0000\n"
+"Language: br\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=4; plural=n==0 ? 0 : n==1 ? 1 : n<=5 ? 2 : 3;\n"
+
+#: ../Program.cs:127
+#, python-brace-format
+msgid "Balance: {0}"
+msgstr ""
+
+#: ../Program.cs:293
+msgid "Close"
+msgstr ""
+
+#: ../Program.cs:51 ../Program.cs:96 ../Program.cs:114 ../Program.cs:116
+#: ../Program.cs:189 ../Program.cs:284 ../Program.cs:291 ../Program.cs:404
+msgid "Open"
+msgstr "Digeriñ"
+
+#: ../Program.cs:99 ../Program.cs:292
+msgid "Save"
+msgstr ""
+
+#: ../Program.cs:136
+#, python-brace-format
+msgid "Signed in as {0}"
+msgstr ""
+
+#: ../Program.cs:133
+#, python-brace-format
+msgid "Signed in as {user}"
+msgstr ""
+
+#: ../Program.cs:139
+#, python-brace-format
+msgid "Status: {0}"
+msgstr ""
+
+#: ../Program.cs:267
+msgid "test"
+msgstr ""
+
+#: ../Program.cs:282
+#, fuzzy, python-brace-format
+#| msgid "{count} file"
+#| msgid_plural "{count} files"
+msgid "{0} file"
+msgid_plural "{0} files"
+msgstr[0] "zero:{0}"
+msgstr[1] "one:{0}"
+msgstr[2] "few:{0}"
+msgstr[3] "many:{0}"
+
+#: ../Program.cs:267
+#, python-brace-format
+msgid "{0} minute"
+msgid_plural "{0} minutes"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+msgstr[3] ""
+
+#: ../Program.cs:84 ../Program.cs:154
+#, python-brace-format
+msgid "{count} file"
+msgid_plural "{count} files"
+msgstr[0] "zero:{count}"
+msgstr[1] "one:{count}"
+msgstr[2] "few:{count}"
+msgstr[3] "many:{count}"
+
+#: ../Program.cs:381
+#, fuzzy, python-brace-format
+#| msgid "{count} file"
+#| msgid_plural "{count} files"
+msgid "{count} file in {dir}"
+msgid_plural "{count} files in {dir}"
+msgstr[0] "zero:{count}"
+msgstr[1] "one:{count}"
+msgstr[2] "few:{count}"
+msgstr[3] "many:{count}"
+
+#: ../Program.cs:321
+#, python-brace-format
+msgid "{done} of {total} file"
+msgid_plural "{done} of {total} files"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+msgstr[3] ""
+
+#: ../Program.cs:377 ../Program.cs:384
+#, python-brace-format
+msgid "{done} of {total} files copied"
+msgstr ""
+
+#: ../Program.cs:378 ../Program.cs:387
+#, python-brace-format
+msgid "{size} MB free"
+msgstr ""
+
+#: ../Program.cs:325
+#, python-brace-format
+msgid "{total} of {total} file"
+msgid_plural "{total} of {total} files"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+msgstr[3] ""
+
+#: ../Program.cs:88
+#, fuzzy, python-brace-format
+#| msgid "{count} file"
+#| msgid_plural "{count} files"
+msgctxt "Disk"
+msgid "{disk} file"
+msgid_plural "{disk} files"
+msgstr[0] "zero:{disk}"
+msgstr[1] "one:{disk}"
+msgstr[2] "few:{disk}"
+msgstr[3] "many:{disk}"
+
+#: ../Program.cs:78
+#, fuzzy
+#| msgid "Open"
+msgctxt "Menu"
+msgid "Open"
+msgstr "Digeriñ"

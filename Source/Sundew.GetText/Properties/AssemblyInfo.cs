@@ -1,9 +1,13 @@
-﻿using System;
-using System.Runtime.InteropServices;
+﻿// --------------------------------------------------------------------------------------------------------------------
+// <copyright file="AssemblyInfo.cs" company="Sundews">
+// Copyright (c) Sundews. Portions copyright (c) 2012 Vitaly Zilnik (NGettext) and (c) 2020 perpetualKid (GetText.NET).
+// Licensed under the MIT license. See LICENSE file in the project root for full license information.
+// </copyright>
+// --------------------------------------------------------------------------------------------------------------------
 
+using System;
+using System.Runtime.CompilerServices;
 
-[assembly: Guid("9ef9b9d7-7df8-4c3a-ac8c-58bea65f0526")]
-[assembly: ComVisible(true)]
 [assembly: CLSCompliant(true)]
-
-
+[assembly: InternalsVisibleTo("Sundew.GetText.Tests")]
+[assembly: InternalsVisibleTo("Sundew.GetText.Development.AotTester")]

@@ -1,0 +1,20 @@
+﻿<Project>
+  <!--
+    Imported for every project that references Sundew.GetText.Avalonia, directly or transitively: the XAML scan of the Avalonia generator.
+    SundewGetTextXaml=false turns the scan off (no XAML checks, no per-library extensions).
+    SundewGetTextXamlExtensions=false stops the per-library {l:Localize} and {l:Plural} (decision 25).
+    Avalonia gives the generator the .axaml files itself (AdditionalFiles with SourceItemGroup=AvaloniaXaml), so there is no targets file.
+    PublishAot and IsAotCompatible tell the generator that a {ReflectionBinding} argument would be empty (SGT3301).
+  -->
+  <PropertyGroup>
+    <SundewGetTextXaml Condition="'$(SundewGetTextXaml)' == ''">true</SundewGetTextXaml>
+    <SundewGetTextXamlExtensions Condition="'$(SundewGetTextXamlExtensions)' == ''">true</SundewGetTextXamlExtensions>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Remove, then Include: the core's props may add RootNamespace too. -->
+    <CompilerVisibleProperty Remove="RootNamespace;OutputType;MSBuildProjectName;SundewGetTextXaml;SundewGetTextXamlExtensions;PublishAot;IsAotCompatible" />
+    <CompilerVisibleProperty Include="RootNamespace;OutputType;MSBuildProjectName;SundewGetTextXaml;SundewGetTextXamlExtensions;PublishAot;IsAotCompatible" />
+    <!-- Avalonia's own targets make it visible too; declared here as well, so the scan does not depend on the order of the imports. -->
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="SourceItemGroup" />
+  </ItemGroup>
+</Project>

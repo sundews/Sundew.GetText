@@ -1,0 +1,33 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <Description>Source generator of Sundew.GetText.Avalonia: the per-library markup extensions (decision 25), the application's domain and the XAML checks.</Description>
+    <IsRoslynComponent>true</IsRoslynComponent>
+    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+    <!-- Shipped inside the Sundew.GetText.Avalonia package as an analyzer, not as a package of its own. -->
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);RS2008</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The core generator's Roslyn version (see Sundew.GetText.Generator.csproj): loads wherever that one loads; Immutable stays at 9. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="4.14.0" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The generator shared with Sundew.GetText.Wpf.Generator. -->
+    <Compile Include="..\Shared\Generator\**\*.cs" LinkBase="Shared" />
+    <!-- The rule that names an argument after its binding path, shared with the run time, so both name an argument alike. -->
+    <Compile Include="..\Shared\Xaml\BindingPathName.cs" Link="Shared\Xaml\BindingPathName.cs" />
+    <!-- The rule that reads the names of a msgid, so the XAML checks name holes exactly as the run time orders the arguments. -->
+    <Compile Include="..\Sundew.GetText\Internal\NamedHoles.cs" Link="Core\NamedHoles.cs" />
+    <Compile Include="..\Sundew.GetText\Internal\NamedLayout.cs" Link="Core\NamedLayout.cs" />
+    <!-- The root namespace rule of the core generator, so {l:Localize} lands where its Texts does. -->
+    <Compile Include="..\Sundew.GetText.Generator\Naming\IdentifierSanitizer.cs" Link="Core\IdentifierSanitizer.cs" />
+    <!-- The core generator's equatable array, so the cached models of both generators compare alike. -->
+    <Compile Include="..\Sundew.GetText.Generator\Model\EquatableArray{T}.cs" Link="Core\EquatableArray{T}.cs" />
+  </ItemGroup>
+
+</Project>

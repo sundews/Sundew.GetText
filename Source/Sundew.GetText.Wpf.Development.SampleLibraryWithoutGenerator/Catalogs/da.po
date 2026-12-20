@@ -1,0 +1,24 @@
+# Danish catalog of Sundew.GetText.Wpf.Development.SampleLibraryWithoutGenerator (domain Sundew.GetText.Wpf.Raw).
+# Kept in step with the .pot by sgx update; compiled by the build (GNU gettext msgfmt -c) into obj and embedded.
+msgid ""
+msgstr ""
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-19 00:00+0000\n"
+"Language: da\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: ../Themes/Generic.xaml:10
+msgid "Card footer"
+msgstr "Kortfod (uden generator)"
+
+#: ../RawControl.xaml:7 ../RawControl.xaml:14
+msgid "Summary"
+msgstr "Resumé (uden generator)"
+
+#: ../RawControl.xaml:9
+#, python-brace-format
+msgid "{Done} of {Total} files"
+msgstr "{Total} filer i alt, {Done} færdige"

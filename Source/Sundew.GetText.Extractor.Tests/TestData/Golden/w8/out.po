@@ -1,0 +1,35 @@
+msgid ""
+msgstr "Content-Type: text/plain; charset=UTF-8\n"
+
+#
+#.
+#: x.cs:1 cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.cs:2
+#: d.cs:9
+#, fuzzy, c-format, python-brace-format, csharp-format, range: 1..3, no-wrap
+msgid "Flags {x}"
+msgstr "F {x}"
+
+#: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.cs:1
+msgid "R76"
+msgstr ""
+
+#: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.cs:1
+msgid "R77"
+msgstr ""
+
+#: s.cs:1 eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.cs:2
+#: t.cs:1
+msgid "Boundary79"
+msgstr ""
+
+# tc obsolete
+#. extracted obsolete
+#: obs.cs:1
+#, fuzzy, python-brace-format
+#~ msgctxt "Ctx"
+#~ msgid ""
+#~ "Obsolete {a} with a long msgid that will need to wrap around the seventy "
+#~ "nine columns"
+#~ msgid_plural "Obsolete plural"
+#~ msgstr[0] "X"
+#~ msgstr[1] "Y"

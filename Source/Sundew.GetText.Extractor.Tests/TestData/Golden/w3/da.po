@@ -1,0 +1,39 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Pause sync"
+msgstr "X0"
+
+msgid "Open"
+msgstr "X1"
+
+msgid "Save"
+msgstr "X2"
+
+msgid "Cancel"
+msgstr "X3"
+
+msgid "File"
+msgstr "X4"
+
+msgid "Could not connect to the server."
+msgstr "X5"
+
+msgid "Delete"
+msgstr "X6"
+
+msgid "Name"
+msgstr "X7"
+
+msgid "Status: {status}"
+msgstr "X8"
+
+msgid "Settings"
+msgstr "X9"
+
+msgid "Error"
+msgstr "X10"
+
+msgid "{done} of {total} files"
+msgstr "X11"

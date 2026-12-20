@@ -1,0 +1,6 @@
+msgid ""
+msgstr "Content-Type: text/plain; charset=UTF-8\n"
+
+#, c-format, objc-format, python-format, python-brace-format, java-format, java-printf-format, csharp-format, javascript-format, scheme-format, lisp-format, elisp-format, librep-format, rust-format, go-format, ruby-format, sh-format, awk-format, lua-format, modula2-format, d-format, ocaml-format, smalltalk-format, qt-format, qt-plural-format, kde-format, kde-kuit-format, boost-format, tcl-format, perl-format, perl-brace-format, php-format, gcc-internal-format, gfc-internal-format, ycp-format
+msgid "all"
+msgstr ""

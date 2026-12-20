@@ -1,0 +1,39 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: T\n"
+"POT-Creation-Date: 2026-12-19 10:00+0000\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+#. second extracted
+#. first extracted
+#: z.cs:1 a.cs:2
+#, range: 0..5, no-wrap, python-brace-format
+msgid "Flags order test {x} with a long text that would normally wrap because it is long enough"
+msgstr ""
+
+#: b.cs:1
+msgctxt "A very long context string that goes on and on and on beyond the seventy nine limit"
+msgid "Ctx"
+msgstr ""
+
+#: c.cs:1
+#, python-brace-format
+msgid "{n} item"
+msgid_plural "{n} items"
+msgstr[0] ""
+msgstr[1] ""
+
+#: d.cs:1
+msgid "Was singular now plural {n}"
+msgid_plural "Was singular now plural {n} many"
+msgstr[0] ""
+msgstr[1] ""
+
+#: e.cs:1
+msgid "New untranslated"
+msgstr ""
+
+#: f.cs:1
+#, no-python-brace-format
+msgid "Literal {braces}"
+msgstr ""

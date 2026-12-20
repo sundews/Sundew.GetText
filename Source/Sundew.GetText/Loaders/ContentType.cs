@@ -1,63 +1,94 @@
-﻿using System;
+﻿// --------------------------------------------------------------------------------------------------------------------
+// <copyright file="ContentType.cs" company="Sundews">
+// Copyright (c) Sundews. Portions copyright (c) 2012 Vitaly Zilnik (NGettext) and (c) 2020 perpetualKid (GetText.NET).
+// Licensed under the MIT license. See LICENSE file in the project root for full license information.
+// </copyright>
+// --------------------------------------------------------------------------------------------------------------------
+
+namespace Sundew.GetText.Loaders;
+
+using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.RegularExpressions;
 
-namespace GetText.Loaders
+/// <summary>
+/// A parsed MIME content type, such as the Content-Type header of a MO file.
+/// </summary>
+internal partial class ContentType
 {
-    internal class ContentType
+    private const string ContentTypePattern = @"^(?<type>\w+)\/(?<subType>\w+)(?:\s*;\s*(?<paramName>\w+)\s*=\s*(?<paramValue>(?:[0-9\w_-]+)|(?:"".+ "")))*";
+#if !NET8_0_OR_GREATER
+    private static readonly Regex ContentTypeRegex = new Regex(ContentTypePattern, RegexOptions.IgnoreCase);
+#endif
+    private readonly IDictionary<string, string> parameters;
+
+    public ContentType(string contentType)
     {
-        private static readonly Regex regex = new Regex(@"^(?<type>\w+)\/(?<subType>\w+)(?:\s*;\s*(?<paramName>\w+)\s*=\s*(?<paramValue>(?:[0-9\w_-]+)|(?:"".+ "")))*", RegexOptions.IgnoreCase | RegexOptions.Compiled);
-
-        public ContentType(string contentType)
+        if (contentType == null)
         {
-            if (contentType == null)
-                throw new ArgumentNullException(nameof(contentType));
-            if (string.IsNullOrEmpty(contentType))
-                throw new ArgumentException("Parameter cannot be an empty string", nameof(contentType));
-
-            Source = contentType;
-            parameters = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-
-            ParseValue();
+            throw new ArgumentNullException(nameof(contentType));
         }
 
-        private readonly IDictionary<string, string> parameters;
-
-        public string Source { get; private set; }
-        public string Type { get; private set; }
-        public string SubType { get; private set; }
-        public string MediaType => Type + "/" + MediaType;
-
-        public string CharSet => GetParameter("charset");
-
-        public string GetParameter(string name)
+        if (string.IsNullOrEmpty(contentType))
         {
-            parameters.TryGetValue(name, out string value);
-            return value;
+            throw new ArgumentException("Parameter cannot be an empty string", nameof(contentType));
         }
 
-        private void ParseValue()
+        this.Source = contentType;
+        this.parameters = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        this.ParseValue();
+    }
+
+    public string Source { get; private set; }
+
+    public string Type { get; private set; }
+
+    public string SubType { get; private set; }
+
+    public string MediaType => this.Type + "/" + this.SubType;
+
+    public string? CharSet => this.GetParameter("charset");
+
+    public string? GetParameter(string name)
+    {
+        this.parameters.TryGetValue(name, out string? value);
+        return value;
+    }
+
+#if NET8_0_OR_GREATER
+    [GeneratedRegex(ContentTypePattern, RegexOptions.IgnoreCase)]
+    private static partial Regex GetContentTypeRegex();
+#else
+    private static Regex GetContentTypeRegex() => ContentTypeRegex;
+#endif
+
+    [MemberNotNull(nameof(Type))]
+    [MemberNotNull(nameof(SubType))]
+    private void ParseValue()
+    {
+        Match match = GetContentTypeRegex().Match(this.Source);
+        if (!match.Success)
         {
-            Match match = regex.Match(Source);
-            if (!match.Success)
-                throw new FormatException("Failed to parse content type: invalid format");
+            throw new FormatException("Failed to parse content type: invalid format");
+        }
 
-            Type = match.Groups["type"].Value;
-            SubType = match.Groups["subType"].Value;
+        this.Type = match.Groups["type"].Value;
+        this.SubType = match.Groups["subType"].Value;
 
-            CaptureCollection paramNames = match.Groups["paramName"].Captures;
-            CaptureCollection paramValues = match.Groups["paramValue"].Captures;
+        CaptureCollection paramNames = match.Groups["paramName"].Captures;
+        CaptureCollection paramValues = match.Groups["paramValue"].Captures;
 
-            for (int i = 0; i < paramNames.Count; i++)
-            {
-                Capture paramName = paramNames[i];
-                Capture paramValue = paramValues[i];
+        for (int i = 0; i < paramNames.Count; i++)
+        {
+            Capture paramName = paramNames[i];
+            Capture paramValue = paramValues[i];
 
-                string name = paramName.Value;
-                string value = paramValue.Value;
+            string name = paramName.Value;
+            string value = paramValue.Value;
 
-                parameters[name] = value;
-            }
+            this.parameters[name] = value;
         }
     }
 }

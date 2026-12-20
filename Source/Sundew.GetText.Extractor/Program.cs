@@ -1,86 +1,83 @@
-﻿using System;
+﻿// --------------------------------------------------------------------------------------------------------------------
+// <copyright file="Program.cs" company="Sundews">
+// Copyright (c) Sundews. Portions copyright (c) 2012 Vitaly Zilnik (NGettext) and (c) 2020 perpetualKid (GetText.NET).
+// Licensed under the MIT license. See LICENSE file in the project root for full license information.
+// </copyright>
+// --------------------------------------------------------------------------------------------------------------------
+
+namespace Sundew.GetText.Extractor;
+
+using System;
 using System.Collections.Generic;
-using System.CommandLine;
-using System.CommandLine.Parsing;
-using System.Diagnostics;
-using System.IO;
-using System.Linq;
-using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
+using Sundew.Base;
+using Sundew.CommandLine;
+using Sundew.GetText.Extractor.CommandLine;
 
-using GetText.Extractor.CommandLine;
-using GetText.Extractor.Engine;
-using GetText.Extractor.Template;
-
-[assembly: InternalsVisibleTo("GetText.Extractor.Tests")]
-
-namespace GetText.Extractor
+/// <summary>
+/// sgx: extracts the texts of Sundew.GetText into .pot templates and keeps the .po and .mo files in step with GNU gettext.
+/// </summary>
+public static class Program
 {
-    internal class Program
+    /// <summary>
+    /// The entry point.
+    /// </summary>
+    /// <param name="args">The arguments.</param>
+    /// <returns>The exit code.</returns>
+    public static Task<int> Main(string[] args)
     {
-        internal static CatalogTemplate catalog;
+        // Ctrl+C stops sgx; the temporary folders of a tool run that was going on are deleted first.
+        Console.CancelKeyPress += (_, _) => Gettext.TemporaryFolders.DeleteAll();
+        return RunAsync(args, SgxEnvironment.Default);
+    }
 
-        private static async Task<int> Main(string[] args)
+    /// <summary>
+    /// Runs sgx in-process.
+    /// </summary>
+    /// <param name="args">The arguments.</param>
+    /// <param name="environment">The environment.</param>
+    /// <returns>The exit code.</returns>
+    internal static async Task<int> RunAsync(IReadOnlyList<string> args, SgxEnvironment environment)
+    {
+        var parser = new CommandLineParser<int, string>();
+        parser.AddVerb(new ExtractVerb(), verb => RunSafeAsync(() => ExtractCommand.RunAsync(verb, environment), environment));
+        parser.AddVerb(new UpdateVerb(), verb => RunSafeAsync(() => UpdateCommand.RunAsync(verb, environment), environment));
+        parser.AddVerb(new ExportVerb(), verb => RunSafeAsync(() => ExportCommand.RunAsync(verb, environment), environment));
+        parser.AddVerb(new ImportVerb(), verb => RunSafeAsync(() => ImportCommand.RunAsync(verb, environment), environment));
+        parser.AddVerb(new StatsVerb(), verb => RunSafeAsync(() => StatsCommand.RunAsync(verb, environment), environment));
+        parser.AddVerb(new CompileVerb(), verb => RunSafeAsync(() => CompileCommand.RunAsync(verb, environment), environment));
+        var result = await parser.ParseAsync(RepeatedListOptions.Merge(args)).ConfigureAwait(false);
+        if (result.IsSuccess)
         {
-            RootCommand rootCommand = CommandLineOptions.RootCommand;
-            Option sourceOption = CommandLineOptions.SourceOption;
-            Option outFile = CommandLineOptions.OutFile;
-            Option verbose = CommandLineOptions.Verbose;
-            Option unixPathSeparator = CommandLineOptions.UseUnixPathSeparator;
-            Option sort = CommandLineOptions.SortOutput;
-            Option aliasString = CommandLineOptions.GetStringAliases;
-            Option aliasDefinite = CommandLineOptions.GetParticularStringAliases;
-            Option aliasPlural = CommandLineOptions.GetPluralStringAliases;
-            Option aliasDefinitePlural = CommandLineOptions.GetParticularPluralStringAliases;
-
-            rootCommand.Add(sourceOption);
-            rootCommand.Add(outFile);
-            rootCommand.Add(verbose);
-            rootCommand.Add(unixPathSeparator);
-            rootCommand.Add(sort);
-            rootCommand.Add(aliasString);
-            rootCommand.Add(aliasDefinite);
-            rootCommand.Add(aliasPlural);
-            rootCommand.Add(aliasDefinitePlural);
-
-            rootCommand.SetHandler(async (IList<FileInfo> sources, FileInfo target, bool unixstyle, bool sortOutput, bool verbose,
-                List<string> @as, List<string> ad, List<string> ap, List<string> adp) =>
-            {
-                await Execute(sources, target, unixstyle, sortOutput, verbose, @as, ad, ap, adp).ConfigureAwait(false);
-            }, sourceOption, outFile, unixPathSeparator, sort, verbose, aliasString, aliasDefinite, aliasPlural, aliasDefinitePlural);
-
-            return await rootCommand.InvokeAsync(args).ConfigureAwait(false);
-
+            return result.Value;
         }
 
-        private static async Task Execute(IList<FileInfo> sources, FileInfo target, bool unixStyle, bool sortOutput, bool verbose,
-            List<string> getStringAliases, List<string> getParticularStringAliases, List<string> getPluralStringAliases, List<string> getParticularPluralStringAliases)
+        if (result.Error.Type == ParserErrorType.HelpRequested)
         {
-            Stopwatch stopwatch = null;
-            if (verbose)
-            {
-                stopwatch = new Stopwatch();
-                stopwatch.Start();
-            }
+            environment.Output.WriteLine(result.Error);
+            return ExitCodes.Success;
+        }
 
-            catalog = new CatalogTemplate(target.FullName);
+        environment.Error.WriteLine(result.Error);
+        return ExitCodes.Usage;
+    }
 
-            SyntaxTreeParser parser = new SyntaxTreeParser(catalog, sources, unixStyle, verbose, new Aliases()
-            {
-                GetString = getStringAliases,
-                GetParticularString = getParticularStringAliases,
-                GetPluralString = getPluralStringAliases,
-                GetParticularPluralString = getParticularPluralStringAliases
-            });
-            await parser.Parse().ConfigureAwait(false);
-
-            await catalog.WriteAsync(sortOutput).ConfigureAwait(false);
-            if (verbose)
-            {
-                stopwatch.Stop();
-                System.Console.WriteLine($"Processed {parser.Counter} files in {stopwatch.Elapsed.TotalSeconds:N2}sec.");
-                System.Console.WriteLine($"Found {catalog.entries.Count} distinct messages in {catalog.entries.Sum(entry => entry.Value.References.Count)} source references.");
-            }
+    private static async ValueTask<R<int, ParserError<string>>> RunSafeAsync(Func<Task<int>> command, SgxEnvironment environment)
+    {
+        try
+        {
+            return R.Success(await command().ConfigureAwait(false));
+        }
+        catch (SgxInputException exception)
+        {
+            environment.Error.WriteLine("sgx: " + exception.Message);
+            return R.Success(ExitCodes.Usage);
+        }
+        catch (Exception exception) when (exception is System.IO.IOException or UnauthorizedAccessException)
+        {
+            // A file sgx did not expect to fail (a locked file, a missing drive): an input error with a message, not a stack trace.
+            environment.Error.WriteLine("sgx: " + exception.Message);
+            return R.Success(ExitCodes.Usage);
         }
     }
 }

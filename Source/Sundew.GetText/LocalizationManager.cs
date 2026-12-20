@@ -1,0 +1,1312 @@
+﻿// --------------------------------------------------------------------------------------------------------------------
+// <copyright file="LocalizationManager.cs" company="Sundews">
+// Copyright (c) Sundews. Portions copyright (c) 2012 Vitaly Zilnik (NGettext) and (c) 2020 perpetualKid (GetText.NET).
+// Licensed under the MIT license. See LICENSE file in the project root for full license information.
+// </copyright>
+// --------------------------------------------------------------------------------------------------------------------
+
+namespace Sundew.GetText;
+
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
+using System.Runtime.CompilerServices;
+using System.Threading;
+using Sundew.Base.Notifications;
+using Sundew.GetText.Internal;
+
+/// <summary>
+/// Owns a current language, translates texts in it and gives out live translations that follow it.
+/// </summary>
+/// <remarks>
+/// <para>
+/// <see cref="Default"/> is the process-wide manager and <see cref="Current"/> the one code should use: the innermost <see cref="Use"/>
+/// scope of the async flow, else <see cref="Default"/>. Apps switch language with <c>LocalizationManager.Current.Culture = culture</c>.
+/// </para>
+/// <para>
+/// Catalogs are registered per domain with <see cref="RegisterCatalogs(string, ICatalogSource)"/>, shared by every manager and cached per
+/// culture name. A lookup falls back from fr-CA to fr to the msgid. Formatting uses the manager's <see cref="Culture"/>.
+/// </para>
+/// <para>
+/// The methods of the manager are the dynamic API: their texts may be known only at run time. The generated <c>L</c>, <c>LC</c>, <c>LN</c>
+/// and <c>LNC</c> shorthand is the static, extractable one.
+/// </para>
+/// </remarks>
+public sealed class LocalizationManager : INotifyPropertyChanged
+{
+    private static readonly AsyncLocal<Scope?> Ambient = new AsyncLocal<Scope?>();
+    private static readonly PropertyChangedEventArgs CultureChangedEventArgs = new PropertyChangedEventArgs(nameof(Culture));
+    private static LocalizationManager? defaultManager;
+    private readonly object gate = new object();
+    private readonly DelegateEvent<LocalizationInvalidated> liveValues = new DelegateEvent<LocalizationInvalidated>();
+    private readonly DelegateEvent<LocalizationInvalidated> localizationInvalidated = new DelegateEvent<LocalizationInvalidated>();
+    private readonly IsolatedNotify<LocalizationInvalidated> isolatedLocalizationInvalidated;
+    private readonly DelegateEvent<LanguageChanged> languageChanged = new DelegateEvent<LanguageChanged>();
+    private readonly IsolatedNotify<LanguageChanged> isolatedLanguageChanged;
+    private readonly Dictionary<string, ICatalogSource>? catalogOverrides;
+    private readonly ConcurrentDictionary<(string Domain, string CultureName), CatalogSet>? overrideCatalogs;
+    private LanguageState state;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="LocalizationManager"/> class that uses the shared catalog registrations.
+    /// </summary>
+    /// <param name="culture">The initial culture.</param>
+    public LocalizationManager(CultureInfo culture)
+    {
+        if (culture is null)
+        {
+            throw new ArgumentNullException(nameof(culture));
+        }
+
+        this.state = new LanguageState(culture, 0);
+        this.isolatedLocalizationInvalidated = new IsolatedNotify<LocalizationInvalidated>(this.localizationInvalidated, static x => x.Errors, nameof(this.LocalizationInvalidated));
+        this.isolatedLanguageChanged = new IsolatedNotify<LanguageChanged>(this.languageChanged, static x => x.Errors, nameof(this.LanguageChanged));
+        CatalogRegistry.AddManager(this);
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="LocalizationManager"/> class whose catalogs of the specified domains come only from the
+    /// specified sources instead of the shared registrations, for tests and previews. Other domains use the shared registrations.
+    /// </summary>
+    /// <param name="culture">The initial culture.</param>
+    /// <param name="catalogOverrides">The sources per domain.</param>
+    public LocalizationManager(CultureInfo culture, IReadOnlyDictionary<string, ICatalogSource> catalogOverrides)
+        : this(culture)
+    {
+        if (catalogOverrides is null)
+        {
+            throw new ArgumentNullException(nameof(catalogOverrides));
+        }
+
+        this.catalogOverrides = new Dictionary<string, ICatalogSource>(StringComparer.Ordinal);
+        foreach (var pair in catalogOverrides)
+        {
+            this.catalogOverrides.Add(pair.Key, pair.Value ?? throw new ArgumentException($"The source of the domain '{pair.Key}' is null.", nameof(catalogOverrides)));
+        }
+
+        this.overrideCatalogs = new ConcurrentDictionary<(string Domain, string CultureName), CatalogSet>();
+    }
+
+    /// <summary>
+    /// Occurs when <see cref="Culture"/> changes, on the thread that set it.
+    /// </summary>
+    /// <remarks>
+    /// An ordinary strong event, raised for culture changes only: catalogs registered late raise <see cref="LocalizationInvalidated"/> but
+    /// not this event, so code that refreshes texts should listen to <see cref="LocalizationInvalidated"/>. Code that subscribes to a
+    /// long-lived manager with <c>+=</c> must unsubscribe again, or use <see cref="LanguageChanged"/>, which does not keep its subscribers alive.
+    /// </remarks>
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary>
+    /// Gets the process-wide manager, created on first use with <see cref="CultureInfo.CurrentUICulture"/>.
+    /// </summary>
+    public static LocalizationManager Default
+    {
+        get
+        {
+            var manager = Volatile.Read(ref defaultManager);
+            if (manager != null)
+            {
+                return manager;
+            }
+
+            Interlocked.CompareExchange(ref defaultManager, new LocalizationManager(CultureInfo.CurrentUICulture), null);
+            return Volatile.Read(ref defaultManager)!;
+        }
+    }
+
+    /// <summary>
+    /// Gets the manager of the innermost open <see cref="Use"/> scope of this async flow, or else <see cref="Default"/>.
+    /// </summary>
+    public static LocalizationManager Current => Scope.FirstOpen(Ambient.Value)?.Manager ?? Default;
+
+    /// <summary>
+    /// Gets or sets the culture. Setting a different instance raises <see cref="LocalizationInvalidated"/> (which refreshes every live
+    /// translation of this manager first, then notifies its other subscribers), then <see cref="LanguageChanged"/> and then
+    /// <see cref="PropertyChanged"/> for <see cref="Culture"/>.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Every live translation, observer and subscriber of <see cref="LocalizationInvalidated"/> and <see cref="LanguageChanged"/> is notified
+    /// even when one of them throws (only the later <c>PropertyChanged</c> handlers of the same translation are skipped, as with any .NET
+    /// event); the setter rethrows afterwards (the exception itself when only one listener threw, otherwise an
+    /// <see cref="AggregateException"/>), and the culture stays changed.
+    /// </para>
+    /// <para>
+    /// A listener that sets the culture again while a change is delivered supersedes it: the newer change is delivered completely, and
+    /// <see cref="LanguageChanged"/> and <see cref="PropertyChanged"/> are then not raised for the older one. The subscribers of
+    /// <see cref="LocalizationInvalidated"/> after that listener still get the older change, after the newer one.
+    /// </para>
+    /// </remarks>
+    public CultureInfo Culture
+    {
+        get
+        {
+            return this.State.Culture;
+        }
+
+        set
+        {
+            if (value is null)
+            {
+                throw new ArgumentNullException(nameof(value));
+            }
+
+            int version;
+            lock (this.gate)
+            {
+                var current = this.state;
+                if (ReferenceEquals(current.Culture, value))
+                {
+                    return;
+                }
+
+                version = current.Version + 1;
+                Volatile.Write(ref this.state, new LanguageState(value, version));
+            }
+
+            if (this.SynchronizeUICulture)
+            {
+                CultureInfo.CurrentUICulture = value;
+                CultureInfo.DefaultThreadCurrentUICulture = value;
+            }
+
+            var errors = new ErrorCollector();
+            this.RaiseLocalizationInvalidated(new LocalizationInvalidated(this, value, LocalizationInvalidationReason.CultureChanged, Array.Empty<string>(), errors), errors);
+
+            // A listener that changed the culture again has delivered the newer change completely; announcing this one afterwards would
+            // leave LanguageChanged subscribers with a culture that is no longer the manager's.
+            if (this.State.Version == version)
+            {
+                try
+                {
+                    // Each subscriber is wrapped by IsolatedNotify and adds its own exception to the errors, so every subscriber runs.
+                    this.languageChanged.Raise(new LanguageChanged(this, value, errors));
+                }
+                catch (Exception exception)
+                {
+                    errors.Add(exception);
+                }
+            }
+
+            if (this.State.Version == version)
+            {
+                try
+                {
+                    this.PropertyChanged?.Invoke(this, CultureChangedEventArgs);
+                }
+                catch (Exception exception)
+                {
+                    errors.Add(exception);
+                }
+            }
+
+            errors.ThrowIfAny();
+        }
+    }
+
+    /// <summary>
+    /// Gets the event raised after the culture changed, after <see cref="LocalizationInvalidated"/>. It does not keep its subscribers alive.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Raised for culture changes only, not when catalogs are registered late; subscribe to <see cref="LocalizationInvalidated"/> to refresh
+    /// texts, and to this event for work that depends on the language only.
+    /// </para>
+    /// <para>
+    /// A subscriber that throws does not stop the others; the <see cref="Culture"/> setter rethrows its exception afterwards. A subscriber
+    /// that does not complete synchronously is not awaited; an exception it throws after its first await is traced, not rethrown.
+    /// </para>
+    /// </remarks>
+    [CLSCompliant(false)]
+    public INotify<LanguageChanged> LanguageChanged => this.isolatedLanguageChanged;
+
+    /// <summary>
+    /// Gets the event raised when the texts of this manager may have changed: after its culture changed (before <see cref="LanguageChanged"/>),
+    /// and after a catalog registration changed a domain that has been looked up. It does not keep its subscribers alive.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The live translations of the manager listen to it and are refreshed first, before the other subscribers. Subscribe to it to refresh
+    /// texts yourself; subscribe to <see cref="LanguageChanged"/> for work that depends on the language only.
+    /// </para>
+    /// <para>
+    /// A subscriber that throws does not stop the others. For a culture change the <see cref="Culture"/> setter rethrows afterwards; for a
+    /// catalog change the exception is only traced, because registrations run in module initializers.
+    /// </para>
+    /// <para>
+    /// A subscriber that does not complete synchronously is not awaited, so one that continues on a UI thread cannot deadlock a change
+    /// made on it; an exception it throws after its first await is traced, not rethrown.
+    /// </para>
+    /// <para>
+    /// A manager whose catalog overrides cover a domain is not invalidated when the shared registrations of that domain change.
+    /// </para>
+    /// </remarks>
+    [CLSCompliant(false)]
+    public INotify<LocalizationInvalidated> LocalizationInvalidated => this.isolatedLocalizationInvalidated;
+
+    /// <summary>
+    /// Gets the event raised when a catalog source throws while it loads a catalog, for the shared registrations and for the catalog overrides
+    /// of every manager. It does not keep its subscribers alive.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The failure is also traced, and the lookup carries on without the catalog: a broken translation never breaks the application.
+    /// </para>
+    /// <para>
+    /// Raised on the thread whose lookup loaded the catalog (the first lookup of the domain in that culture), after the failed result is
+    /// cached, so a subscriber may translate. When a live translation loaded it, the event is raised after the translation computed its value
+    /// and released its lock, so a subscriber may also wait for another thread or change the culture: a translation read by that change is
+    /// computed again. A subscriber that throws does not stop the others; its exception is traced and not rethrown.
+    /// </para>
+    /// <para>
+    /// A subscriber that does not complete synchronously is not awaited, so an asynchronous logger cannot block the looking-up thread;
+    /// an exception it throws after its first await is traced.
+    /// </para>
+    /// <para>
+    /// Raised once per failed load. The result is cached per domain and culture name, so a failing source is asked again only after the
+    /// registrations of its domain change. Two threads that load the same catalog for the first time at the same moment may both report it.
+    /// </para>
+    /// </remarks>
+    [CLSCompliant(false)]
+    public static INotify<CatalogLoadFailed> CatalogLoadFailed => CatalogRegistry.LoadFailed;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether a culture change also sets <see cref="CultureInfo.CurrentUICulture"/> of the setting thread
+    /// and <see cref="CultureInfo.DefaultThreadCurrentUICulture"/>.
+    /// </summary>
+    public bool SynchronizeUICulture { get; set; }
+
+    /// <summary>
+    /// Gets the current language.
+    /// </summary>
+    internal LanguageState State => Volatile.Read(ref this.state);
+
+    /// <summary>
+    /// Gets the event that live translations subscribe to, raised before the public subscribers of <see cref="LocalizationInvalidated"/> so
+    /// that an application handler that throws cannot stop a live translation from being refreshed.
+    /// </summary>
+    internal DelegateEvent<LocalizationInvalidated> LiveValues => this.liveValues;
+
+    /// <summary>
+    /// Registers a catalog source for a domain, for every manager. Registering a source equal to one already registered for the domain
+    /// changes nothing and does not throw. Called by the generated module initializers for the embedded catalogs.
+    /// </summary>
+    /// <remarks>
+    /// When several sources are registered for a domain, the newest is asked first. When the domain has been looked up, every manager
+    /// raises <see cref="LocalizationInvalidated"/> at once, which refreshes its live translations; <see cref="LanguageChanged"/> and
+    /// <see cref="PropertyChanged"/> are not raised, because the language did not change. Disposing the token does the same.
+    /// </remarks>
+    /// <param name="domain">The catalog domain.</param>
+    /// <param name="source">The source.</param>
+    /// <returns>A token that removes the source again when disposed.</returns>
+    public static IDisposable RegisterCatalogs(string domain, ICatalogSource source)
+    {
+        return CatalogRegistry.Register(domain, source);
+    }
+
+    /// <summary>
+    /// Gets the domain under which an assembly registered its embedded catalogs.
+    /// </summary>
+    /// <param name="assemblyName">The simple name of the assembly.</param>
+    /// <param name="domain">The domain.</param>
+    /// <returns><see langword="true"/> if the assembly registered embedded catalogs; otherwise, <see langword="false"/>.</returns>
+    public static bool TryGetDomain(string assemblyName, [NotNullWhen(true)] out string? domain)
+    {
+        if (assemblyName is null)
+        {
+            throw new ArgumentNullException(nameof(assemblyName));
+        }
+
+        return CatalogRegistry.TryGetDomain(assemblyName, out domain);
+    }
+
+    /// <summary>
+    /// Makes this manager <see cref="Current"/> for the calling async flow, and everything it starts, until the returned scope is disposed.
+    /// </summary>
+    /// <remarks>
+    /// A scope set inside an async method does not flow back out of it. Disposing scopes out of order does not throw: a disposed scope is skipped.
+    /// </remarks>
+    /// <returns>The scope.</returns>
+    public IDisposable Use()
+    {
+        var scope = new Scope(this, Ambient.Value);
+        Ambient.Value = scope;
+        return scope;
+    }
+
+    /// <summary>
+    /// Translates a text (gettext).
+    /// </summary>
+    /// <param name="domain">The catalog domain.</param>
+    /// <param name="text">The text (msgid).</param>
+    /// <returns>The translation, or the text when there is none.</returns>
+    public string GetString(string domain, string text)
+    {
+        CheckDomainAndText(domain, text);
+        return this.Translate(this.State, domain, null, text);
+    }
+
+    /// <summary>
+    /// Translates an interpolated text and formats it with <see cref="Culture"/> when it has arguments.
+    /// </summary>
+    /// <param name="domain">The catalog domain.</param>
+    /// <param name="text">The interpolated text; its named msgid (<see cref="LocalizeFormat.MsgId"/>) is looked up.</param>
+    /// <returns>The translation.</returns>
+    public string GetString(string domain, LocalizeFormat text)
+    {
+        CheckDomain(domain);
+        return this.TranslateText(this.State, domain, null, in text);
+    }
+
+    /// <summary>
+    /// Translates a marked text in the domain it was marked in.
+    /// </summary>
+    /// <param name="text">The marked text.</param>
+    /// <returns>The translation.</returns>
+    public string GetString(LocalizableText text)
+    {
+        CheckLocalizable(text);
+        return this.Translate(this.State, text.Domain, text.Context, text.Text);
+    }
+
+    /// <summary>
+    /// Translates a text in a context (pgettext).
+    /// </summary>
+    /// <param name="domain">The catalog domain.</param>
+    /// <param name="context">The context (msgctxt).</param>
+    /// <param name="text">The text (msgid).</param>
+    /// <returns>The translation.</returns>
+    public string GetParticularString(string domain, string context, string text)
+    {
+        CheckDomainAndText(domain, text);
+        CheckContext(context);
+        return this.Translate(this.State, domain, context, text);
+    }
+
+    /// <summary>
+    /// Translates an interpolated text in a context and formats it with <see cref="Culture"/> when it has arguments.
+    /// </summary>
+    /// <param name="domain">The catalog domain.</param>
+    /// <param name="context">The context (msgctxt).</param>
+    /// <param name="text">The interpolated text; its named msgid (<see cref="LocalizeFormat.MsgId"/>) is looked up.</param>
+    /// <returns>The translation.</returns>
+    public string GetParticularString(string domain, string context, LocalizeFormat text)
+    {
+        CheckDomain(domain);
+        CheckContext(context);
+        return this.TranslateText(this.State, domain, context, in text);
+    }
+
+    /// <summary>
+    /// Translates a plural (ngettext) and formats it with <c>[count]</c>.
+    /// </summary>
+    /// <param name="domain">The catalog domain.</param>
+    /// <param name="text">The singular text (msgid).</param>
+    /// <param name="pluralText">The plural text (msgid_plural).</param>
+    /// <param name="count">The number that selects the form.</param>
+    /// <returns>The translation.</returns>
+    public string GetPluralString(string domain, string text, string pluralText, long count)
+    {
+        CheckPlural(domain, text, pluralText);
+        return this.TranslatePluralFormat(this.State, domain, null, text, pluralText, count, ReadOnlySpan<object?>.Empty);
+    }
+
+    /// <summary>
+    /// Translates an interpolated plural and formats it with the plural's arguments, or <c>[count]</c> when it has none.
+    /// </summary>
+    /// <param name="domain">The catalog domain.</param>
+    /// <param name="text">The interpolated singular text.</param>
+    /// <param name="pluralText">The interpolated plural text; the arguments of both texts serve every form, those of the plural text first.</param>
+    /// <param name="count">The number that selects the form.</param>
+    /// <returns>The translation.</returns>
+    public string GetPluralString(string domain, LocalizeFormat text, LocalizeFormat pluralText, long count)
+    {
+        CheckDomain(domain);
+        return this.TranslatePluralText(this.State, domain, null, in text, in pluralText, count);
+    }
+
+    /// <summary>
+    /// Translates a plural with a constant singular and an interpolated plural, formatted with the plural's arguments, or <c>[count]</c> when it has none.
+    /// </summary>
+    /// <param name="domain">The catalog domain.</param>
+    /// <param name="text">The singular text (msgid).</param>
+    /// <param name="pluralText">The interpolated plural text; the arguments of both texts serve every form, those of the plural text first.</param>
+    /// <param name="count">The number that selects the form.</param>
+    /// <returns>The translation.</returns>
+    public string GetPluralString(string domain, string text, LocalizeFormat pluralText, long count)
+    {
+        CheckDomainAndText(domain, text);
+        var singular = LocalizeFormat.FromString(text);
+        return this.TranslatePluralText(this.State, domain, null, in singular, in pluralText, count);
+    }
+
+    /// <summary>
+    /// Translates a plural in a context (npgettext) and formats it with <c>[count]</c>.
+    /// </summary>
+    /// <param name="domain">The catalog domain.</param>
+    /// <param name="context">The context (msgctxt).</param>
+    /// <param name="text">The singular text (msgid).</param>
+    /// <param name="pluralText">The plural text (msgid_plural).</param>
+    /// <param name="count">The number that selects the form.</param>
+    /// <returns>The translation.</returns>
+    public string GetParticularPluralString(string domain, string context, string text, string pluralText, long count)
+    {
+        CheckPlural(domain, text, pluralText);
+        CheckContext(context);
+        return this.TranslatePluralFormat(this.State, domain, context, text, pluralText, count, ReadOnlySpan<object?>.Empty);
+    }
+
+    /// <summary>
+    /// Translates an interpolated plural in a context and formats it with the plural's arguments, or <c>[count]</c> when it has none.
+    /// </summary>
+    /// <param name="domain">The catalog domain.</param>
+    /// <param name="context">The context (msgctxt).</param>
+    /// <param name="text">The interpolated singular text.</param>
+    /// <param name="pluralText">The interpolated plural text; the arguments of both texts serve every form, those of the plural text first.</param>
+    /// <param name="count">The number that selects the form.</param>
+    /// <returns>The translation.</returns>
+    public string GetParticularPluralString(string domain, string context, LocalizeFormat text, LocalizeFormat pluralText, long count)
+    {
+        CheckDomain(domain);
+        CheckContext(context);
+        return this.TranslatePluralText(this.State, domain, context, in text, in pluralText, count);
+    }
+
+    /// <summary>
+    /// Translates a plural with a constant singular and an interpolated plural in a context, formatted with the plural's arguments, or
+    /// <c>[count]</c> when it has none.
+    /// </summary>
+    /// <param name="domain">The catalog domain.</param>
+    /// <param name="context">The context (msgctxt).</param>
+    /// <param name="text">The singular text (msgid).</param>
+    /// <param name="pluralText">The interpolated plural text; the arguments of both texts serve every form, those of the plural text first.</param>
+    /// <param name="count">The number that selects the form.</param>
+    /// <returns>The translation.</returns>
+    public string GetParticularPluralString(string domain, string context, string text, LocalizeFormat pluralText, long count)
+    {
+        CheckDomainAndText(domain, text);
+        CheckContext(context);
+        var singular = LocalizeFormat.FromString(text);
+        return this.TranslatePluralText(this.State, domain, context, in singular, in pluralText, count);
+    }
+
+    /// <summary>
+    /// Translates an enum value: the registered text of an enum marked with <see cref="LocalizedEnumAttribute"/>, or the member name.
+    /// </summary>
+    /// <typeparam name="TEnum">The enum type.</typeparam>
+    /// <param name="value">The value.</param>
+    /// <param name="context">A context that overrides the registered one (the enum's type name), or <see langword="null"/>.</param>
+    /// <returns>The translation.</returns>
+    public string GetEnumString<TEnum>(TEnum value, string? context = null)
+        where TEnum : struct, Enum
+    {
+        return this.GetEnumString(this.State, value, context);
+    }
+
+    /// <summary>
+    /// Translates a boxed enum value: the registered text of an enum marked with <see cref="LocalizedEnumAttribute"/>, or the member name.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <param name="context">A context that overrides the registered one (the enum's type name), or <see langword="null"/>.</param>
+    /// <returns>The translation.</returns>
+    public string GetEnumString(Enum value, string? context = null)
+    {
+        if (value is null)
+        {
+            throw new ArgumentNullException(nameof(value));
+        }
+
+        return this.GetEnumString(this.State, value, context);
+    }
+
+    /// <summary>
+    /// Gets the argument names of a msgid known only at run time, such as one written in XAML, in the order
+    /// <see cref="GetFormattedString"/> and <see cref="GetFormattedPluralString"/> take the arguments: the names in order of first
+    /// appearance, those of <paramref name="pluralText"/> first. For a numbered msgid (<c>{0} files</c>) they are the numbers from
+    /// <c>0</c> up to the highest hole number; a msgid without holes, with malformed braces or with a numeric hole that is not at its own
+    /// argument index has none.
+    /// </summary>
+    /// <param name="text">The msgid.</param>
+    /// <param name="pluralText">The msgid_plural, or <see langword="null"/>.</param>
+    /// <returns>The argument names.</returns>
+    public static IReadOnlyList<string> GetArgumentNames(string text, string? pluralText)
+    {
+        if (text is null)
+        {
+            throw new ArgumentNullException(nameof(text));
+        }
+
+        return NamedFormatCache.Get(text, pluralText).ReadOnlyNames;
+    }
+
+    /// <summary>
+    /// Translates a composite format known only at run time and formats it with run-time arguments and <see cref="Culture"/>; registered
+    /// enum arguments are translated. A translation that cannot be formatted falls back to the format, and nothing throws.
+    /// </summary>
+    /// <remarks>
+    /// A named msgid (<c>{Done} of {Total} files</c>) takes its arguments in the order of <see cref="GetArgumentNames"/>. Its translations
+    /// may reorder the names; each is converted once per catalog entry, names matched ordinally. The alignment and format written in the
+    /// msgid (<c>{Price:N2}</c>) apply to every translation, whose own are dropped, and they are not part of the msgid the catalogs are
+    /// searched for (<c>{Price} each</c> for <c>{Price:N2} each</c>), as in C#. A translation with an unknown name or broken braces
+    /// falls back to the msgid. A numbered msgid (<c>{0} files</c>) and its translations are used as written.
+    /// </remarks>
+    /// <param name="domain">The catalog domain.</param>
+    /// <param name="context">The context (msgctxt), or <see langword="null"/>.</param>
+    /// <param name="format">The composite format (msgid).</param>
+    /// <param name="arguments">The arguments; with none, the text is not formatted.</param>
+    /// <returns>The translation.</returns>
+    public string GetFormattedString(string domain, string? context, string format, IReadOnlyList<object?> arguments)
+    {
+        CheckDomainAndText(domain, format, nameof(format));
+        if (arguments is null)
+        {
+            throw new ArgumentNullException(nameof(arguments));
+        }
+
+        return this.TranslateFormat(this.State, domain, context, format, arguments);
+    }
+
+    /// <summary>
+    /// Translates a plural known only at run time and formats it with run-time arguments, or <c>[count]</c> when there are none.
+    /// </summary>
+    /// <remarks>
+    /// Named msgids work as in <see cref="GetFormattedString"/>; the arguments follow <see cref="GetArgumentNames"/>, the names of
+    /// <paramref name="pluralText"/> first.
+    /// </remarks>
+    /// <param name="domain">The catalog domain.</param>
+    /// <param name="context">The context (msgctxt), or <see langword="null"/>.</param>
+    /// <param name="text">The singular text (msgid).</param>
+    /// <param name="pluralText">The plural text (msgid_plural).</param>
+    /// <param name="count">The number that selects the form.</param>
+    /// <param name="arguments">The arguments.</param>
+    /// <returns>The translation.</returns>
+    public string GetFormattedPluralString(string domain, string? context, string text, string pluralText, long count, IReadOnlyList<object?> arguments)
+    {
+        CheckPlural(domain, text, pluralText);
+        if (arguments is null)
+        {
+            throw new ArgumentNullException(nameof(arguments));
+        }
+
+        return this.TranslatePluralFormat(this.State, domain, context, text, pluralText, count, arguments);
+    }
+
+    /// <summary>
+    /// Gets a live translation of a text (gettext).
+    /// </summary>
+    /// <param name="domain">The catalog domain.</param>
+    /// <param name="text">The text (msgid).</param>
+    /// <returns>The live translation.</returns>
+    public LocalizedText Text(string domain, string text)
+    {
+        CheckDomainAndText(domain, text);
+        return new LocalizedText(this, domain, null, text, null, Array.Empty<object?>());
+    }
+
+    /// <summary>
+    /// Gets a live translation of an interpolated text, formatted with <see cref="Culture"/> when it has arguments.
+    /// </summary>
+    /// <param name="domain">The catalog domain.</param>
+    /// <param name="text">The interpolated text; its named msgid (<see cref="LocalizeFormat.MsgId"/>) is looked up.</param>
+    /// <returns>The live translation.</returns>
+    public LocalizedText Text(string domain, LocalizeFormat text)
+    {
+        CheckDomain(domain);
+        return CreateText(this, domain, null, in text);
+    }
+
+    /// <summary>
+    /// Gets a live translation of a marked text, in the domain it was marked in.
+    /// </summary>
+    /// <param name="text">The marked text.</param>
+    /// <returns>The live translation.</returns>
+    public LocalizedText Text(LocalizableText text)
+    {
+        CheckLocalizable(text);
+        return new LocalizedText(this, text.Domain, text.Context, text.Text, null, Array.Empty<object?>());
+    }
+
+    /// <summary>
+    /// Gets a live translation of a text in a context (pgettext).
+    /// </summary>
+    /// <param name="domain">The catalog domain.</param>
+    /// <param name="context">The context (msgctxt).</param>
+    /// <param name="text">The text (msgid).</param>
+    /// <returns>The live translation.</returns>
+    public LocalizedText Particular(string domain, string context, string text)
+    {
+        CheckDomainAndText(domain, text);
+        CheckContext(context);
+        return new LocalizedText(this, domain, context, text, null, Array.Empty<object?>());
+    }
+
+    /// <summary>
+    /// Gets a live translation of an interpolated text in a context.
+    /// </summary>
+    /// <param name="domain">The catalog domain.</param>
+    /// <param name="context">The context (msgctxt).</param>
+    /// <param name="text">The interpolated text; its named msgid (<see cref="LocalizeFormat.MsgId"/>) is looked up.</param>
+    /// <returns>The live translation.</returns>
+    public LocalizedText Particular(string domain, string context, LocalizeFormat text)
+    {
+        CheckDomain(domain);
+        CheckContext(context);
+        return CreateText(this, domain, context, in text);
+    }
+
+    /// <summary>
+    /// Gets a live plural translation (ngettext), formatted with <c>[Count]</c>.
+    /// </summary>
+    /// <param name="domain">The catalog domain.</param>
+    /// <param name="text">The singular text (msgid).</param>
+    /// <param name="pluralText">The plural text (msgid_plural).</param>
+    /// <param name="count">The number that selects the form.</param>
+    /// <param name="countExpression">Filled in by the compiler and not used, since the arguments are <c>[Count]</c>; it keeps a call with an interpolated singular and a constant plural ambiguous (CS0121) instead of formatting the singular into the msgid. Leave it out: an argument written for it is reported as error SGT0011; a method of your own that takes the texts and the count may pass them on with its own <c>[CallerArgumentExpression]</c> parameter for the count.</param>
+    /// <returns>The live translation.</returns>
+    public LocalizedPlural Plural(string domain, string text, string pluralText, long count, [CallerArgumentExpression("count")] string? countExpression = null)
+    {
+        CheckPlural(domain, text, pluralText);
+        return new LocalizedPlural(this, domain, null, text, pluralText, null, null, 0, null, count);
+    }
+
+    /// <summary>
+    /// Gets a live plural translation of interpolated texts, formatted with the plural's arguments, or <c>[Count]</c> when it has none.
+    /// </summary>
+    /// <param name="domain">The catalog domain.</param>
+    /// <param name="text">The interpolated singular text.</param>
+    /// <param name="pluralText">The interpolated plural text; the arguments of both texts serve every form, those of the plural text first.</param>
+    /// <param name="count">The number that selects the form.</param>
+    /// <param name="countExpression">The source text of the count argument, filled in by the compiler; the arguments written the same way are the ones <see cref="LocalizedPlural.Count"/> replaces. Leave it out: an argument written for it is reported as error SGT0011; a method of your own that takes the texts and the count may pass them on with its own <c>[CallerArgumentExpression]</c> parameter for the count.</param>
+    /// <returns>The live translation.</returns>
+    public LocalizedPlural Plural(string domain, LocalizeFormat text, LocalizeFormat pluralText, long count, [CallerArgumentExpression("count")] string? countExpression = null)
+    {
+        CheckDomain(domain);
+        return CreatePlural(this, domain, null, in text, in pluralText, count, countExpression);
+    }
+
+    /// <summary>
+    /// Gets a live plural translation of a constant singular and an interpolated plural, formatted with the plural's arguments, or
+    /// <c>[Count]</c> when it has none.
+    /// </summary>
+    /// <param name="domain">The catalog domain.</param>
+    /// <param name="text">The singular text (msgid).</param>
+    /// <param name="pluralText">The interpolated plural text; the arguments of both texts serve every form, those of the plural text first.</param>
+    /// <param name="count">The number that selects the form.</param>
+    /// <param name="countExpression">The source text of the count argument, filled in by the compiler; the arguments written the same way are the ones <see cref="LocalizedPlural.Count"/> replaces. Leave it out: an argument written for it is reported as error SGT0011; a method of your own that takes the texts and the count may pass them on with its own <c>[CallerArgumentExpression]</c> parameter for the count.</param>
+    /// <returns>The live translation.</returns>
+    public LocalizedPlural Plural(string domain, string text, LocalizeFormat pluralText, long count, [CallerArgumentExpression("count")] string? countExpression = null)
+    {
+        CheckDomainAndText(domain, text);
+        var singular = LocalizeFormat.FromString(text);
+        return CreatePlural(this, domain, null, in singular, in pluralText, count, countExpression);
+    }
+
+    /// <summary>
+    /// Gets a live plural translation in a context (npgettext), formatted with <c>[Count]</c>.
+    /// </summary>
+    /// <param name="domain">The catalog domain.</param>
+    /// <param name="context">The context (msgctxt).</param>
+    /// <param name="text">The singular text (msgid).</param>
+    /// <param name="pluralText">The plural text (msgid_plural).</param>
+    /// <param name="count">The number that selects the form.</param>
+    /// <param name="countExpression">Filled in by the compiler and not used, since the arguments are <c>[Count]</c>; it keeps a call with an interpolated singular and a constant plural ambiguous (CS0121) instead of formatting the singular into the msgid. Leave it out: an argument written for it is reported as error SGT0011; a method of your own that takes the texts and the count may pass them on with its own <c>[CallerArgumentExpression]</c> parameter for the count.</param>
+    /// <returns>The live translation.</returns>
+    public LocalizedPlural ParticularPlural(string domain, string context, string text, string pluralText, long count, [CallerArgumentExpression("count")] string? countExpression = null)
+    {
+        CheckPlural(domain, text, pluralText);
+        CheckContext(context);
+        return new LocalizedPlural(this, domain, context, text, pluralText, null, null, 0, null, count);
+    }
+
+    /// <summary>
+    /// Gets a live plural translation of interpolated texts in a context, formatted with the plural's arguments, or <c>[Count]</c> when it has none.
+    /// </summary>
+    /// <param name="domain">The catalog domain.</param>
+    /// <param name="context">The context (msgctxt).</param>
+    /// <param name="text">The interpolated singular text.</param>
+    /// <param name="pluralText">The interpolated plural text; the arguments of both texts serve every form, those of the plural text first.</param>
+    /// <param name="count">The number that selects the form.</param>
+    /// <param name="countExpression">The source text of the count argument, filled in by the compiler; the arguments written the same way are the ones <see cref="LocalizedPlural.Count"/> replaces. Leave it out: an argument written for it is reported as error SGT0011; a method of your own that takes the texts and the count may pass them on with its own <c>[CallerArgumentExpression]</c> parameter for the count.</param>
+    /// <returns>The live translation.</returns>
+    public LocalizedPlural ParticularPlural(string domain, string context, LocalizeFormat text, LocalizeFormat pluralText, long count, [CallerArgumentExpression("count")] string? countExpression = null)
+    {
+        CheckDomain(domain);
+        CheckContext(context);
+        return CreatePlural(this, domain, context, in text, in pluralText, count, countExpression);
+    }
+
+    /// <summary>
+    /// Gets a live plural translation of a constant singular and an interpolated plural in a context, formatted with the plural's arguments,
+    /// or <c>[Count]</c> when it has none.
+    /// </summary>
+    /// <param name="domain">The catalog domain.</param>
+    /// <param name="context">The context (msgctxt).</param>
+    /// <param name="text">The singular text (msgid).</param>
+    /// <param name="pluralText">The interpolated plural text; the arguments of both texts serve every form, those of the plural text first.</param>
+    /// <param name="count">The number that selects the form.</param>
+    /// <param name="countExpression">The source text of the count argument, filled in by the compiler; the arguments written the same way are the ones <see cref="LocalizedPlural.Count"/> replaces. Leave it out: an argument written for it is reported as error SGT0011; a method of your own that takes the texts and the count may pass them on with its own <c>[CallerArgumentExpression]</c> parameter for the count.</param>
+    /// <returns>The live translation.</returns>
+    public LocalizedPlural ParticularPlural(string domain, string context, string text, LocalizeFormat pluralText, long count, [CallerArgumentExpression("count")] string? countExpression = null)
+    {
+        CheckDomainAndText(domain, text);
+        CheckContext(context);
+        var singular = LocalizeFormat.FromString(text);
+        return CreatePlural(this, domain, context, in singular, in pluralText, count, countExpression);
+    }
+
+    /// <summary>
+    /// Gets a live translation of an interpolated format whose arguments can be set later through its indexer.
+    /// </summary>
+    /// <remarks>A <see cref="string"/> argument calls <see cref="Format(string, string)"/> instead.</remarks>
+    /// <param name="domain">The catalog domain.</param>
+    /// <param name="format">The interpolated format; its named msgid (<see cref="LocalizeFormat.MsgId"/>) is looked up, and its distinct holes, in order of first appearance, are the initial arguments.</param>
+    /// <returns>The live translation.</returns>
+    public LocalizedFormat Format(string domain, LocalizeFormat format)
+    {
+        CheckDomain(domain);
+        return CreateFormat(this, domain, null, in format);
+    }
+
+    /// <summary>
+    /// Gets a live translation of a composite format, such as <c>Signed in as {0}</c>, with one argument for each placeholder index up to
+    /// the highest; the arguments are <see langword="null"/> until they are set through its indexer.
+    /// </summary>
+    /// <remarks>A format that is not a valid composite format, or has no placeholders, has no arguments and is never formatted.</remarks>
+    /// <param name="domain">The catalog domain.</param>
+    /// <param name="format">The composite format (msgid).</param>
+    /// <returns>The live translation.</returns>
+    public LocalizedFormat Format(string domain, string format)
+    {
+        CheckDomainAndText(domain, format, nameof(format));
+        return new LocalizedFormat(this, domain, null, format, null, CreatePlaceholderArguments(format));
+    }
+
+    /// <summary>
+    /// Gets a live translation of an interpolated format in a context whose arguments can be set later through its indexer.
+    /// </summary>
+    /// <remarks>A <see cref="string"/> argument calls <see cref="ParticularFormat(string, string, string)"/> instead.</remarks>
+    /// <param name="domain">The catalog domain.</param>
+    /// <param name="context">The context (msgctxt).</param>
+    /// <param name="format">The interpolated format; its named msgid (<see cref="LocalizeFormat.MsgId"/>) is looked up, and its distinct holes, in order of first appearance, are the initial arguments.</param>
+    /// <returns>The live translation.</returns>
+    public LocalizedFormat ParticularFormat(string domain, string context, LocalizeFormat format)
+    {
+        CheckDomain(domain);
+        CheckContext(context);
+        return CreateFormat(this, domain, context, in format);
+    }
+
+    /// <summary>
+    /// Gets a live translation of a composite format in a context, with one argument for each placeholder index up to the highest; the
+    /// arguments are <see langword="null"/> until they are set through its indexer.
+    /// </summary>
+    /// <remarks>A format that is not a valid composite format, or has no placeholders, has no arguments and is never formatted.</remarks>
+    /// <param name="domain">The catalog domain.</param>
+    /// <param name="context">The context (msgctxt).</param>
+    /// <param name="format">The composite format (msgid).</param>
+    /// <returns>The live translation.</returns>
+    public LocalizedFormat ParticularFormat(string domain, string context, string format)
+    {
+        CheckDomainAndText(domain, format, nameof(format));
+        CheckContext(context);
+        return new LocalizedFormat(this, domain, context, format, null, CreatePlaceholderArguments(format));
+    }
+
+    /// <summary>
+    /// Gets a live translation of a composite format known only at run time, such as <c>Signed in as {0}</c> from XAML, whose arguments are
+    /// <see langword="null"/> until they are set through its indexer.
+    /// </summary>
+    /// <param name="domain">The catalog domain.</param>
+    /// <param name="context">The context (msgctxt), or <see langword="null"/>.</param>
+    /// <param name="format">The composite format (msgid).</param>
+    /// <param name="argumentCount">The number of arguments.</param>
+    /// <returns>The live translation.</returns>
+    public LocalizedFormat Format(string domain, string? context, string format, int argumentCount)
+    {
+        CheckDomainAndText(domain, format, nameof(format));
+        if (argumentCount < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(argumentCount), argumentCount, "The number of arguments must not be negative.");
+        }
+
+        return new LocalizedFormat(this, domain, context, format, null, argumentCount == 0 ? Array.Empty<object?>() : new object?[argumentCount]);
+    }
+
+    /// <summary>
+    /// Gets a live translation of an enum value whose <see cref="LocalizedEnum{TEnum}.Member"/> can be set later.
+    /// </summary>
+    /// <typeparam name="TEnum">The enum type.</typeparam>
+    /// <param name="value">The value.</param>
+    /// <param name="context">A context that overrides the registered one (the enum's type name), or <see langword="null"/>.</param>
+    /// <returns>The live translation.</returns>
+    public LocalizedEnum<TEnum> EnumText<TEnum>(TEnum value, string? context = null)
+        where TEnum : struct, Enum
+    {
+        return new LocalizedEnum<TEnum>(this, value, context);
+    }
+
+    /// <summary>
+    /// Returns a description for diagnostics, such as <c>LocalizationManager(da-DK)</c>.
+    /// </summary>
+    /// <returns>The description.</returns>
+    public override string ToString()
+    {
+        return $"LocalizationManager({this.Culture.Name})";
+    }
+
+    /// <summary>
+    /// Raises <see cref="LocalizationInvalidated"/> with the unchanged culture after a registration changed a domain that has been looked
+    /// up, unless this manager's catalog overrides cover the domain. Exceptions of listeners are only traced: registrations run in module
+    /// initializers and must not fail for a listener's fault.
+    /// </summary>
+    /// <param name="domain">The domain whose registrations changed.</param>
+    internal void InvalidateCatalogs(string domain)
+    {
+        if (this.catalogOverrides != null && this.catalogOverrides.ContainsKey(domain))
+        {
+            return;
+        }
+
+        var errors = new ErrorCollector();
+        this.RaiseLocalizationInvalidated(new LocalizationInvalidated(this, this.State.Culture, LocalizationInvalidationReason.CatalogsChanged, Array.AsReadOnly(new[] { domain }), errors), errors);
+    }
+
+    /// <summary>
+    /// Translates a text in the specified language: the first non-empty translation along the culture fallback chain, else the text.
+    /// </summary>
+    internal string Translate(LanguageState state, string domain, string? context, string text)
+    {
+        return this.FindTranslation(state, domain, context, text) ?? text;
+    }
+
+    /// <summary>
+    /// Finds the translation of a text in the specified language: the first non-empty translation along the culture fallback chain.
+    /// </summary>
+    /// <returns>The translation, or <see langword="null"/> when there is none.</returns>
+    internal string? FindTranslation(LanguageState state, string domain, string? context, string text)
+    {
+        if (text.Length == 0)
+        {
+            return null;
+        }
+
+        var key = context is null ? text : context + Catalog.CONTEXTGLUE + text;
+        foreach (var cultureName in state.Names)
+        {
+            var catalogs = this.GetCatalogs(domain, cultureName);
+            if (catalogs is null)
+            {
+                return null;
+            }
+
+            foreach (var catalog in catalogs.Catalogs)
+            {
+                if (catalog.Translations.TryGetValue(key, out var translations) && translations.Length > 0 && !string.IsNullOrEmpty(translations[0]))
+                {
+                    return translations[0];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Translates a plural in the specified language: the form the catalog's plural rule selects along the culture fallback chain, else
+    /// the singular for one and the plural otherwise.
+    /// </summary>
+    internal string TranslatePlural(LanguageState state, string domain, string? context, string text, string pluralText, long count)
+    {
+        return this.FindPluralTranslation(state, domain, context, text, count) ?? (count == 1 ? text : pluralText);
+    }
+
+    /// <summary>
+    /// Finds the plural form of a translation in the specified language: the form the catalog's plural rule selects along the culture
+    /// fallback chain.
+    /// </summary>
+    /// <returns>The form, or <see langword="null"/> when there is none.</returns>
+    internal string? FindPluralTranslation(LanguageState state, string domain, string? context, string text, long count)
+    {
+        if (text.Length == 0)
+        {
+            return null;
+        }
+
+        var key = context is null ? text : context + Catalog.CONTEXTGLUE + text;
+        foreach (var cultureName in state.Names)
+        {
+            var catalogs = this.GetCatalogs(domain, cultureName);
+            if (catalogs is null)
+            {
+                return null;
+            }
+
+            foreach (var catalog in catalogs.Catalogs)
+            {
+                if (!catalog.Translations.TryGetValue(key, out var translations))
+                {
+                    continue;
+                }
+
+                var index = catalog.PluralRule.Evaluate(count);
+                if (index >= 0 && index < translations.Length && !string.IsNullOrEmpty(translations[index]))
+                {
+                    return translations[index];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Translates a text of the C# shorthand by its shape and formats it with its arguments; never throws. The translation is converted to an
+    /// indexed format by <see cref="MessageShape.ConvertTranslation(string)"/>, and the indexed format of the msgid shows it untranslated.
+    /// </summary>
+    /// <param name="state">The language.</param>
+    /// <param name="domain">The catalog domain.</param>
+    /// <param name="context">The context, or <see langword="null"/>.</param>
+    /// <param name="shape">The shape.</param>
+    /// <param name="arguments">The arguments, from index 0.</param>
+    /// <returns>The translation.</returns>
+    internal string TranslateShaped(LanguageState state, string domain, string? context, MessageShape shape, object?[] arguments)
+    {
+        var msgIdShape = shape.Shape;
+        var translation = this.FindTranslation(state, domain, context, msgIdShape.MsgId);
+        var fallback = msgIdShape.IndexedFormat;
+        if (shape.ArgumentCount == 0)
+        {
+            // The msgid of an interpolated text doubles its literal braces, as a composite format does, so it is formatted even without
+            // arguments: $"{{x}}" shows {x}, as the plural forms of a text without holes do.
+            return SafeFormat.Format(state.Culture, translation ?? fallback, fallback, Array.Empty<object?>());
+        }
+
+        var format = translation is null ? fallback : shape.ConvertTranslation(translation) ?? fallback;
+        return this.FormatIndexed(state, format, fallback, arguments, shape.ArgumentCount);
+    }
+
+    /// <summary>
+    /// Translates a plural of the C# shorthand by its shape and formats the form with its arguments; never throws.
+    /// </summary>
+    /// <param name="state">The language.</param>
+    /// <param name="domain">The catalog domain.</param>
+    /// <param name="context">The context, or <see langword="null"/>.</param>
+    /// <param name="shape">The shape, which has arguments.</param>
+    /// <param name="count">The number that selects the form.</param>
+    /// <param name="arguments">The arguments, from index 0.</param>
+    /// <returns>The translation.</returns>
+    internal string TranslatePluralShaped(LanguageState state, string domain, string? context, MessageShape shape, long count, object?[] arguments)
+    {
+        var msgIdShape = shape.Shape;
+        var translation = this.FindPluralTranslation(state, domain, context, msgIdShape.MsgId, count);
+        var fallback = count == 1 ? msgIdShape.IndexedFormat : msgIdShape.PluralIndexedFormat!;
+        var format = translation is null ? fallback : shape.ConvertTranslation(translation) ?? fallback;
+        return this.FormatIndexed(state, format, fallback, arguments, shape.ArgumentCount);
+    }
+
+    /// <summary>
+    /// Formats an indexed format with the first <paramref name="argumentCount"/> arguments and the language's culture, translating registered
+    /// enum arguments; never throws. The arguments are copied only when an enum is translated.
+    /// </summary>
+    internal string FormatIndexed(LanguageState state, string format, string fallback, object?[] arguments, int argumentCount)
+    {
+        object?[]? prepared = null;
+        for (var i = 0; i < argumentCount; i++)
+        {
+            if (arguments[i] is Enum value && EnumTexts.TryGet(value, out var text))
+            {
+                if (prepared is null)
+                {
+                    prepared = new object?[argumentCount];
+                    Array.Copy(arguments, prepared, argumentCount);
+                }
+
+                prepared[i] = this.Translate(state, text.Domain, text.Context, text.Text);
+            }
+        }
+
+        return SafeFormat.Format(state.Culture, format, fallback, prepared ?? arguments, argumentCount);
+    }
+
+    /// <summary>
+    /// Formats a translation with the arguments and the language's culture, translating registered enum arguments; never throws.
+    /// </summary>
+    internal string FormatTranslation(LanguageState state, string translation, string fallback, IReadOnlyList<object?> arguments)
+    {
+        var prepared = new object?[arguments.Count];
+        for (var i = 0; i < prepared.Length; i++)
+        {
+            prepared[i] = this.PrepareArgument(state, arguments[i]);
+        }
+
+        return SafeFormat.Format(state.Culture, translation, fallback, prepared);
+    }
+
+    /// <summary>
+    /// Formats a translation with the arguments of an interpolated text, without boxing them in a list first; never throws.
+    /// </summary>
+    internal string FormatTranslation(LanguageState state, string translation, string fallback, ReadOnlySpan<object?> arguments)
+    {
+        var prepared = new object?[arguments.Length];
+        for (var i = 0; i < prepared.Length; i++)
+        {
+            prepared[i] = this.PrepareArgument(state, arguments[i]);
+        }
+
+        return SafeFormat.Format(state.Culture, translation, fallback, prepared);
+    }
+
+    internal string GetEnumString<TEnum>(LanguageState state, TEnum value, string? context)
+        where TEnum : struct, Enum
+    {
+        return EnumTexts.TryGet(value, out var text) ? this.Translate(state, text.Domain, context ?? text.Context, text.Text) : value.ToString();
+    }
+
+    internal string GetEnumString(LanguageState state, Enum value, string? context)
+    {
+        return EnumTexts.TryGet(value, out var text) ? this.Translate(state, text.Domain, context ?? text.Context, text.Text) : value.ToString();
+    }
+
+    private static LocalizedText CreateText(LocalizationManager manager, string domain, string? context, in LocalizeFormat text)
+    {
+        var shape = text.GetShape();
+        return shape is null
+            ? new LocalizedText(manager, domain, context, text.PlainText!, null, Array.Empty<object?>())
+            : new LocalizedText(manager, domain, context, shape.Shape.MsgId, shape, shape.GetArguments(text.Values, true));
+    }
+
+    private static LocalizedFormat CreateFormat(LocalizationManager manager, string domain, string? context, in LocalizeFormat format)
+    {
+        var shape = format.GetShape();
+        if (shape is null)
+        {
+            var plain = format.PlainText!;
+            return new LocalizedFormat(manager, domain, context, plain, null, CreatePlaceholderArguments(plain));
+        }
+
+        return new LocalizedFormat(manager, domain, context, shape.Shape.MsgId, shape, shape.GetArguments(format.Values, false));
+    }
+
+    private static LocalizedPlural CreatePlural(LocalizationManager manager, string domain, string? context, in LocalizeFormat text, in LocalizeFormat pluralText, long count, string? countExpression)
+    {
+        var shape = pluralText.Slots is null ? null : MessageShapeCache.GetPlural(in pluralText, in text);
+        if (shape is null || shape.ArgumentCount == 0)
+        {
+            return new LocalizedPlural(manager, domain, context, shape?.Shape.MsgId ?? text.MsgId, shape?.Shape.PluralMsgId ?? pluralText.MsgId, null, null, 0, null, count);
+        }
+
+        var arguments = shape.GetPluralArguments(pluralText.Values, text.PlainText is null ? text.Values : null);
+        return new LocalizedPlural(manager, domain, context, shape.Shape.MsgId, shape.Shape.PluralMsgId!, shape, arguments, shape.FindCountArguments(countExpression), countExpression, count);
+    }
+
+    private static void CheckDomain(string domain)
+    {
+        if (domain is null)
+        {
+            throw new ArgumentNullException(nameof(domain));
+        }
+    }
+
+    private static object?[] CreatePlaceholderArguments(string format)
+    {
+        return FormatPlaceholders.TryGetHighestIndex(format, out var highestIndex) && highestIndex >= 0 ? new object?[highestIndex + 1] : Array.Empty<object?>();
+    }
+
+    private static void CheckContext(string context)
+    {
+        if (context is null)
+        {
+            throw new ArgumentNullException(nameof(context));
+        }
+    }
+
+    private static void CheckDomainAndText(string domain, string text, string textName = "text")
+    {
+        CheckDomain(domain);
+        if (text is null)
+        {
+            throw new ArgumentNullException(textName);
+        }
+    }
+
+    private static void CheckPlural(string domain, string text, string pluralText)
+    {
+        CheckDomainAndText(domain, text);
+        if (pluralText is null)
+        {
+            throw new ArgumentNullException(nameof(pluralText));
+        }
+    }
+
+    private static void CheckLocalizable(LocalizableText text)
+    {
+        if (text.Domain is null || text.Text is null)
+        {
+            throw new ArgumentException("The marked text has no domain or no text.", nameof(text));
+        }
+    }
+
+    private string TranslateFormat(LanguageState state, string domain, string? context, string format, IReadOnlyList<object?> arguments)
+    {
+        if (arguments.Count != 0)
+        {
+            var named = NamedFormatCache.Get(format, null);
+            if (named.Layout == NamedLayout.Named)
+            {
+                var found = this.FindTranslation(state, domain, context, named.LookupMsgId);
+                var indexed = found is null ? named.IndexedFormat : named.ConvertTranslation(found) ?? named.IndexedFormat;
+                return this.FormatTranslation(state, indexed, named.IndexedFormat, arguments);
+            }
+        }
+
+        var translation = this.Translate(state, domain, context, format);
+        return arguments.Count == 0 ? translation : this.FormatTranslation(state, translation, format, arguments);
+    }
+
+    private string TranslateText(LanguageState state, string domain, string? context, in LocalizeFormat text)
+    {
+        var shape = text.GetShape();
+        return shape is null ? this.Translate(state, domain, context, text.PlainText!) : this.TranslateShaped(state, domain, context, shape, shape.GetArguments(text.Values, true));
+    }
+
+    private string TranslatePluralText(LanguageState state, string domain, string? context, in LocalizeFormat text, in LocalizeFormat pluralText, long count)
+    {
+        var shape = pluralText.Slots is null ? null : MessageShapeCache.GetPlural(in pluralText, in text);
+        if (shape is null || shape.ArgumentCount == 0)
+        {
+            return this.TranslatePluralFormat(state, domain, context, shape?.Shape.MsgId ?? text.MsgId, shape?.Shape.PluralMsgId ?? pluralText.MsgId, count, ReadOnlySpan<object?>.Empty);
+        }
+
+        var arguments = shape.GetPluralArguments(pluralText.Values, text.PlainText is null ? text.Values : null);
+        return this.TranslatePluralShaped(state, domain, context, shape, count, arguments);
+    }
+
+    private string TranslatePluralFormat(LanguageState state, string domain, string? context, string text, string pluralText, long count, IReadOnlyList<object?> arguments)
+    {
+        if (arguments.Count != 0)
+        {
+            var named = NamedFormatCache.Get(text, pluralText);
+            if (named.Layout == NamedLayout.Named)
+            {
+                var found = this.FindPluralTranslation(state, domain, context, named.LookupMsgId, count);
+                var fallback = count == 1 ? named.IndexedFormat : named.PluralIndexedFormat!;
+                var indexed = found is null ? fallback : named.ConvertTranslation(found) ?? fallback;
+                return this.FormatTranslation(state, indexed, fallback, arguments);
+            }
+        }
+
+        var translation = this.TranslatePlural(state, domain, context, text, pluralText, count);
+        return this.FormatTranslation(state, translation, count == 1 ? text : pluralText, arguments.Count == 0 ? new object?[] { count } : arguments);
+    }
+
+    private string TranslatePluralFormat(LanguageState state, string domain, string? context, string text, string pluralText, long count, ReadOnlySpan<object?> arguments)
+    {
+        var translation = this.TranslatePlural(state, domain, context, text, pluralText, count);
+        var fallback = count == 1 ? text : pluralText;
+        return arguments.Length == 0
+            ? this.FormatTranslation(state, translation, fallback, new object?[] { count })
+            : this.FormatTranslation(state, translation, fallback, arguments);
+    }
+
+    private object? PrepareArgument(LanguageState state, object? argument)
+    {
+        return argument is Enum value && EnumTexts.TryGet(value, out var text) ? this.Translate(state, text.Domain, text.Context, text.Text) : argument;
+    }
+
+    /// <summary>
+    /// Raises <see cref="LocalizationInvalidated"/>: the live translations first, then the public subscribers, each isolated.
+    /// </summary>
+    private void RaiseLocalizationInvalidated(LocalizationInvalidated invalidated, ErrorCollector errors)
+    {
+        try
+        {
+            this.liveValues.Raise(invalidated);
+        }
+        catch (Exception exception)
+        {
+            errors.Add(exception);
+        }
+
+        try
+        {
+            this.localizationInvalidated.Raise(invalidated);
+        }
+        catch (Exception exception)
+        {
+            errors.Add(exception);
+        }
+    }
+
+    private CatalogSet? GetCatalogs(string domain, string cultureName)
+    {
+        if (this.catalogOverrides != null && this.catalogOverrides.TryGetValue(domain, out var source))
+        {
+            var key = (domain, cultureName);
+            if (this.overrideCatalogs!.TryGetValue(key, out var cached))
+            {
+                return cached;
+            }
+
+            var failures = new List<CatalogLoadFailed>();
+            var catalogs = this.overrideCatalogs.GetOrAdd(
+                key,
+                static (key, state) =>
+                {
+                    var catalog = CatalogRegistry.TryLoad(state.Source, key.Domain, key.CultureName, state.Failures);
+                    return catalog is null ? CatalogSet.Empty : new CatalogSet(new[] { catalog });
+                },
+                (Source: source, Failures: failures));
+            CatalogRegistry.RaiseLoadFailed(failures);
+            return catalogs;
+        }
+
+        return CatalogRegistry.GetCatalogs(domain, cultureName);
+    }
+
+    /// <summary>
+    /// A <see cref="Use"/> scope: one link of the chain of scopes of an async flow.
+    /// </summary>
+    private sealed class Scope : IDisposable
+    {
+        private int closed;
+
+        public Scope(LocalizationManager manager, Scope? parent)
+        {
+            this.Manager = manager;
+            this.Parent = parent;
+        }
+
+        public LocalizationManager Manager { get; }
+
+        public Scope? Parent { get; }
+
+        public bool IsClosed => Volatile.Read(ref this.closed) != 0;
+
+        public static Scope? FirstOpen(Scope? scope)
+        {
+            while (scope != null && scope.IsClosed)
+            {
+                scope = scope.Parent;
+            }
+
+            return scope;
+        }
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref this.closed, 1) != 0)
+            {
+                return;
+            }
+
+            if (ReferenceEquals(Ambient.Value, this))
+            {
+                Ambient.Value = FirstOpen(this.Parent);
+            }
+        }
+    }
+}

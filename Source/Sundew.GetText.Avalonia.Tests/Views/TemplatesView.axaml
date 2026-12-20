@@ -1,0 +1,55 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sgt="https://github.com/sundews/Sundew.GetText"
+             xmlns:local="using:Sundew.GetText.Avalonia.Tests.Infrastructure"
+             x:Class="Sundew.GetText.Avalonia.Tests.Views.TemplatesView"
+             x:DataType="local:ViewModel">
+  <UserControl.Resources>
+    <ControlTheme x:Key="CardTheme" TargetType="local:Card">
+      <Setter Property="Template">
+        <ControlTemplate>
+          <StackPanel>
+            <TextBlock Name="PART_Title" Text="{sgt:Localize Open}" />
+            <TextBlock Name="PART_Tag" Text="{sgt:Localize '{}{Tag} files', {TemplateBinding Tag}}" />
+            <TextBlock Name="PART_Constant" Text="{sgt:Localize '{}{0} files', 3}" />
+          </StackPanel>
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+  </UserControl.Resources>
+  <UserControl.Styles>
+    <Style Selector="TextBlock.save">
+      <Setter Property="Text" Value="{sgt:Localize Save}" />
+    </Style>
+    <Style Selector="TextBlock.signed" x:DataType="local:ViewModel">
+      <Setter Property="Text" Value="{sgt:Localize 'Signed in as {0}', Argument0={Binding UserName}}" />
+    </Style>
+    <Style Selector="TextBlock.files" x:DataType="local:ViewModel">
+      <Setter Property="Text" Value="{sgt:Plural '{}{0} file', '{}{0} files', Count={Binding Amount}, NullText='No files yet'}" />
+    </Style>
+    <Style Selector="local|Card.hot /template/ TextBlock">
+      <Setter Property="Text" Value="OVERRIDE" />
+    </Style>
+  </UserControl.Styles>
+  <StackPanel>
+    <TextBlock Name="Styled1" Classes="save" />
+    <TextBlock Name="Styled2" Classes="save" />
+    <TextBlock Name="StyledSigned" Classes="signed" />
+    <TextBlock Name="StyledFiles1" Classes="files" />
+    <TextBlock Name="StyledFiles2" Classes="files" />
+    <TextBlock Name="CarriageReturnNullText" Text="{sgt:Plural '{}{0} file', '{}{0} files', Count={Binding Amount}, NullText='&#13;'}" />
+    <ItemsControl Name="Rows" ItemsSource="{Binding Rows}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="local:Row">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Classes="row" Text="{sgt:Localize 'Row {0}', Argument0={Binding Name}}" />
+            <TextBlock Classes="unnamed" Text="{sgt:Localize Unnamed}" />
+            <TextBlock Classes="rowfiles" Text="{sgt:Plural '{}{0} file', '{}{0} files', Count={Binding Amount}, NullText='No files yet'}" />
+          </StackPanel>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <local:Card Name="PlainCard" Theme="{StaticResource CardTheme}" Tag="4" />
+    <local:Card Name="HotCard" Theme="{StaticResource CardTheme}" Tag="4" Classes="hot" />
+  </StackPanel>
+</UserControl>

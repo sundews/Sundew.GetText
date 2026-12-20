@@ -1,0 +1,24 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    A library localized on its own, as a consumer writes it: netstandard2.1 with PolySharp at its default settings (from Directory.Build.targets),
+    so a real build proves that the generator leaves ModuleInitializerAttribute to PolySharp. Used by the tests and the NativeAOT tester.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <UseSundewGetTextGenerator>true</UseSundewGetTextGenerator>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Sundew.GetText\Sundew.GetText.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- msgfmt for the build, which compiles Catalogs\*.po (kept by sgx) into obj and embeds the .mo; no .mo is committed. Their entries are
+         TestCatalogData of Sundew.GetText.Tests, which checks the embedded .mo against it. br.po has a formula that is not built in, evaluated
+         by the closure compiler. -->
+    <PackageReference Include="Gettext.Tools" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

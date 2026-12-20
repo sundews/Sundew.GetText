@@ -1,0 +1,18 @@
+﻿<Application x:Class="Sundew.GetText.Wpf.Development.Tester.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sgt="https://github.com/sundews/Sundew.GetText"
+             StartupUri="MainWindow.xaml">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <!-- D2: the library's ResourceDictionary, whose style uses the library's {l:Localize}. -->
+                <ResourceDictionary Source="pack://application:,,,/Sundew.GetText.Wpf.Development.SampleLibrary;component/LibraryResources.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <!-- S6: a style setter in App.xaml: the app's domain. -->
+            <Style x:Key="AppHintStyle" TargetType="TextBlock">
+                <Setter Property="Text" Value="{sgt:Localize 'App hint'}" />
+            </Style>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

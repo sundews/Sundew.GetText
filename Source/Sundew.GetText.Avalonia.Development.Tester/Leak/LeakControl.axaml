@@ -1,0 +1,37 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sgt="https://github.com/sundews/Sundew.GetText"
+             xmlns:vm="using:Sundew.GetText.Avalonia.Development.Tester.ViewModels"
+             xmlns:controls="using:Sundew.GetText.Avalonia.Development.Tester.Controls"
+             x:Class="Sundew.GetText.Avalonia.Development.Tester.Leak.LeakControl"
+             x:DataType="vm:MainViewModel">
+  <UserControl.Resources>
+    <ControlTheme x:Key="LeakCardTheme" TargetType="controls:TemplatedCard">
+      <Setter Property="Template">
+        <ControlTemplate>
+          <TextBlock Text="{sgt:Localize 'Template text'}" />
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+  </UserControl.Resources>
+  <UserControl.Styles>
+    <Style Selector="TextBlock.setter" x:DataType="vm:MainViewModel">
+      <Setter Property="Text" Value="{sgt:Localize '{}{Done} of {Total} files', {Binding Done}, {Binding Total}}" />
+    </Style>
+  </UserControl.Styles>
+  <!-- G: every live form; the checks remove these controls and count what is still alive after a full collection. -->
+  <StackPanel Orientation="Horizontal">
+    <TextBlock Name="Plain" Text="{sgt:Localize 'Open file'}" />
+    <TextBlock Text="{sgt:Localize Open, Context=Menu}" />
+    <TextBlock Text="{sgt:Localize '{}{Done} of {Total} files', {Binding Done}, {Binding Total}}" />
+    <TextBlock Text="{sgt:Plural '{}{0} file', '{}{0} files', Count={Binding FileCount}}" />
+    <TextBlock Text="{sgt:Localize Value={Binding Status}}" />
+    <TextBlock Text="{sgt:Localize 'Balance: {0:N2}', Argument0={Binding Balance}}" />
+    <TextBlock Text="{Binding Source={sgt:Localize Open}}" />
+    <TextBlock Classes="setter" />
+    <TextBlock>
+      <Run Text="{sgt:Localize 'Signed in as'}" />
+    </TextBlock>
+    <controls:TemplatedCard Theme="{StaticResource LeakCardTheme}" />
+  </StackPanel>
+</UserControl>

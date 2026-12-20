@@ -1,0 +1,44 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>net11.0;net10.0;net8.0</TargetFrameworks>
+    <!-- The XAML types live in Sundew.GetText, mapped to xmlns:sgt="https://github.com/sundews/Sundew.GetText". -->
+    <RootNamespace>Sundew.GetText</RootNamespace>
+    <!-- Decision 16: the package promises NativeAOT; the trim and AOT analyzers run on every target (net8.0 and up). -->
+    <IsAotCompatible>true</IsAotCompatible>
+    <Description>Avalonia markup extensions of Sundew.GetText: {sgt:Localize} and {sgt:Plural} that follow a language change live, with bound values, enums and named arguments from binding paths; NativeAOT compatible.</Description>
+    <AssemblyTitle>Sundew.GetText.Avalonia</AssemblyTitle>
+    <PackageId>Sundew.GetText.Avalonia</PackageId>
+    <PackageTags>$(PackageTags);avalonia;xaml;markup-extension;aot</PackageTags>
+    <!-- A library of Sundew.GetText itself: its calls pass the caller's texts through, so sgx has nothing to extract here. -->
+    <SundewGetTextExtract>false</SundewGetTextExtract>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <!-- PrivateAssets none: consumers of this package get the core's generator (Texts, enum texts) through the dependency. -->
+    <ProjectReference Include="..\Sundew.GetText\Sundew.GetText.csproj" PrivateAssets="none" />
+    <!-- Built first and packed into this package as an analyzer; not run on this project and not a package dependency. -->
+    <ProjectReference Include="..\Sundew.GetText.Avalonia.Generator\Sundew.GetText.Avalonia.Generator.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The platform-neutral translation rules shared with Sundew.GetText.WinUI and Sundew.GetText.Wpf; internal, so each package has its own copy. -->
+    <Compile Include="..\Shared\Xaml\*.cs" LinkBase="Internal" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Remove, then Include: default None items exist in the inner builds only, and pack runs in the outer build. -->
+    <None Remove="build\**;buildTransitive\**" />
+    <None Include="build\Sundew.GetText.Avalonia.props" Pack="true" PackagePath="build" />
+    <None Include="buildTransitive\Sundew.GetText.Avalonia.props" Pack="true" PackagePath="buildTransitive" />
+  </ItemGroup>
+
+  <Target Name="PackAvaloniaGeneratorAssembly" BeforeTargets="_GetPackageFiles">
+    <ItemGroup>
+      <!-- Pack runs in the outer build, where analyzer items are not resolved, so the path is spelled out (OutputPath follows Directory.Build.props). -->
+      <None Include="..\Sundew.GetText.Avalonia.Generator\bin\$(Configuration)\netstandard2.0\Sundew.GetText.Avalonia.Generator.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+    </ItemGroup>
+  </Target>
+
+</Project>

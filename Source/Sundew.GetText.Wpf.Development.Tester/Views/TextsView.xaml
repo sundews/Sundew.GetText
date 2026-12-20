@@ -1,0 +1,63 @@
+﻿<UserControl x:Class="Sundew.GetText.Wpf.Development.Tester.Views.TextsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sgt="https://github.com/sundews/Sundew.GetText"
+             xmlns:controls="clr-namespace:Sundew.GetText.Wpf.Development.Tester.Controls"
+             xmlns:lib="clr-namespace:Sundew.GetText.Wpf.Development.SampleLibrary;assembly=Sundew.GetText.Wpf.Development.SampleLibrary">
+    <StackPanel>
+        <!-- A1: plain text. -->
+        <TextBlock x:Name="OpenFile" Text="{sgt:Localize 'Open file'}" />
+        <!-- A2: contexts. -->
+        <TextBlock x:Name="OpenPlain" Text="{sgt:Localize Open}" />
+        <TextBlock x:Name="OpenMenu" Text="{sgt:Localize Open, Context=Menu}" />
+        <TextBlock x:Name="OpenDoor" Text="{sgt:Localize Open, Context=Door}" />
+        <!-- A3: Run. -->
+        <TextBlock>
+            <Run x:Name="SignedInRun" Text="{sgt:Localize 'Signed in as'}" />
+            <Run Text="{Binding UserName}" />
+        </TextBlock>
+        <!-- A9: the plan's MenuItem and Button forms (Header and Content are typed object). -->
+        <Menu>
+            <MenuItem x:Name="OpenMenuItem" Header="{sgt:Localize Open, Context=Menu}" />
+        </Menu>
+        <Button x:Name="SaveButton" Content="{sgt:Localize Save}" ToolTip="{sgt:Localize 'Save the document'}" />
+        <Button x:Name="DoorButton" Content="{sgt:Localize Open, Context=Door}" />
+        <Button x:Name="CancelButton">
+            <Button.Content>
+                <sgt:LocalizeExtension Text="Cancel" />
+            </Button.Content>
+        </Button>
+        <!-- A4: attached property and ToolTip. -->
+        <TextBox x:Name="SearchBox" AutomationProperties.Name="{sgt:Localize 'Search box'}" ToolTip="{sgt:Localize 'Save the document'}" />
+        <!-- A5: own control; A6: library control with the app's text. -->
+        <controls:Card x:Name="OwnCard" Title="{sgt:Localize Summary}" />
+        <lib:LibraryCard x:Name="LibraryCard" Title="{sgt:Localize Notes}" />
+        <!-- A7: a DataGrid column header (a DependencyObject outside the visual tree). -->
+        <DataGrid x:Name="Grid" ItemsSource="{Binding Rows}" AutoGenerateColumns="False" IsReadOnly="True">
+            <DataGrid.Columns>
+                <DataGridTextColumn x:Name="NameColumn" Header="{sgt:Localize Name}" Binding="{Binding Name}" />
+            </DataGrid.Columns>
+        </DataGrid>
+        <!-- E1, E2: element syntax with both class names. -->
+        <TextBlock x:Name="ElementLong">
+            <TextBlock.Text>
+                <sgt:LocalizeExtension Text="Cancel" />
+            </TextBlock.Text>
+        </TextBlock>
+        <TextBlock x:Name="ElementShort">
+            <TextBlock.Text>
+                <sgt:Localize Text="Cancel" />
+            </TextBlock.Text>
+        </TextBlock>
+        <!-- B1, B2: {Binding Source={sgt:Localize}} (decision 20). -->
+        <TextBlock x:Name="SourceBlock" Text="{Binding Source={sgt:Localize Open}}" />
+        <TextBox x:Name="SourceBox" Text="{Binding Source={sgt:Localize Open, Context=Menu}}" />
+        <!-- D6: Domain= in app XAML. -->
+        <TextBlock x:Name="DomainOverride" Text="{sgt:Localize Summary, Domain=Sundew.GetText.Wpf.Development.SampleLibrary}" />
+        <!-- R2: a domain whose catalogs are registered late. -->
+        <TextBlock x:Name="LateText" Text="{sgt:Localize 'Late text', Domain=Sundew.GetText.Wpf.Development.Tester.Late}" />
+        <TextBlock x:Name="LateNamed" Text="{sgt:Localize '{}{UserName} is late', {Binding UserName}, Domain=Sundew.GetText.Wpf.Development.Tester.Late}" />
+        <!-- S6: a style of App.xaml. -->
+        <TextBlock x:Name="AppHint" Style="{StaticResource AppHintStyle}" />
+    </StackPanel>
+</UserControl>

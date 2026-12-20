@@ -1,0 +1,9 @@
+﻿<UserControl x:Class="Sundew.GetText.Wpf.Development.Tester.Leak.LeakBaseline"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- G2: the same shape with plain bindings and no Sundew.GetText, to show the collection itself works. -->
+    <StackPanel Orientation="Horizontal">
+        <TextBlock Text="{Binding UserName}" />
+        <TextBlock Text="{Binding Done}" />
+    </StackPanel>
+</UserControl>

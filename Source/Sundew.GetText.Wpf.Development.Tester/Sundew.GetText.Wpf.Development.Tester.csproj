@@ -1,0 +1,33 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The WPF tester (phase 2, spec section 9): it switches the language live (en, da, de and back) and prints PASS or FAIL per check for
+    every WPF case the plan names, then TOTAL and DONE, to stdout and to results.txt next to the exe, and exits with 0 only when all pass
+    (pass keep-open to stay open; a watchdog exits with 2 after 60 s). WPF cannot be trimmed or compiled with NativeAOT (decision 16), so
+    it runs with the JIT. Run it from Source with:
+      dotnet build Sundew.GetText.Wpf.Development.Tester/Sundew.GetText.Wpf.Development.Tester.csproj -c Release -p:SppDisable=true -p:GeneratePackageOnBuild=false
+      Sundew.GetText.Wpf.Development.Tester/bin/Release/net10.0-windows/Sundew.GetText.Wpf.Development.Tester.exe > out.txt
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFrameworks>net11.0-windows;net10.0-windows</TargetFrameworks>
+    <UseWPF>true</UseWPF>
+    <IsPackable>false</IsPackable>
+    <UseSundewGetTextGenerator>true</UseSundewGetTextGenerator>
+    <UseSundewGetTextWpfGenerator>true</UseSundewGetTextWpfGenerator>
+    <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Sundew.GetText\Sundew.GetText.csproj" />
+    <ProjectReference Include="..\Sundew.GetText.Wpf\Sundew.GetText.Wpf.csproj" />
+    <ProjectReference Include="..\Sundew.GetText.Wpf.Development.SampleLibrary\Sundew.GetText.Wpf.Development.SampleLibrary.csproj" />
+    <ProjectReference Include="..\Sundew.GetText.Wpf.Development.SampleLibraryWithoutGenerator\Sundew.GetText.Wpf.Development.SampleLibraryWithoutGenerator.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- msgfmt for the build, which compiles Catalogs\*.po (kept by sgx) into obj and embeds the .mo; no .mo is committed. -->
+    <PackageReference Include="Gettext.Tools" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

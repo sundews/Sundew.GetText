@@ -1,0 +1,24 @@
+# German catalog of Sundew.GetText.Avalonia.Development.SampleLibraryWithoutGenerator (domain Sundew.GetText.Avalonia.Raw).
+# Kept in step with the .pot by sgx update; compiled by the build (GNU gettext msgfmt -c) into obj and embedded.
+msgid ""
+msgstr ""
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-19 00:00+0000\n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: ../Themes/RawResources.axaml:9
+msgid "Card footer"
+msgstr "Kartenfuß (ohne Generator)"
+
+#: ../RawControl.axaml:9 ../RawControl.axaml:16
+msgid "Summary"
+msgstr "Zusammenfassung (ohne Generator)"
+
+#: ../RawControl.axaml:11
+#, python-brace-format
+msgid "{Done} of {Total} files"
+msgstr "{Total} Dateien insgesamt, {Done} fertig"

@@ -1,0 +1,195 @@
+﻿<Project>
+  <!--
+    Catalogs embedded in this assembly. The resource name is Sundew.GetText.Catalogs/ followed by the catalog's path relative to the project
+    (or its Link), with '/', so Locales\da\Messages.mo becomes Sundew.GetText.Catalogs/Locales/da/Messages.mo; EmbeddedCatalogSource matches it
+    by path suffix (<culture>/<domain>.mo, <culture>/LC_MESSAGES/<domain>.mo or <culture>.mo), so a catalog may live in any folder.
+
+    .po catalogs (SundewGetTextPoCatalogs=Compile, the default): every .po below the project is a SundewGetTextPo item unless
+    EnableDefaultSundewGetTextPoItems or EnableDefaultItems is false (like the SDK's globs, bin, obj and hidden folders such as .l10n are left
+    out; list such a .po as an item); a .po outside the project is added with <SundewGetTextPo Include="..\Shared\da\App.po" Link="Locales\da\App.po" />.
+    sgx's *.delta.po and *.rej.po are never catalogs. Each .po is compiled with GNU gettext's msgfmt -c into obj (only when the .po, msgfmt,
+    these targets or their tasks are newer than its .mo; once per target framework) and embedded as if it were a .mo at the .po's path: Locales\da\App.po
+    becomes Sundew.GetText.Catalogs/Locales/da/App.mo. Fuzzy entries are left out (msgfmt's default). msgfmt is found in $(GettextToolsDir),
+    which <PackageReference Include="Gettext.Tools" Version="1.0.0" PrivateAssets="all" /> sets (Windows), or else on PATH (apt install gettext,
+    brew install gettext). SundewGetTextPoCatalogs=None leaves the .po files alone. Embed is reserved for loading .po files at run time (plan
+    decision 11): it will embed each .po under the same path with .po and skip msgfmt; only SundewGetTextPrepareMoCatalogs and the items it
+    adds change for it.
+
+    .mo catalogs: <SundewGetTextCatalog Include="Locales\**\*.mo" />. When a .mo and a compiled .po have the same resource path, the .po is the
+    source: the .mo is left out with warning SGT2005.
+
+    The items are built in targets, because item metadata cannot be used in conditions during evaluation.
+  -->
+
+  <ItemGroup Condition="'$(EnableDefaultItems)' != 'false' AND '$(EnableDefaultSundewGetTextPoItems)' != 'false' AND ('$(SundewGetTextPoCatalogs)' != 'None' OR '$(SundewGetTextPluralRules)' == 'true')">
+    <!-- Relative, like the SDK's own globs, so DefaultItemExcludes (bin, obj) applies; explicit items are not added twice. -->
+    <SundewGetTextPo Include="**\*.po" Exclude="$(DefaultItemExcludes);$(DefaultExcludesInProjectFolder);@(SundewGetTextPo)" />
+  </ItemGroup>
+  <ItemGroup>
+    <SundewGetTextPo Remove="**\*.delta.po;**\*.rej.po" />
+    <!-- Visual Studio's fast up-to-date check builds again when a .po changes. -->
+    <UpToDateCheckInput Include="@(SundewGetTextPo)" Condition="'$(SundewGetTextPoCatalogs)' == 'Compile'" />
+  </ItemGroup>
+
+  <!-- Optional plural-formula generator (decision 14): the .po files whose Plural-Forms headers become C# methods. -->
+  <ItemGroup Condition="'$(SundewGetTextPluralRules)' == 'true'">
+    <AdditionalFiles Include="@(SundewGetTextPo)" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <!-- A .mo is compiled again when msgfmt from GettextToolsDir, these targets or the tasks (_SundewGetTextTaskAssembly, below) are newer than it. -->
+    <_SundewGetTextToolsDir Condition="'$(GettextToolsDir)' != ''">$([MSBuild]::EnsureTrailingSlash('$(GettextToolsDir)'))</_SundewGetTextToolsDir>
+    <_SundewGetTextMsgfmtInput Condition="'$(_SundewGetTextToolsDir)' != '' AND Exists('$(_SundewGetTextToolsDir)msgfmt.exe')">$(_SundewGetTextToolsDir)msgfmt.exe</_SundewGetTextMsgfmtInput>
+    <_SundewGetTextMsgfmtInput Condition="'$(_SundewGetTextToolsDir)' != '' AND '$(_SundewGetTextMsgfmtInput)' == '' AND Exists('$(_SundewGetTextToolsDir)msgfmt')">$(_SundewGetTextToolsDir)msgfmt</_SundewGetTextMsgfmtInput>
+  </PropertyGroup>
+
+  <Target Name="SundewGetTextEmbedCatalogs" BeforeTargets="AssignTargetPaths" DependsOnTargets="_SundewGetTextCheckPoCatalogs;SundewGetTextCompileMoCatalogs;_SundewGetTextEmbedCatalogItems" />
+
+  <Target Name="_SundewGetTextCheckPoCatalogs">
+    <Error Code="SGT2006"
+           Condition="'$(SundewGetTextPoCatalogs)' != 'Compile' AND '$(SundewGetTextPoCatalogs)' != 'None'"
+           File="$(MSBuildProjectFullPath)"
+           Text="SundewGetTextPoCatalogs is '$(SundewGetTextPoCatalogs)'; it must be Compile (compile each .po with msgfmt and embed the .mo) or None (leave the .po files alone). Embed, which will embed the .po files for loading at run time, is not supported yet." />
+  </Target>
+
+  <Target Name="SundewGetTextPrepareMoCatalogs" Condition="'$(SundewGetTextPoCatalogs)' == 'Compile' AND '@(SundewGetTextPo)' != ''">
+    <ItemGroup>
+      <_SundewGetTextPo Include="@(SundewGetTextPo)">
+        <SundewGetTextRelativePath>$([MSBuild]::MakeRelative('$(MSBuildProjectDirectory)', '%(FullPath)'))</SundewGetTextRelativePath>
+        <SundewGetTextParentFolder>$([System.IO.Path]::GetFileName($([System.IO.Path]::GetDirectoryName('%(FullPath)'))))</SundewGetTextParentFolder>
+      </_SundewGetTextPo>
+      <!-- sgx's delta files outside the project (the glob's Remove covers the project folder). -->
+      <_SundewGetTextPo Remove="@(_SundewGetTextPo)" Condition="$([System.String]::Copy('%(_SundewGetTextPo.Filename)').EndsWith('.delta')) OR $([System.String]::Copy('%(_SundewGetTextPo.Filename)').EndsWith('.rej'))" />
+      <_SundewGetTextPo Condition="'%(_SundewGetTextPo.Link)' != ''">
+        <SundewGetTextMoPath>%(_SundewGetTextPo.Link)</SundewGetTextMoPath>
+        <SundewGetTextLinkSegments>/$([System.String]::Copy('%(_SundewGetTextPo.Link)').Replace('\', '/'))/</SundewGetTextLinkSegments>
+      </_SundewGetTextPo>
+      <!-- Outside the project: a path that goes up, or one on another drive, which MakeRelative leaves rooted. -->
+      <_SundewGetTextPo Condition="'%(_SundewGetTextPo.Link)' == '' AND ($([System.String]::Copy('%(_SundewGetTextPo.SundewGetTextRelativePath)').StartsWith('..')) OR $([System.IO.Path]::IsPathRooted('%(_SundewGetTextPo.SundewGetTextRelativePath)')))">
+        <SundewGetTextPoOutside>true</SundewGetTextPoOutside>
+        <SundewGetTextMoPath>%(_SundewGetTextPo.Filename)%(_SundewGetTextPo.Extension)</SundewGetTextMoPath>
+      </_SundewGetTextPo>
+      <_SundewGetTextPo Condition="'%(_SundewGetTextPo.SundewGetTextMoPath)' == ''">
+        <SundewGetTextMoPath>%(_SundewGetTextPo.SundewGetTextRelativePath)</SundewGetTextMoPath>
+      </_SundewGetTextPo>
+      <_SundewGetTextPo>
+        <SundewGetTextMoPath>$([System.IO.Path]::ChangeExtension('%(_SundewGetTextPo.SundewGetTextMoPath)', '.mo'))</SundewGetTextMoPath>
+      </_SundewGetTextPo>
+      <_SundewGetTextPo>
+        <SundewGetTextMoFile>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'SundewGetText', '%(_SundewGetTextPo.SundewGetTextMoPath)'))</SundewGetTextMoFile>
+      </_SundewGetTextPo>
+    </ItemGroup>
+    <!-- A Link names the place of the catalog in the assembly, below obj: it must stay there, so it is relative and does not go up. -->
+    <Error Code="SGT2007"
+           Condition="'%(_SundewGetTextPo.Link)' != '' AND ($([System.IO.Path]::IsPathRooted('%(_SundewGetTextPo.Link)')) OR $([System.String]::Copy('%(_SundewGetTextPo.SundewGetTextLinkSegments)').Contains('/../')))"
+           File="$(MSBuildProjectFullPath)"
+           Text="The catalog '%(_SundewGetTextPo.Identity)' has the Link '%(_SundewGetTextPo.Link)', which is rooted or goes up with '..'; a Link is the catalog's path in the assembly, such as Locales\%(_SundewGetTextPo.SundewGetTextParentFolder)\%(_SundewGetTextPo.Filename)%(_SundewGetTextPo.Extension)." />
+    <!-- Two .po with one resource path (such as ..\Shared\da\App.po and ..\Shared\de\App.po without a Link) would overwrite each other. -->
+    <Error Code="SGT2008"
+           Condition="'@(_SundewGetTextPo->Count())' &gt; 1"
+           File="$(MSBuildProjectFullPath)"
+           Text="The catalogs @(_SundewGetTextPo->'%(Identity)', ' and ') would both be embedded as '%(_SundewGetTextPo.SundewGetTextMoPath)'; give each a Link, such as @(_SundewGetTextPo->'Locales\%(SundewGetTextParentFolder)\%(Filename)%(Extension)', ' and ')." />
+    <Warning Code="SGT2001"
+             Condition="'%(_SundewGetTextPo.SundewGetTextPoOutside)' == 'true'"
+             File="$(MSBuildProjectFullPath)"
+             Text="The catalog '%(_SundewGetTextPo.Identity)' is outside the project folder and has no Link, so it is embedded as '%(_SundewGetTextPo.Filename).mo' without its folders; give it a Link such as Locales\%(_SundewGetTextPo.SundewGetTextParentFolder)\%(_SundewGetTextPo.Filename)%(_SundewGetTextPo.Extension)." />
+  </Target>
+
+  <!--
+    Finds msgfmt once per project build, and only when a .mo is to be compiled (the same Inputs and Outputs as the compile target): in
+    GettextToolsDir when it is set (a folder that does not exist is an error; one without msgfmt for this OS, such as Gettext.Tools' Windows
+    binaries on Linux, falls back to PATH), else on PATH. The NuGet cache is never searched.
+  -->
+  <Target Name="_SundewGetTextFindMsgfmt"
+          DependsOnTargets="SundewGetTextPrepareMoCatalogs"
+          Condition="'$(SundewGetTextPoCatalogs)' == 'Compile' AND '@(SundewGetTextPo)' != '' AND '$(DesignTimeBuild)' != 'true'"
+          Inputs="@(_SundewGetTextPo);$(MSBuildThisFileFullPath);$(_SundewGetTextTaskAssembly);$(_SundewGetTextMsgfmtInput)"
+          Outputs="@(_SundewGetTextPo->'%(SundewGetTextMoFile)')">
+    <SundewGetTextFindMsgfmt GettextToolsDir="$(GettextToolsDir)" ProjectFile="$(MSBuildProjectFullPath)">
+      <Output TaskParameter="Msgfmt" PropertyName="_SundewGetTextMsgfmt" />
+    </SundewGetTextFindMsgfmt>
+  </Target>
+
+  <!-- One batch per .po: msgfmt runs only for a .po newer than its .mo. Skipped in design-time builds, which still get the items. -->
+  <Target Name="_SundewGetTextCompileMoFile"
+          DependsOnTargets="_SundewGetTextFindMsgfmt"
+          Condition="'$(SundewGetTextPoCatalogs)' == 'Compile' AND '@(SundewGetTextPo)' != '' AND '$(DesignTimeBuild)' != 'true'"
+          Inputs="@(_SundewGetTextPo);$(MSBuildThisFileFullPath);$(_SundewGetTextTaskAssembly);$(_SundewGetTextMsgfmtInput)"
+          Outputs="%(_SundewGetTextPo.SundewGetTextMoFile)">
+    <PropertyGroup>
+      <_SundewGetTextPoFile>@(_SundewGetTextPo->'%(FullPath)')</_SundewGetTextPoFile>
+      <_SundewGetTextMoFile>@(_SundewGetTextPo->'%(SundewGetTextMoFile)')</_SundewGetTextMoFile>
+    </PropertyGroup>
+    <MakeDir Directories="$([System.IO.Path]::GetDirectoryName('$(_SundewGetTextMoFile)'))" />
+    <SundewGetTextMsgfmt Msgfmt="$(_SundewGetTextMsgfmt)" PoFile="$(_SundewGetTextPoFile)" MoFile="$(_SundewGetTextMoFile)" />
+    <Message Importance="normal" Text="Sundew.GetText: msgfmt -c $(_SundewGetTextPoFile) -> $(_SundewGetTextMoFile)" />
+  </Target>
+
+  <Target Name="SundewGetTextCompileMoCatalogs" DependsOnTargets="SundewGetTextPrepareMoCatalogs;_SundewGetTextCompileMoFile" Condition="'$(SundewGetTextPoCatalogs)' == 'Compile' AND '@(SundewGetTextPo)' != ''">
+    <ItemGroup>
+      <SundewGetTextCatalog Include="@(_SundewGetTextPo->'%(SundewGetTextMoFile)')" Link="%(_SundewGetTextPo.SundewGetTextMoPath)" SundewGetTextFromPo="true" />
+      <FileWrites Include="@(_SundewGetTextPo->'%(SundewGetTextMoFile)')" />
+    </ItemGroup>
+  </Target>
+
+  <!-- A condition on SundewGetTextEmbedCatalogs itself would be evaluated before the .po are compiled, so the condition is here. -->
+  <Target Name="_SundewGetTextEmbedCatalogItems" Condition="'@(SundewGetTextCatalog)' != ''">
+    <ItemGroup>
+      <_SundewGetTextCatalog Include="@(SundewGetTextCatalog)">
+        <SundewGetTextRelativePath>$([MSBuild]::MakeRelative('$(MSBuildProjectDirectory)', '%(FullPath)'))</SundewGetTextRelativePath>
+      </_SundewGetTextCatalog>
+      <_SundewGetTextCatalog Condition="'%(_SundewGetTextCatalog.Link)' == '' AND ($([System.String]::Copy('%(_SundewGetTextCatalog.SundewGetTextRelativePath)').StartsWith('..')) OR $([System.IO.Path]::IsPathRooted('%(_SundewGetTextCatalog.SundewGetTextRelativePath)')))">
+        <SundewGetTextOutside>true</SundewGetTextOutside>
+      </_SundewGetTextCatalog>
+      <_SundewGetTextCatalog Condition="'%(_SundewGetTextCatalog.Link)' != ''">
+        <SundewGetTextResourcePath>%(_SundewGetTextCatalog.Link)</SundewGetTextResourcePath>
+      </_SundewGetTextCatalog>
+      <_SundewGetTextCatalog Condition="'%(_SundewGetTextCatalog.Link)' == '' AND '%(_SundewGetTextCatalog.SundewGetTextOutside)' == 'true'">
+        <SundewGetTextResourcePath>%(_SundewGetTextCatalog.Filename)%(_SundewGetTextCatalog.Extension)</SundewGetTextResourcePath>
+      </_SundewGetTextCatalog>
+      <_SundewGetTextCatalog Condition="'%(_SundewGetTextCatalog.SundewGetTextResourcePath)' == ''">
+        <SundewGetTextResourcePath>%(_SundewGetTextCatalog.SundewGetTextRelativePath)</SundewGetTextResourcePath>
+      </_SundewGetTextCatalog>
+      <_SundewGetTextCatalog>
+        <SundewGetTextResourcePath>$([System.String]::Copy('%(_SundewGetTextCatalog.SundewGetTextResourcePath)').Replace('\', '/'))</SundewGetTextResourcePath>
+      </_SundewGetTextCatalog>
+      <!-- A .mo with the resource path of a compiled .po is left out: the .po is the source (SGT2005). -->
+      <_SundewGetTextFromPo Include="@(_SundewGetTextCatalog)" Condition="'%(_SundewGetTextCatalog.SundewGetTextFromPo)' == 'true'" />
+      <_SundewGetTextCommitted Include="@(_SundewGetTextCatalog)" Condition="'%(_SundewGetTextCatalog.SundewGetTextFromPo)' != 'true'" />
+      <_SundewGetTextKept Include="@(_SundewGetTextCommitted)" />
+      <_SundewGetTextKept Remove="@(_SundewGetTextFromPo)" MatchOnMetadata="SundewGetTextResourcePath" MatchOnMetadataOptions="CaseInsensitive" />
+      <_SundewGetTextShadowed Include="@(_SundewGetTextCommitted)" Exclude="@(_SundewGetTextKept)" />
+      <_SundewGetTextCatalog Remove="@(_SundewGetTextShadowed)" />
+      <EmbeddedResource Include="@(_SundewGetTextCatalog)"
+                        LogicalName="Sundew.GetText.Catalogs/%(_SundewGetTextCatalog.SundewGetTextResourcePath)"
+                        WithCulture="false"
+                        Type="Non-Resx" />
+    </ItemGroup>
+    <Warning Code="SGT2005"
+             Condition="'@(_SundewGetTextShadowed)' != ''"
+             File="$(MSBuildProjectFullPath)"
+             Text="The catalog '%(_SundewGetTextShadowed.Identity)' is also compiled from its .po, which is the source, so the .mo is not embedded; delete the .mo, or remove the .po from SundewGetTextPo." />
+    <Warning Code="SGT2001"
+             Condition="'%(_SundewGetTextCatalog.SundewGetTextOutside)' == 'true'"
+             File="$(MSBuildProjectFullPath)"
+             Text="The catalog '%(_SundewGetTextCatalog.Identity)' is outside the project folder and has no Link, so it is embedded as '%(_SundewGetTextCatalog.Filename)%(_SundewGetTextCatalog.Extension)' without its folders; give it a Link such as Locales\da\%(_SundewGetTextCatalog.Filename)%(_SundewGetTextCatalog.Extension)." />
+  </Target>
+
+  <!--
+    The tasks are compiled into Sundew.GetText.BuildTask.dll (netstandard2.0, packed in tasks/netstandard2.0), which loads in Visual Studio's
+    MSBuild and in the .NET SDKs. SundewGetTextFindMsgfmt finds msgfmt in GettextToolsDir, else on PATH (error SGT2003 when there is none).
+    SundewGetTextMsgfmt runs msgfmt -c with LC_ALL=C, reading the .po from stdin and writing the .mo to stdout, so no path reaches msgfmt's
+    command line (the Windows build reads its arguments in the ANSI code page, which cannot hold every folder name). Its "<stdin>:line: message"
+    lines become errors SGT2004 at the .po's file and line (a message split over two lines, "...", is one error); its warnings (such as missing
+    header fields) are low-importance messages. The .mo is written only when the check passes, and an older one is deleted when it fails, so
+    the next build checks the .po again. A .po that does not exist, is a folder or cannot be read is error SGT2009, and msgfmt is not started.
+    A cancelled build stops msgfmt.
+  -->
+  <PropertyGroup>
+    <_SundewGetTextTaskAssembly Condition="'$(_SundewGetTextTaskAssembly)' == ''">$(MSBuildThisFileDirectory)..\tasks\netstandard2.0\Sundew.GetText.BuildTask.dll</_SundewGetTextTaskAssembly>
+  </PropertyGroup>
+  <UsingTask TaskName="Sundew.GetText.BuildTask.SundewGetTextFindMsgfmt" AssemblyFile="$(_SundewGetTextTaskAssembly)" Condition="'$(_SundewGetTextTaskFactory)' == ''" />
+  <UsingTask TaskName="Sundew.GetText.BuildTask.SundewGetTextMsgfmt" AssemblyFile="$(_SundewGetTextTaskAssembly)" Condition="'$(_SundewGetTextTaskFactory)' == ''" />
+  <UsingTask TaskName="Sundew.GetText.BuildTask.SundewGetTextFindMsgfmt" AssemblyFile="$(_SundewGetTextTaskAssembly)" TaskFactory="$(_SundewGetTextTaskFactory)" Condition="'$(_SundewGetTextTaskFactory)' != ''" />
+  <UsingTask TaskName="Sundew.GetText.BuildTask.SundewGetTextMsgfmt" AssemblyFile="$(_SundewGetTextTaskAssembly)" TaskFactory="$(_SundewGetTextTaskFactory)" Condition="'$(_SundewGetTextTaskFactory)' != ''" />
+</Project>

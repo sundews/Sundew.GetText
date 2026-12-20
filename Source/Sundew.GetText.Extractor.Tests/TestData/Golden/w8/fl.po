@@ -1,0 +1,150 @@
+msgid ""
+msgstr "Content-Type: text/plain; charset=UTF-8\n"
+
+#, ycp-format
+msgid "e1"
+msgstr ""
+
+#, gfc-internal-format
+msgid "e2"
+msgstr ""
+
+#, gcc-internal-format
+msgid "e3"
+msgstr ""
+
+#, php-format
+msgid "e4"
+msgstr ""
+
+#, perl-brace-format
+msgid "e5"
+msgstr ""
+
+#, perl-format
+msgid "e6"
+msgstr ""
+
+#, tcl-format
+msgid "e7"
+msgstr ""
+
+#, boost-format
+msgid "e8"
+msgstr ""
+
+#, kde-kuit-format
+msgid "e9"
+msgstr ""
+
+#, kde-format
+msgid "e10"
+msgstr ""
+
+#, qt-plural-format
+msgid "e11"
+msgstr ""
+
+#, qt-format
+msgid "e12"
+msgstr ""
+
+#, smalltalk-format
+msgid "e13"
+msgstr ""
+
+#, modula2-format
+msgid "e14"
+msgstr ""
+
+#, d-format
+msgid "e15"
+msgstr ""
+
+#, ocaml-format
+msgid "e16"
+msgstr ""
+
+#, pascal-format
+msgid "e17"
+msgstr ""
+
+#, lua-format
+msgid "e18"
+msgstr ""
+
+#, awk-format
+msgid "e19"
+msgstr ""
+
+#, sh-format
+msgid "e20"
+msgstr ""
+
+#, ruby-format
+msgid "e21"
+msgstr ""
+
+#, go-format
+msgid "e22"
+msgstr ""
+
+#, rust-format
+msgid "e23"
+msgstr ""
+
+#, librep-format
+msgid "e24"
+msgstr ""
+
+#, elisp-format
+msgid "e25"
+msgstr ""
+
+#, lisp-format
+msgid "e26"
+msgstr ""
+
+#, scheme-format
+msgid "e27"
+msgstr ""
+
+#, javascript-format
+msgid "e28"
+msgstr ""
+
+#, csharp-format
+msgid "e29"
+msgstr ""
+
+#, java-printf-format
+msgid "e30"
+msgstr ""
+
+#, java-format
+msgid "e31"
+msgstr ""
+
+#, python-brace-format
+msgid "e32"
+msgstr ""
+
+#, python-format
+msgid "e33"
+msgstr ""
+
+#, cplusplus-format
+msgid "e34"
+msgstr ""
+
+#, objc-format
+msgid "e35"
+msgstr ""
+
+#, c-format
+msgid "e36"
+msgstr ""
+
+#, wrap, no-c-format, possible-c-format, sticky, fuzzy
+msgid "z"
+msgstr ""

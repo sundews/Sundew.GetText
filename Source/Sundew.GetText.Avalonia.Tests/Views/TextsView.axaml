@@ -1,0 +1,71 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sgt="https://github.com/sundews/Sundew.GetText"
+             xmlns:core="using:Sundew.GetText"
+             xmlns:local="using:Sundew.GetText.Avalonia.Tests.Infrastructure"
+             x:Class="Sundew.GetText.Avalonia.Tests.Views.TextsView"
+             x:DataType="local:ViewModel">
+  <StackPanel>
+    <TextBlock Name="Plain" Text="{sgt:Localize Open}" />
+    <TextBlock Name="Menu" Text="{sgt:Localize Open, Context=Menu}" />
+    <TextBlock Name="OtherDomain" Text="{sgt:Localize Open, Domain=AvOther}" />
+    <TextBlock Name="RunHost"><Run Name="SignedRun" Text="{sgt:Localize 'Signed in as'}" /></TextBlock>
+    <Button Name="Tip" ToolTip.Tip="{sgt:Localize Save}" AutomationProperties.Name="{sgt:Localize Save}" />
+    <TextBox Name="Search" PlaceholderText="{sgt:Localize Search}" />
+    <TextBlock Name="ElementFull">
+      <TextBlock.Text>
+        <sgt:LocalizeExtension Text="Cancel" />
+      </TextBlock.Text>
+    </TextBlock>
+    <TextBlock Name="ElementShort">
+      <TextBlock.Text>
+        <sgt:Localize Text="Cancel" />
+      </TextBlock.Text>
+    </TextBlock>
+    <TextBlock Name="Signed" Text="{sgt:Localize 'Signed in as {0}', Argument0={Binding UserName}}" />
+    <TextBlock Name="Balance" Text="{sgt:Localize 'Balance: {0:N2}', Argument0={Binding Balance}}" />
+    <TextBlock Name="Constant" Text="{sgt:Localize 'Signed in as {0}', Argument0=Carol}" />
+    <TextBlock Name="TwoPositional" Text="{sgt:Localize '{}{0} has {1:N2}', {Binding UserName}, {Binding Balance}}" />
+    <TextBlock Name="Named" Text="{sgt:Localize '{}{Done} of {Total} files', {Binding Done}, {Binding Sub.Total}}" />
+    <TextBlock Name="Reversed" Text="{sgt:Localize '{}{Done} of {Total} files', {Binding Total}, {Binding Done}}" />
+    <TextBlock Name="ArgInline" Text="{sgt:Localize '{}{Who} has {Count} files', {sgt:Arg Count, {Binding FileCount}}, {sgt:Arg Who, {Binding UserName}}}" />
+    <TextBlock Name="ArgElement">
+      <TextBlock.Text>
+        <sgt:Localize Text="{}{Who} has {Count} files">
+          <sgt:Arg Name="Count" Value="{Binding FileCount}" />
+          <sgt:Arg Name="Who" Value="{Binding UserName}" />
+        </sgt:Localize>
+      </TextBlock.Text>
+    </TextBlock>
+    <TextBlock Name="ElementArguments">
+      <TextBlock.Text>
+        <sgt:LocalizeExtension Text="{}{UserName} has {FileCount:N1} files">
+          <Binding Path="FileCount" />
+          <Binding Path="UserName" />
+        </sgt:LocalizeExtension>
+      </TextBlock.Text>
+    </TextBlock>
+    <TextBlock Name="Unnamed" Text="{sgt:Localize '{}{Who} signed in', {sgt:Arg Who, {Binding UserName}}}" />
+    <TextBlock Name="Enum" Text="{sgt:Localize Value={Binding State}}" />
+    <TextBlock Name="EnumShort" Text="{sgt:Localize Value={Binding State}, Context=Short}" />
+    <TextBlock Name="EnumFormat" Text="{sgt:Localize 'Status: {0}', Value={Binding State}}" />
+    <TextBlock Name="ValueText" Text="{sgt:Localize Value={Binding UserName}}" />
+    <TextBlock Name="Files" Text="{sgt:Plural '{}{0} file', '{}{0} files', Count={Binding FileCount}}" />
+    <TextBlock Name="CountTotal" Text="{sgt:Plural '{}{Done} of {Total} file', '{}{Done} of {Total} files', {Binding Done}, {Binding Total}, Count=Total}" />
+    <TextBlock Name="OnlyArgument" Text="{sgt:Plural '{}{FileCount} file', '{}{FileCount} files', {Binding FileCount}}" />
+    <TextBlock Name="ConstantCount" Text="{sgt:Plural '{}{0} file', '{}{0} files', Count=2}" />
+    <TextBlock Name="PluralContext" Text="{sgt:Plural '{}{0} file', '{}{0} files', Count={Binding FileCount}, Context=Disk}" />
+    <TextBlock Name="Nested" Text="{sgt:Localize '{}{0}: {1}', {sgt:Localize Open}, {Binding UserName}}" />
+    <TextBlock Name="Source" Text="{Binding Source={sgt:Localize Open}}" />
+    <TextBox Name="SourceBox" Text="{Binding Source={sgt:Localize Open}}" />
+    <TextBlock Name="SourceConstant" Text="{Binding Source={sgt:Localize 'Signed in as {0}', Carol}}" />
+    <TextBlock Name="SourceArgument" Text="{Binding Source={sgt:Localize 'Signed in as {0}', Argument0=Carol}}" />
+    <TextBlock Name="SourceArg" Text="{Binding Source={sgt:Localize '{}{Who} signed in', {sgt:Arg Who, Carol}}}" />
+    <TextBlock Name="SourcePlural" Text="{Binding Source={sgt:Plural '{}{Done} of {Total} file', '{}{Done} of {Total} files', {sgt:Arg Done, 2}, {sgt:Arg Total, 5}, Count=Total}}" />
+    <TextBlock Name="SourceValue" Text="{Binding Source={sgt:Localize Value=Carol}}" />
+    <TextBlock Name="SourceDataType" Text="{Binding Value, Source={sgt:Localize Open}, DataType=core:ILocalized}" />
+    <TextBlock Name="SourcePluralDataType" Text="{Binding Value, Source={sgt:Plural '{}{0} file', '{}{0} files', Count=2}, DataType=core:ILocalized}" />
+    <TextBlock Name="SourceConstantDataType" Text="{CompiledBinding Path=Value, Source={sgt:Localize 'Signed in as {0}', Carol}, DataType=core:ILocalized}" />
+    <TextBox Name="SourceTwoWay" Text="{Binding Mode=TwoWay, Source={sgt:Localize Open}}" />
+  </StackPanel>
+</UserControl>

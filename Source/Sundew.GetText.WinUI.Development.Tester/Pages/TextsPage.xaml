@@ -1,0 +1,48 @@
+﻿<UserControl x:Class="Sundew.GetText.WinUI.Development.Tester.Pages.TextsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:sgt="using:Sundew.GetText"
+    xmlns:controls="using:Sundew.GetText.WinUI.Development.Tester.Controls"
+    xmlns:lib="using:Sundew.GetText.WinUI.Development.SampleLibrary">
+    <StackPanel Spacing="2">
+        <!-- T1-T6: dependency properties of framework controls, a context, element syntax. -->
+        <TextBlock x:Name="OpenFileText" Text="{sgt:Localize Text='Open file'}" />
+        <Button x:Name="SaveButton" Content="{sgt:Localize Text=Save}" />
+        <Button x:Name="DoorButton" Content="{sgt:Localize Text=Open, Context=Door}">
+            <Button.Flyout>
+                <MenuFlyout>
+                    <MenuFlyoutItem x:Name="MenuOpenItem" Text="{sgt:Localize Text=Open, Context=Menu}" />
+                </MenuFlyout>
+            </Button.Flyout>
+        </Button>
+        <TextBox x:Name="SearchTextBox" Header="{sgt:Localize Text=Search}" PlaceholderText="{sgt:Localize Text='Type to search'}" />
+        <Button x:Name="CancelButton">
+            <sgt:LocalizeExtension Text="Cancel" />
+        </Button>
+
+        <!-- T7-T9: attached properties, an app control's dependency property, a library control's dependency and CLR properties. -->
+        <Button x:Name="TipButton" Content="tip" ToolTipService.ToolTip="{sgt:Localize Text='Save the document'}" />
+        <TextBox x:Name="AutomationTextBox" AutomationProperties.Name="{sgt:Localize Text='Search box'}" />
+        <controls:Card x:Name="SummaryCard" Title="{sgt:Localize Text=Summary}" />
+        <lib:LibraryLabel x:Name="LibraryLabel" Label="{sgt:Localize Text=Summary}" Caption="{sgt:Localize Text=Notes}" />
+        <!-- X3 needs CaptionControl in the XAML metadata; compiled XAML sets its CLR property to a literal only. -->
+        <controls:CaptionControl Caption="literal" />
+
+        <!-- R1-R2: Run.Text is no dependency property (decision 19): a generated setter, also with an argument. -->
+        <TextBlock>
+            <Run x:Name="SignedInRun" Text="{sgt:Localize Text='Signed in as'}" />
+            <Run Text=" " />
+            <Run x:Name="SignedInArgumentRun"
+                 Text="{sgt:Localize Text='Signed in as {0}'}"
+                 sgt:Localizations.Argument0="{x:Bind ViewModel.UserName, Mode=OneWay}" />
+        </TextBlock>
+
+        <!-- M2-M3: the app's domain, and Domain= naming the library's. -->
+        <TextBlock x:Name="AppOpenText" Text="{sgt:Localize Text=Open}" />
+        <TextBlock x:Name="DomainOpenText" Text="{sgt:Localize Text=Open, Domain=Sundew.GetText.WinUI.Development.SampleLibrary}" />
+
+        <!-- B1-B2: a live binding source (decision 20): an empty Path is filled with Value, or Path=Value is written. -->
+        <TextBlock x:Name="BindingSourceText" Text="{Binding Source={sgt:Localize Text='Open file'}}" />
+        <TextBlock x:Name="BindingPathText" Text="{Binding Source={sgt:Localize Text=Save}, Path=Value}" />
+    </StackPanel>
+</UserControl>

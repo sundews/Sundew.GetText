@@ -1,0 +1,164 @@
+﻿// --------------------------------------------------------------------------------------------------------------------
+// <copyright file="FolderCatalogSource.cs" company="Sundews">
+// Copyright (c) Sundews. Portions copyright (c) 2012 Vitaly Zilnik (NGettext) and (c) 2020 perpetualKid (GetText.NET).
+// Licensed under the MIT license. See LICENSE file in the project root for full license information.
+// </copyright>
+// --------------------------------------------------------------------------------------------------------------------
+
+namespace Sundew.GetText;
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Runtime.InteropServices;
+using Sundew.GetText.Internal;
+using Sundew.GetText.Loaders;
+
+/// <summary>
+/// Loads MO files from a folder with one subfolder per culture: <c>&lt;folder&gt;/&lt;culture&gt;/&lt;domain&gt;.mo</c>, or the GNU layout
+/// <c>&lt;folder&gt;/&lt;culture&gt;/LC_MESSAGES/&lt;domain&gt;.mo</c>. A culture folder may be spelled fr-CA or fr_CA, in any case.
+/// </summary>
+public sealed class FolderCatalogSource : ICatalogSource
+{
+    private const string MoFileExtension = ".mo";
+    private const string MessagesFolder = "LC_MESSAGES";
+    private static readonly StringComparer PathComparer = RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="FolderCatalogSource"/> class for the application's folder, <see cref="AppContext.BaseDirectory"/>.
+    /// </summary>
+    public FolderCatalogSource()
+        : this(AppContext.BaseDirectory)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="FolderCatalogSource"/> class.
+    /// </summary>
+    /// <param name="folder">The folder; a relative folder is relative to the working directory.</param>
+    public FolderCatalogSource(string folder)
+    {
+        if (folder is null)
+        {
+            throw new ArgumentNullException(nameof(folder));
+        }
+
+        this.Folder = Path.GetFullPath(folder);
+    }
+
+    /// <summary>
+    /// Gets the full path of the folder.
+    /// </summary>
+    public string Folder { get; }
+
+    /// <inheritdoc/>
+    public Catalog? TryLoad(string domain, string cultureName)
+    {
+        if (domain is null)
+        {
+            throw new ArgumentNullException(nameof(domain));
+        }
+
+        if (cultureName is null)
+        {
+            throw new ArgumentNullException(nameof(cultureName));
+        }
+
+        var path = this.FindFile(domain, cultureName);
+        if (path is null)
+        {
+            return null;
+        }
+
+        using var stream = File.OpenRead(path);
+        return new Catalog(new MoLoader(stream), CatalogCulture.Get(cultureName));
+    }
+
+    /// <summary>
+    /// Determines whether the specified object is a <see cref="FolderCatalogSource"/> for the same folder.
+    /// </summary>
+    /// <param name="obj">The object.</param>
+    /// <returns><see langword="true"/> if both read the same folder; otherwise, <see langword="false"/>.</returns>
+    public override bool Equals(object? obj)
+    {
+        return obj is FolderCatalogSource other && PathComparer.Equals(this.Folder, other.Folder);
+    }
+
+    /// <inheritdoc/>
+    public override int GetHashCode()
+    {
+        return PathComparer.GetHashCode(this.Folder);
+    }
+
+    /// <summary>
+    /// Returns a description for diagnostics.
+    /// </summary>
+    /// <returns>The description.</returns>
+    public override string ToString()
+    {
+        return $"FolderCatalogSource({this.Folder})";
+    }
+
+    private static IEnumerable<string> GetSpellings(string cultureName)
+    {
+        yield return cultureName;
+        var underscored = cultureName.Replace('-', '_');
+        if (!string.Equals(underscored, cultureName, StringComparison.Ordinal))
+        {
+            yield return underscored;
+        }
+    }
+
+    private static string? FindEntry(string folder, string name, bool directory)
+    {
+        var path = Path.Combine(folder, name);
+        if (directory ? Directory.Exists(path) : File.Exists(path))
+        {
+            return path;
+        }
+
+        if (!Directory.Exists(folder))
+        {
+            return null;
+        }
+
+        var entries = directory ? Directory.EnumerateDirectories(folder) : Directory.EnumerateFiles(folder);
+        foreach (var entry in entries)
+        {
+            if (string.Equals(Path.GetFileName(entry), name, StringComparison.OrdinalIgnoreCase))
+            {
+                return entry;
+            }
+        }
+
+        return null;
+    }
+
+    private string? FindFile(string domain, string cultureName)
+    {
+        var fileName = domain + MoFileExtension;
+        foreach (var spelling in GetSpellings(cultureName))
+        {
+            var cultureFolder = FindEntry(this.Folder, spelling, true);
+            if (cultureFolder is null)
+            {
+                continue;
+            }
+
+            var file = FindEntry(cultureFolder, fileName, false);
+            if (file != null)
+            {
+                return file;
+            }
+
+            var messagesFolder = FindEntry(cultureFolder, MessagesFolder, true);
+            file = messagesFolder is null ? null : FindEntry(messagesFolder, fileName, false);
+            if (file != null)
+            {
+                return file;
+            }
+        }
+
+        return null;
+    }
+}

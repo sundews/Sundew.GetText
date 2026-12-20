@@ -1,0 +1,19 @@
+﻿<UserControl x:Class="Sundew.GetText.WinUI.Development.SampleLibraryWithoutGenerator.RawControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:sgt="using:Sundew.GetText">
+    <StackPanel>
+        <!-- N11: no generator, so no names for this file: raw holes, never the app's names applied to these arguments. -->
+        <TextBlock x:Name="RawText"
+                   Text="{sgt:Localize Text='\{Done} of {Total} files'}"
+                   sgt:Localizations.Argument0="{x:Bind Total, Mode=OneWay}"
+                   sgt:Localizations.Argument1="{x:Bind Done, Mode=OneWay}" />
+        <!-- N11: the element form names the arguments without the generator. -->
+        <TextBlock x:Name="ElementFormText" Text="{sgt:Localize Text='\{Done} of {Total} files'}">
+            <sgt:Localizations.Arguments>
+                <sgt:Arg Name="Total" Value="{x:Bind Total, Mode=OneWay}" />
+                <sgt:Arg Name="Done" Value="{x:Bind Done, Mode=OneWay}" />
+            </sgt:Localizations.Arguments>
+        </TextBlock>
+    </StackPanel>
+</UserControl>

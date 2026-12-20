@@ -1,0 +1,219 @@
+# Danish catalog of Sundew.GetText.WinUI.Development.Tester (domain Sundew.GetText.WinUI.Development.Tester).
+# Kept in step with the .pot by sgx update; compiled by the build (GNU gettext msgfmt -c) into obj and embedded. Named holes are python-brace-format; the Danish texts reorder them.
+msgid ""
+msgstr ""
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-19 00:00+0000\n"
+"Language: da\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: ../Pages/TextsPage.xaml:20
+msgid "Cancel"
+msgstr "Annuller"
+
+#: ../Dictionaries/SourceDictionary.xaml:18
+msgid "Dictionary tip"
+msgstr "Ordbogstip"
+
+#: ../App.xaml:17
+msgid "From App"
+msgstr "Fra App"
+
+#: ../Pages/TemplatesPage.xaml:47
+msgid "Help"
+msgstr "Hjælp"
+
+#: ../Pages/ValuesPage.xaml:72 ../Pages/ValuesPage.xaml:80
+#: ../Pages/ValuesPage.xaml:95 ../Pages/ValuesPage.xaml:121
+#: ../Pages/ValuesPage.xaml:134
+msgid "No count yet"
+msgstr "Intet antal endnu"
+
+#: ../Pages/TextsPage.xaml:27
+msgid "Notes"
+msgstr "Noter"
+
+#: ../Pages/ValuesPage.xaml:87
+msgid "Nothing counted yet"
+msgstr "Intet talt endnu"
+
+#: ../Pages/ValuesPage.xaml:57
+#, python-brace-format
+msgid "One file"
+msgid_plural "{FileCount} files"
+msgstr[0] "Én fil"
+msgstr[1] "{FileCount} filer"
+
+#: ../Pages/TextsPage.xaml:41
+msgid "Open"
+msgstr "Åbn"
+
+#: ../Leak/LeakControl.xaml:7 ../Pages/TemplatesPage.xaml:22
+#: ../Pages/TemplatesPage.xaml:28 ../Pages/TemplatesPage.xaml:52
+#: ../Pages/TextsPage.xaml:9 ../Pages/TextsPage.xaml:45
+msgid "Open file"
+msgstr "Åbn fil"
+
+#: ../Pages/TemplatesPage.xaml:48
+msgid "Open the help"
+msgstr "Åbn hjælpen"
+
+#: ../Pages/TemplatesPage.xaml:43
+msgid "Remember me"
+msgstr "Husk mig"
+
+#: ../Pages/TemplatesPage.xaml:55 ../Pages/TextsPage.xaml:10
+#: ../Pages/TextsPage.xaml:46
+msgid "Save"
+msgstr "Gem"
+
+#: ../Pages/TemplatesPage.xaml:39 ../Pages/TextsPage.xaml:24
+msgid "Save the document"
+msgstr "Gem dokumentet"
+
+#: ../Pages/TextsPage.xaml:18
+msgid "Search"
+msgstr "Søg"
+
+#: ../Pages/TextsPage.xaml:25
+msgid "Search box"
+msgstr "Søgefelt"
+
+#: ../Pages/TextsPage.xaml:33
+msgid "Signed in as"
+msgstr "Logget ind som"
+
+#: ../Pages/TextsPage.xaml:36 ../Pages/ValuesPage.xaml:14
+#: ../Pages/ValuesPage.xaml:102 ../Pages/ValuesPage.xaml:106
+#: ../Pages/ValuesPage.xaml:113 ../Pages/ValuesPage.xaml:124
+#: ../Pages/ValuesPage.xaml:141
+#, python-brace-format
+msgid "Signed in as {0}"
+msgstr "Logget ind som {0}"
+
+#: ../Pages/ValuesPage.xaml:20
+#, python-brace-format
+msgid "Status: {0}"
+msgstr "Tilstand: {0}"
+
+#: ../Pages/TextsPage.xaml:26 ../Pages/TextsPage.xaml:27
+msgid "Summary"
+msgstr "Resumé"
+
+#: ../Pages/TemplatesPage.xaml:35
+msgid "Template text"
+msgstr "Skabelontekst"
+
+#: ../Pages/ValuesPage.xaml:19
+#, csharp-format
+msgid "Total: {0:N2}"
+msgstr ""
+
+#: ../Pages/TextsPage.xaml:18
+msgid "Type to search"
+msgstr "Skriv for at søge"
+
+#: ../Pages/TemplatesPage.xaml:72
+msgid "Unnamed"
+msgstr "Unavngivet"
+
+#: ../MainWindow.xaml:12
+msgid "Window title"
+msgstr "Vinduestitel"
+
+#: ../Pages/ValuesPage.xaml:16
+#, csharp-format
+msgid "{0} costs {1:N2}"
+msgstr "{0} koster {1:N2}"
+
+#: ../Pages/ValuesPage.xaml:66 ../Pages/ValuesPage.xaml:72
+#: ../Pages/ValuesPage.xaml:80 ../Pages/ValuesPage.xaml:87
+#: ../Pages/ValuesPage.xaml:95 ../Pages/ValuesPage.xaml:121
+#: ../Pages/ValuesPage.xaml:134
+#, python-brace-format
+msgid "{0} file"
+msgid_plural "{0} files"
+msgstr[0] "{0} fil"
+msgstr[1] "{0} filer"
+
+#: ../Pages/ValuesPage.xaml:60
+#, python-brace-format
+msgid "{Done} of {Total} file"
+msgid_plural "{Done} of {Total} files"
+msgstr[0] "{Done} af {Total} fil"
+msgstr[1] "{Done} af {Total} filer"
+
+#: ../App.xaml:20 ../Dictionaries/ClassDictionary.xaml:9
+#: ../Dictionaries/SourceDictionary.xaml:12 ../Leak/LeakControl.xaml:13
+#: ../Leak/LeakControl.xaml:16 ../MainWindow.xaml:15
+#: ../Pages/RecyclePage.xaml:11 ../Pages/TemplatesPage.xaml:62
+#: ../Pages/TemplatesPage.xaml:74 ../Pages/ValuesPage.xaml:24
+#: ../Pages/ValuesPage.xaml:32 ../Pages/ValuesPage.xaml:38
+#: ../Pages/ValuesPage.xaml:43 ../Pages/ValuesPage.xaml:127
+#: ../Views/Twin.xaml:7
+#, python-brace-format
+msgid "{Done} of {Total} files"
+msgstr "{Total} filer, {Done} er færdige"
+
+#: ../Pages/ValuesPage.xaml:28
+#, python-brace-format
+msgid "{FileCount} files for {UserName}"
+msgstr "{UserName} har {FileCount} filer"
+
+#: ../Pages/ValuesPage.xaml:69
+#, python-brace-format
+msgid "{NullableCount} file"
+msgid_plural "{NullableCount} files"
+msgstr[0] "{NullableCount} fil"
+msgstr[1] "{NullableCount} filer"
+
+#: ../Pages/ValuesPage.xaml:48
+#, python-brace-format
+msgid "{done} of {total} files"
+msgstr "{total} filer, {done} er færdige"
+
+#: ../Pages/TextsPage.xaml:11
+msgctxt "Door"
+msgid "Open"
+msgstr "Lås op"
+
+#: ../ViewModels/JobStatus.cs:23
+msgctxt "JobStatus"
+msgid "Finished"
+msgstr ""
+
+#: ../ViewModels/JobStatus.cs:20
+msgctxt "JobStatus"
+msgid "In progress"
+msgstr "I gang"
+
+#: ../ViewModels/JobStatus.cs:17
+msgctxt "JobStatus"
+msgid "Waiting"
+msgstr "Venter"
+
+#: ../Pages/TextsPage.xaml:14
+msgctxt "Menu"
+msgid "Open"
+msgstr "Åbn (menu)"
+
+#: ../ViewModels/JobStatus.cs:23
+msgctxt "Short"
+msgid "Finished"
+msgstr ""
+
+#: ../ViewModels/JobStatus.cs:20
+msgctxt "Short"
+msgid "In progress"
+msgstr "I gang (kort)"
+
+#: ../ViewModels/JobStatus.cs:17
+#, fuzzy
+#| msgctxt "JobStatus"
+#| msgid "Waiting"
+msgctxt "Short"
+msgid "Waiting"
+msgstr "Venter"

@@ -1,0 +1,24 @@
+﻿<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:sgt="using:Sundew.GetText"
+    xmlns:l="using:Sundew.GetText.WinUI.Development.SampleLibrary">
+    <Style TargetType="l:LibraryCard">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="l:LibraryCard">
+                    <StackPanel>
+                        <!-- D4: {l:Localize} in a library's Generic.xaml ControlTemplate. -->
+                        <TextBlock x:Name="PART_Title" Text="{l:Localize Text='Card title'}" />
+                        <!-- D4: a named text in Generic.xaml, in the other order: the file is found by its keys (fingerprint). -->
+                        <!-- TemplateBinding: a theme dictionary has no code-behind for x:Bind, and {Binding} needs reflection metadata under NativeAOT (WMC1510). -->
+                        <TextBlock x:Name="PART_Named"
+                                   Text="{l:Localize Text='\{Done} of {Total} files'}"
+                                   sgt:Localizations.Argument0="{TemplateBinding Total}"
+                                   sgt:Localizations.Argument1="{TemplateBinding Done}" />
+                    </StackPanel>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

@@ -1,0 +1,11 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sundew.GetText.Avalonia.Development.Tester.ViewModels"
+             x:Class="Sundew.GetText.Avalonia.Development.Tester.Leak.LeakBaseline"
+             x:DataType="vm:MainViewModel">
+  <!-- G2: the same shape with plain bindings and no Sundew.GetText, to show the collection itself works. -->
+  <StackPanel Orientation="Horizontal">
+    <TextBlock Text="{Binding UserName}" />
+    <TextBlock Text="{Binding Done}" />
+  </StackPanel>
+</UserControl>

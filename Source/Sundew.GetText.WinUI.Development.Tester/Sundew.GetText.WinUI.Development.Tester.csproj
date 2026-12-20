@@ -1,0 +1,47 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The WinUI tester (phase 4, spec section 9): published with NativeAOT and run, it switches the language live (en, da, de and back) and
+    prints PASS or FAIL per check for every case the plan names for WinUI, then TOTAL and DONE, to stdout and to results.txt next to the
+    exe, and exits with 0 only when all pass (pass keep-open to stay open). Run it from Source with:
+      dotnet publish Sundew.GetText.WinUI.Development.Tester/Sundew.GetText.WinUI.Development.Tester.csproj -c Release -f net10.0-windows10.0.19041.0 -p:Platform=x64 -p:SppDisable=true -p:GeneratePackageOnBuild=false -o <folder>
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFrameworks>net11.0-windows10.0.19041.0;net10.0-windows10.0.19041.0</TargetFrameworks>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <UseWinUI>true</UseWinUI>
+    <Platforms>x64</Platforms>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SelfContained>true</SelfContained>
+    <PublishAot>true</PublishAot>
+    <IsAotCompatible>true</IsAotCompatible>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    <IsPackable>false</IsPackable>
+    <UseSundewGetTextGenerator>true</UseSundewGetTextGenerator>
+    <UseSundewGetTextWinUIGenerator>true</UseSundewGetTextWinUIGenerator>
+    <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+    <!-- S10 and S11 (TemplatesPage.xaml) put a named text in a Setter on purpose, and P11 (ValuesPage.xaml) a plural, texts with holes and
+         {sgt:Localize} without a Text in a binding's Source, to prove what SGT3016 says. -->
+    <NoWarn>$(NoWarn);SGT3107;SGT3016</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Sundew.GetText.WinUI\Sundew.GetText.WinUI.csproj" />
+    <ProjectReference Include="..\Sundew.GetText.WinUI.Development.SampleLibrary\Sundew.GetText.WinUI.Development.SampleLibrary.csproj" />
+    <ProjectReference Include="..\Sundew.GetText.WinUI.Development.SampleLibraryWithoutGenerator\Sundew.GetText.WinUI.Development.SampleLibraryWithoutGenerator.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- msgfmt for the build, which compiles Catalogs\*.po (kept by sgx) into obj and embeds the .mo; no .mo is committed. -->
+    <PackageReference Include="Gettext.Tools" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,35 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <Description>Source generator of Sundew.GetText.WinUI: the table of the properties {sgt:Localize} and {sgt:Plural} set (decision 18), the argument names of each XAML file (route 1), the per-library markup extensions (decision 25) and the XAML checks.</Description>
+    <IsRoslynComponent>true</IsRoslynComponent>
+    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+    <!-- Shipped inside the Sundew.GetText.WinUI package as an analyzer, not as a package of its own. -->
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);RS2008</NoWarn>
+    <!-- Puts the files linked from Shared\Generator in this generator's namespace. -->
+    <DefineConstants>$(DefineConstants);SUNDEW_GETTEXT_WINUI_GENERATOR</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The core generator's Roslyn version (see Sundew.GetText.Generator.csproj): loads wherever that one loads; Immutable stays at 9. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="4.14.0" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The rule that reads the names of a msgid, so the XAML checks name holes exactly as the run time orders the arguments. -->
+    <Compile Include="..\Sundew.GetText\Internal\NamedHoles.cs" Link="Xaml\NamedHoles.cs" />
+    <Compile Include="..\Sundew.GetText\Internal\NamedLayout.cs" Link="Xaml\NamedLayout.cs" />
+    <!-- The root namespace rule of the core generator, so {l:Localize} lands where its Texts does. -->
+    <Compile Include="..\Sundew.GetText.Generator\Naming\IdentifierSanitizer.cs" Link="Naming\IdentifierSanitizer.cs" />
+    <!-- The core generator's equatable array, so the cached models of both generators compare alike. -->
+    <Compile Include="..\Sundew.GetText.Generator\Model\EquatableArray{T}.cs" Link="Model\EquatableArray{T}.cs" />
+    <!-- The XAML generators' diagnostic info and format checks (SGT3014, SGT3015); SUNDEW_GETTEXT_WINUI_GENERATOR gives them this
+         generator's namespace, so they read its own descriptor table and model. -->
+    <Compile Include="..\Shared\Generator\Model\DiagnosticInfo.cs" Link="Model\DiagnosticInfo.cs" />
+    <Compile Include="..\Shared\Generator\Resolution\FormatChecks.cs" Link="Resolution\FormatChecks.cs" />
+  </ItemGroup>
+
+</Project>

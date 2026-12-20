@@ -1,0 +1,19 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: T\n"
+"PO-Revision-Date: 2026-12-19 10:00+0000\n"
+"Last-Translator: X\n"
+"Language-Team: X\n"
+"Language: da\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#, fuzzy, python-brace-format
+msgid "Fuzzy {a} wrong"
+msgstr "Fuzzy {b} forkert"
+
+#, python-brace-format
+msgid "Good {a}"
+msgstr "God {a}"

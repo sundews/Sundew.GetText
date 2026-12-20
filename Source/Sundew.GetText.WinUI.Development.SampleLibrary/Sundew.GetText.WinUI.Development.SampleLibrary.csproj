@@ -1,0 +1,33 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    A WinUI library localized on its own (decision 25), used by Sundew.GetText.WinUI.Development.Tester: its XAML writes {l:Localize} with
+    xmlns:l="using:Sundew.GetText.WinUI.Development.SampleLibrary", the extension the WinUI generator emits into this root namespace, so its texts
+    come from this library's catalogs. It holds the cases only a library has: a UserControl, a templated control in Themes/Generic.xaml, a
+    dependency property and a CLR property set from app XAML, and Views/Twin.xaml, which has the same relative path as a file of the app.
+  -->
+  <PropertyGroup>
+    <TargetFrameworks>net11.0-windows10.0.19041.0;net10.0-windows10.0.19041.0</TargetFrameworks>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <UseWinUI>true</UseWinUI>
+    <IsPackable>false</IsPackable>
+    <IsAotCompatible>true</IsAotCompatible>
+    <UseSundewGetTextGenerator>true</UseSundewGetTextGenerator>
+    <UseSundewGetTextWinUIGenerator>true</UseSundewGetTextWinUIGenerator>
+    <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Sundew.GetText.WinUI\Sundew.GetText.WinUI.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- msgfmt for the build, which compiles Catalogs\*.po (kept by sgx) into obj and embeds the .mo; no .mo is committed. -->
+    <PackageReference Include="Gettext.Tools" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

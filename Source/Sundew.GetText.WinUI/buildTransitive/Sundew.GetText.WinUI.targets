@@ -1,0 +1,71 @@
+﻿<Project>
+  <!--
+    Gives the Sundew.GetText.WinUI generator the project's XAML files as AdditionalFiles.
+    Done in a target, not at evaluation, so the order of imports does not matter: WinUI adds its default Page items in targets imported
+    after a package's. Files already in AdditionalFiles (Uno adds them itself) are not added twice.
+
+    Each file gets SundewGetTextUri, the ms-appx URI WinUI loads it from, which IUriContext.BaseUri, FrameworkElement.BaseUri and
+    ResourceDictionary.Source report at run time. The XAML compiler's rule: ms-appx:///[PriIndexName/]<Link, or the path relative to the
+    project>, where PriIndexName is empty for an app and the target name for a class library (GetPriIndexName in
+    Microsoft.UI.Xaml.Markup.Compiler.interop.targets). A XAML file already in AdditionalFiles keeps its item and metadata and gets the
+    URI by the same rule, so the files Uno adds are identified as well.
+  -->
+  <PropertyGroup>
+    <_SundewGetTextXamlDependsOn Condition="'$(UseWinUI)' == 'true'">GetPriIndexName</_SundewGetTextXamlDependsOn>
+  </PropertyGroup>
+  <Target Name="SundewGetTextAddXamlAdditionalFiles"
+          BeforeTargets="GenerateMSBuildEditorConfigFileShouldRun;XamlPreCompile;CoreCompile"
+          DependsOnTargets="$(_SundewGetTextXamlDependsOn)"
+          Condition="'$(SundewGetTextXaml)' != 'false'">
+    <PropertyGroup>
+      <_SundewGetTextUriPrefix>ms-appx:///</_SundewGetTextUriPrefix>
+      <_SundewGetTextUriPrefix Condition="'$(PriIndexName)' != ''">ms-appx:///$(PriIndexName.Replace('\','/'))/</_SundewGetTextUriPrefix>
+      <_SundewGetTextApplicationXaml>@(ApplicationDefinition->'%(FullPath)')</_SundewGetTextApplicationXaml>
+    </PropertyGroup>
+    <ItemGroup>
+      <_SundewGetTextXaml Include="@(Page)" Condition="'%(Extension)' == '.xaml'" SundewGetTextIsApplication="false" />
+      <_SundewGetTextXaml Include="@(ApplicationDefinition)" Condition="'%(Extension)' == '.xaml'" SundewGetTextIsApplication="true" />
+      <_SundewGetTextXaml Condition="'%(_SundewGetTextXaml.Link)' != ''" SundewGetTextRelativePath="%(_SundewGetTextXaml.Link)" />
+      <_SundewGetTextXaml Condition="'%(_SundewGetTextXaml.Link)' == ''" SundewGetTextRelativePath="$([MSBuild]::MakeRelative('$(MSBuildProjectDirectory)\','%(_SundewGetTextXaml.FullPath)'))" />
+      <_SundewGetTextXaml SundewGetTextUri="$(_SundewGetTextUriPrefix)$([System.String]::Copy('%(_SundewGetTextXaml.SundewGetTextRelativePath)').Replace('\','/'))" />
+      <_SundewGetTextXamlOutside Include="@(_SundewGetTextXaml)" Condition="$([System.String]::Copy('%(_SundewGetTextXaml.SundewGetTextRelativePath)').StartsWith('..'))" />
+      <AdditionalFiles Condition="'%(AdditionalFiles.Extension)' == '.xaml' and '%(AdditionalFiles.SundewGetTextUri)' == '' and '%(AdditionalFiles.Link)' != ''" SundewGetTextRelativePath="%(AdditionalFiles.Link)" />
+      <AdditionalFiles Condition="'%(AdditionalFiles.Extension)' == '.xaml' and '%(AdditionalFiles.SundewGetTextUri)' == '' and '%(AdditionalFiles.Link)' == ''" SundewGetTextRelativePath="$([MSBuild]::MakeRelative('$(MSBuildProjectDirectory)\','%(AdditionalFiles.FullPath)'))" />
+      <AdditionalFiles Condition="'%(AdditionalFiles.Extension)' == '.xaml' and '%(AdditionalFiles.SundewGetTextUri)' == ''" SundewGetTextIsApplication="false" SundewGetTextUri="$(_SundewGetTextUriPrefix)$([System.String]::Copy('%(AdditionalFiles.SundewGetTextRelativePath)').Replace('\','/'))" />
+      <AdditionalFiles Condition="'%(AdditionalFiles.Extension)' == '.xaml' and '%(AdditionalFiles.FullPath)' == '$(_SundewGetTextApplicationXaml)'" SundewGetTextIsApplication="true" />
+      <_SundewGetTextXaml Remove="@(AdditionalFiles)" />
+      <AdditionalFiles Include="@(_SundewGetTextXaml)" />
+      <_SundewGetTextXaml Remove="@(_SundewGetTextXaml)" />
+    </ItemGroup>
+    <Warning Code="SGT2002"
+             Condition="'@(_SundewGetTextXamlOutside)' != ''"
+             File="$(MSBuildProjectFullPath)"
+             Text="The XAML file '%(_SundewGetTextXamlOutside.Identity)' is outside the project folder and has no Link, so its ms-appx URI ('%(_SundewGetTextXamlOutside.SundewGetTextUri)') is not the one WinUI loads it from and its argument names are not found at run time; give it a Link." />
+    <ItemGroup>
+      <_SundewGetTextXamlOutside Remove="@(_SundewGetTextXamlOutside)" />
+    </ItemGroup>
+    <Message Importance="low" Text="Sundew.GetText: XAML files for the WinUI generator in $(MSBuildProjectName); URI prefix $(_SundewGetTextUriPrefix)" />
+  </Target>
+
+  <!--
+    Marks WinUI's XamlPreCompile pass for the generator, which reports no diagnostics in it: an error there makes the XAML compiler run
+    without the local assembly (WMC1509 and a cascade). XamlPreCompile passes @(EditorConfigFiles) to its Csc as CoreCompile does, so a
+    global config added just before it and removed right after reaches that pass only. SundewGetTextXamlPasses (the props) tells the
+    generator to trust the mark rather than the shape of the XAML compiler's placeholder files.
+  -->
+  <Target Name="SundewGetTextMarkXamlPreCompile" BeforeTargets="XamlPreCompile">
+    <PropertyGroup>
+      <_SundewGetTextXamlPreCompileConfig>$(IntermediateOutputPath)$(MSBuildProjectName).SundewGetTextXamlPreCompile.globalconfig</_SundewGetTextXamlPreCompileConfig>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(_SundewGetTextXamlPreCompileConfig)" Lines="is_global = true;build_property.SundewGetTextXamlPreCompile = true" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <EditorConfigFiles Include="$(_SundewGetTextXamlPreCompileConfig)" />
+      <FileWrites Include="$(_SundewGetTextXamlPreCompileConfig)" />
+    </ItemGroup>
+  </Target>
+  <Target Name="SundewGetTextUnmarkXamlPreCompile" AfterTargets="XamlPreCompile" Condition="'$(_SundewGetTextXamlPreCompileConfig)' != ''">
+    <ItemGroup>
+      <EditorConfigFiles Remove="$(_SundewGetTextXamlPreCompileConfig)" />
+    </ItemGroup>
+  </Target>
+</Project>

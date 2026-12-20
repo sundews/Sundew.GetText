@@ -1,0 +1,6 @@
+﻿<Project>
+  <!-- Stops the import of the repository's Directory.Build.targets (see Directory.Build.props). -->
+  <Target Name="SundewGetTextRequireVersion" BeforeTargets="CollectPackageReferences" Condition="'$(SundewGetTextVersion)' == ''">
+    <Error Text="Pass the packed version: -p:SundewGetTextVersion=..." />
+  </Target>
+</Project>

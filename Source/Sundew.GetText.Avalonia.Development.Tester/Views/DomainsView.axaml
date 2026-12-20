@@ -1,0 +1,20 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sundew.GetText.Avalonia.Development.Tester.ViewModels"
+             xmlns:lib="using:Sundew.GetText.Avalonia.Development.SampleLibrary"
+             xmlns:raw="using:Sundew.GetText.Avalonia.Development.SampleLibraryWithoutGenerator"
+             x:Class="Sundew.GetText.Avalonia.Development.Tester.Views.DomainsView"
+             x:DataType="vm:MainViewModel">
+  <StackPanel>
+    <!-- D1, D6a: a UserControl of the library with the generator. -->
+    <lib:LibraryControl Name="LibraryControl" />
+    <!-- D2a: the library's ControlTheme with a setter, from its ResourceDictionary merged in App.axaml. -->
+    <TextBlock Name="LibraryHintThemed" Theme="{StaticResource LibraryHintTheme}" />
+    <!-- D2b: the library's style, from its Styles file included in App.axaml. -->
+    <TextBlock Name="LibraryHintStyled" Classes="libraryHint" />
+    <!-- D4: a UserControl of the library without the generator. -->
+    <raw:RawControl Name="RawControl" />
+    <!-- D5: a templated control of the library without the generator (its default ControlTheme, merged in App.axaml). -->
+    <raw:RawCard Name="RawCard" />
+  </StackPanel>
+</UserControl>

@@ -1,0 +1,20 @@
+﻿<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:sgt="using:Sundew.GetText"
+    xmlns:controls="using:Sundew.GetText.WinUI.Development.Tester.Controls">
+    <!--
+      N7: a ResourceDictionary file without x:Class, merged by Source: RootObject is the dictionary, whose Source names the file.
+      It has no code-behind for x:Bind, so the template reads its values with TemplateBinding.
+    -->
+    <ControlTemplate x:Key="SourceDictionaryTemplate" TargetType="controls:PairHost">
+        <TextBlock Tag="N7"
+                   Text="{sgt:Localize Text='\{Done} of {Total} files'}"
+                   sgt:Localizations.Argument0="{TemplateBinding Total}"
+                   sgt:Localizations.Argument1="{TemplateBinding Done}" />
+    </ControlTemplate>
+    <!-- S5: a Setter in a ResourceDictionary file. -->
+    <Style x:Key="DictionaryTipStyle" TargetType="Button">
+        <Setter Property="ToolTipService.ToolTip" Value="{sgt:Localize Text='Dictionary tip'}" />
+    </Style>
+</ResourceDictionary>

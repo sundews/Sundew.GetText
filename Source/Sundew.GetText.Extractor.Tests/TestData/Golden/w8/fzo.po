@@ -1,0 +1,22 @@
+msgid ""
+msgstr "Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "a"
+msgstr ""
+
+msgid "b"
+msgid_plural "bs"
+msgstr[0] ""
+msgstr[1] "x"
+
+#, no-python-brace-format
+msgid "c"
+msgstr ""
+
+#, python-brace-format
+msgid "d {x}"
+msgstr ""
+
+#| msgid "old"
+msgid "e"
+msgstr ""

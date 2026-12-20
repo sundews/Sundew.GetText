@@ -1,0 +1,145 @@
+<Project>
+ <PropertyGroup>
+   <TargetFrameworkMonikerAssemblyAttributesPath>$([System.IO.Path]::Combine('$(IntermediateOutputPath)','$(TargetFrameworkMoniker).AssemblyAttributes$(DefaultLanguageSourceExtension)'))</TargetFrameworkMonikerAssemblyAttributesPath>
+   <DocumentationFile>$(OutputPath)\$(AssemblyName).xml</DocumentationFile>
+   <StyleCopJsonFile>$(MSBuildThisFileDirectory)\Build\stylecop.json</StyleCopJsonFile>
+ </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="StyleCop.Analyzers">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.CodeAnalysis.NetAnalyzers" >
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup Condition="$(TargetFramework.StartsWith('net4')) OR $(TargetFramework.StartsWith('netstandard'))">
+    <PackageReference Include="PolySharp">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+ <PropertyGroup Condition="$(AssemblyName.EndsWith('Tests'))">
+   <IsTestProject>true</IsTestProject>
+   <IsPackable>false</IsPackable>
+   <NoWarn>$(NoWarn);CS1591</NoWarn>
+   <StyleCopJsonFile>$(MSBuildThisFileDirectory)\Build\Development\stylecop.json</StyleCopJsonFile>
+ </PropertyGroup>
+
+  <PropertyGroup Condition="$(AssemblyName.Contains('Development'))">
+    <NoWarn>$(NoWarn);CS1591;</NoWarn>
+    <StyleCopJsonFile>$(MSBuildThisFileDirectory)\Build\Development\stylecop.json</StyleCopJsonFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AdditionalFiles Include="$(StyleCopJsonFile)" Link="stylecop.json"/>
+  </ItemGroup>
+
+  <ItemGroup Condition="$(AssemblyName.EndsWith('Tests'))">
+   <PackageReference Include="AwesomeAssertions" />
+   <PackageReference Include="TUnit" />
+ </ItemGroup>
+
+ <!--
+   TUnit's code coverage extension and Microsoft.Extensions.DependencyModel bring System.Text.Json 10.0.10 to test
+   projects on frameworks below net10.0, and that version has known high severity vulnerabilities (NU1903). Newer
+   frameworks carry their own copy, which is why the reference is limited to the older ones.
+ -->
+ <ItemGroup Condition="$(AssemblyName.EndsWith('Tests')) AND '$(TargetFramework)' != '' AND !$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net10.0'))">
+   <PackageReference Include="System.Text.Json" />
+ </ItemGroup>
+
+ <ItemGroup Condition="'$(IsPackable)' == 'true'">
+   <PackageReference Include="Microsoft.SourceLink.GitHub" >
+     <PrivateAssets>all</PrivateAssets>
+     <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+   </PackageReference>
+   <PackageReference Include="Sundew.Packaging.Publish" >
+     <PrivateAssets>all</PrivateAssets>
+     <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+   </PackageReference>
+ </ItemGroup>
+
+ <!--
+   SourceLink's git task brings System.IO.Hashing with it, whose build assets warn once per project for every
+   target framework below net10.0 even though the task loads its own copy from Microsoft.Build.Tasks.Git and
+   nothing here compiles against it. Taking its build assets out of the frameworks it does not claim to support
+   leaves the task as it was and silences the warning, which TreatWarningsAsErrors would otherwise make fatal.
+ -->
+ <ItemGroup Condition="'$(IsPackable)' == 'true' AND '$(TargetFramework)' != '' AND !$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net10.0'))">
+   <PackageReference Include="System.IO.Hashing" ExcludeAssets="build; buildtransitive" PrivateAssets="all" />
+ </ItemGroup>
+  
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug-Publish|AnyCPU'">
+    <SppStage>default</SppStage>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|AnyCPU'">
+    <TreatSpecificWarningsAsErrors />
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release-Stable|AnyCPU'">
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <SppStage>local-stable</SppStage>
+  </PropertyGroup>
+
+  <!-- Projects of this repository that use the generator the way a direct package consumer does (the package's build/ files and its analyzer). -->
+  <ItemGroup Condition="'$(UseSundewGetTextGenerator)' == 'true'">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)Sundew.GetText.Generator\Sundew.GetText.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)Sundew.GetText.BuildTask\Sundew.GetText.BuildTask.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+  </ItemGroup>
+  <!--
+    The build target's tasks from the task project's output instead of the package's tasks/ folder (OutputPath follows Directory.Build.props).
+    TaskHostFactory runs them in a task host process that ends with the task, so a reused MSBuild node (Visual Studio, dotnet build's node
+    reuse) never holds the dll and the task project can be built again; it also loads the rebuilt tasks every time. The packed targets load the
+    tasks in the build node from the package's tasks/ folder when _SundewGetTextTaskAssembly and _SundewGetTextTaskFactory are not set. The
+    task assembly is an input of the msgfmt targets, so building the task project again compiles every .po of these projects again.
+  -->
+  <PropertyGroup Condition="'$(UseSundewGetTextGenerator)' == 'true'">
+    <_SundewGetTextTaskAssembly>$(MSBuildThisFileDirectory)Sundew.GetText.BuildTask\bin\$(Configuration)\netstandard2.0\Sundew.GetText.BuildTask.dll</_SundewGetTextTaskAssembly>
+    <_SundewGetTextTaskFactory>TaskHostFactory</_SundewGetTextTaskFactory>
+  </PropertyGroup>
+  <Import Project="$(MSBuildThisFileDirectory)Sundew.GetText\build\Sundew.GetText.props" Condition="'$(UseSundewGetTextGenerator)' == 'true'" />
+  <Import Project="$(MSBuildThisFileDirectory)Sundew.GetText\build\Sundew.GetText.targets" Condition="'$(UseSundewGetTextGenerator)' == 'true'" />
+
+  <!-- WinUI projects of this repository that use the WinUI generator the way a package consumer does (the package's buildTransitive/ files and its analyzer). -->
+  <ItemGroup Condition="'$(UseSundewGetTextWinUIGenerator)' == 'true'">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)Sundew.GetText.WinUI.Generator\Sundew.GetText.WinUI.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+  </ItemGroup>
+  <Import Project="$(MSBuildThisFileDirectory)Sundew.GetText.WinUI\buildTransitive\Sundew.GetText.WinUI.props" Condition="'$(UseSundewGetTextWinUIGenerator)' == 'true'" />
+  <Import Project="$(MSBuildThisFileDirectory)Sundew.GetText.WinUI\buildTransitive\Sundew.GetText.WinUI.targets" Condition="'$(UseSundewGetTextWinUIGenerator)' == 'true'" />
+
+  <!-- WPF projects of this repository that use the WPF generator the way a package consumer does (the package's buildTransitive/ files and its analyzer). -->
+  <ItemGroup Condition="'$(UseSundewGetTextWpfGenerator)' == 'true'">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)Sundew.GetText.Wpf.Generator\Sundew.GetText.Wpf.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+  </ItemGroup>
+  <Import Project="$(MSBuildThisFileDirectory)Sundew.GetText.Wpf\buildTransitive\Sundew.GetText.Wpf.props" Condition="'$(UseSundewGetTextWpfGenerator)' == 'true'" />
+  <Import Project="$(MSBuildThisFileDirectory)Sundew.GetText.Wpf\buildTransitive\Sundew.GetText.Wpf.targets" Condition="'$(UseSundewGetTextWpfGenerator)' == 'true'" />
+  <!-- Avalonia projects of this repository that use the Avalonia generator the way a package consumer does (the package's buildTransitive/ props and its analyzer). -->
+  <ItemGroup Condition="'$(UseSundewGetTextAvaloniaGenerator)' == 'true'">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)Sundew.GetText.Avalonia.Generator\Sundew.GetText.Avalonia.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+  </ItemGroup>
+  <Import Project="$(MSBuildThisFileDirectory)Sundew.GetText.Avalonia\buildTransitive\Sundew.GetText.Avalonia.props" Condition="'$(UseSundewGetTextAvaloniaGenerator)' == 'true'" />
+
+  <!--
+    XamlPreCompile (the C# pass before WinUI's XAML pass 2) calls Csc with DebugType=none but passes @(EmbeddedFiles), which fails with
+    CS2045 (/embed needs a PDB); Directory.Build.props and SourceLink add embedded files. Hidden from that pass only.
+  -->
+  <Target Name="SundewHideEmbeddedFilesFromXamlPreCompile" BeforeTargets="XamlPreCompile" Condition="'$(UseWinUI)' == 'true'">
+    <ItemGroup>
+      <_SundewEmbeddedFiles Include="@(EmbeddedFiles)" />
+      <EmbeddedFiles Remove="@(EmbeddedFiles)" />
+    </ItemGroup>
+  </Target>
+  <Target Name="SundewRestoreEmbeddedFiles" AfterTargets="XamlPreCompile" Condition="'$(UseWinUI)' == 'true'">
+    <ItemGroup>
+      <EmbeddedFiles Include="@(_SundewEmbeddedFiles)" />
+      <_SundewEmbeddedFiles Remove="@(_SundewEmbeddedFiles)" />
+    </ItemGroup>
+  </Target>
+
+</Project>

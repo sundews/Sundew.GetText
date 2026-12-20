@@ -1,0 +1,12 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Revived"
+msgstr "Genoplivet"
+
+#, fuzzy
+#| msgid "Revived fuzzy candidate text"
+msgid "Revived fuzzy candidate texts"
+msgstr "Kandidat"

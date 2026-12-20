@@ -1,0 +1,22 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Sundew.GetText\Sundew.GetText.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The WinRT-free logic of the WinUI runtime, tested without a UI thread or Windows App SDK. -->
+    <Compile Include="..\Shared\Xaml\ArgumentAssembler.cs" Link="Linked\ArgumentAssembler.cs" />
+    <Compile Include="..\Shared\Xaml\ArgumentInput.cs" Link="Linked\ArgumentInput.cs" />
+    <Compile Include="..\Shared\Xaml\ArgumentNameEntry.cs" Link="Linked\ArgumentNameEntry.cs" />
+    <Compile Include="..\Shared\Xaml\CountConverter.cs" Link="Linked\CountConverter.cs" />
+    <Compile Include="..\Shared\Xaml\LocalizationRequest.cs" Link="Linked\LocalizationRequest.cs" />
+    <Compile Include="..\Sundew.GetText.WinUI\Internal\NameTable.cs" Link="Linked\NameTable.cs" />
+    <Compile Include="..\Sundew.GetText.WinUI\Internal\TypeMemberTable{T}.cs" Link="Linked\TypeMemberTable{T}.cs" />
+  </ItemGroup>
+
+</Project>

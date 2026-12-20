@@ -1,0 +1,13 @@
+﻿<ResourceDictionary x:Class="Sundew.GetText.WinUI.Development.Tester.Dictionaries.ClassDictionary"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:sgt="using:Sundew.GetText"
+    xmlns:vm="using:Sundew.GetText.WinUI.Development.Tester.ViewModels">
+    <!-- N8: a ResourceDictionary with x:Class, merged as an object: RootObject's type names the file. -->
+    <DataTemplate x:Key="ClassDictionaryTemplate" x:DataType="vm:Pair">
+        <TextBlock Tag="N8"
+                   Text="{sgt:Localize Text='\{Done} of {Total} files'}"
+                   sgt:Localizations.Argument0="{x:Bind Done}"
+                   sgt:Localizations.Argument1="{x:Bind Total}" />
+    </DataTemplate>
+</ResourceDictionary>

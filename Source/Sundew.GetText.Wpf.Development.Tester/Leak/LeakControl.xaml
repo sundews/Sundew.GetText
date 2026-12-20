@@ -1,0 +1,24 @@
+﻿<UserControl x:Class="Sundew.GetText.Wpf.Development.Tester.Leak.LeakControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sgt="https://github.com/sundews/Sundew.GetText">
+    <UserControl.Resources>
+        <Style x:Key="SetterStyle" TargetType="TextBlock">
+            <Setter Property="Text" Value="{sgt:Localize '{}{Done} of {Total} files', {Binding Done}, {Binding Total}}" />
+        </Style>
+    </UserControl.Resources>
+    <!-- G: every live form; the checks remove these controls and count what is still alive after a full collection. -->
+    <StackPanel Orientation="Horizontal">
+        <TextBlock x:Name="Plain" Text="{sgt:Localize 'Open file'}" />
+        <TextBlock Text="{sgt:Localize Open, Context=Menu}" />
+        <TextBlock Text="{sgt:Localize '{}{Done} of {Total} files', {Binding Done}, {Binding Total}}" />
+        <TextBlock Text="{sgt:Plural '{}{0} file', '{}{0} files', Count={Binding FileCount}}" />
+        <TextBlock Text="{sgt:Localize Value={Binding Status}}" />
+        <TextBlock Text="{sgt:Localize 'Balance: {0:N2}', Argument0={Binding Balance}}" />
+        <TextBlock Text="{Binding Source={sgt:Localize Open}}" />
+        <TextBlock Style="{StaticResource SetterStyle}" />
+        <TextBlock>
+            <Run Text="{sgt:Localize 'Signed in as'}" />
+        </TextBlock>
+    </StackPanel>
+</UserControl>

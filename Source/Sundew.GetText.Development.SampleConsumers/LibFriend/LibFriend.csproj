@@ -1,0 +1,25 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    netstandard2.1 at C# 10 without PolySharp, and a friend (InternalsVisibleTo) of Lib and LibNoPolySharp, whose polyfills are internal.
+    The compiler never binds to those embedded polyfills, so Sundew.GetText generates its own (review wf10). Built with -warnaserror.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>10</LangVersion>
+    <RootNamespace>LibFriend</RootNamespace>
+    <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+    <!-- A compile probe of the package, not a sample with catalogs: sgx skips it. -->
+    <SundewGetTextExtract>false</SundewGetTextExtract>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Sundew.GetText" Version="$(SundewGetTextVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Lib\Lib.csproj" />
+    <ProjectReference Include="..\LibNoPolySharp\LibNoPolySharp.csproj" />
+  </ItemGroup>
+
+</Project>

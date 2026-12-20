@@ -1,0 +1,6 @@
+﻿<Project>
+  <!-- Stops the import of the repository's Directory.Packages.props: the consumers pin their versions themselves. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+</Project>

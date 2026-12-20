@@ -1,23 +1,29 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
+
   <PropertyGroup>
-    <TargetFrameworks>net8.0</TargetFrameworks>
-    <AssemblyName>GetText.Extractor.Tests</AssemblyName>
-    <PackageId>GetText.Extractor.Tests</PackageId>
-    <IsPackable>false</IsPackable>
+    <TargetFramework>net10.0</TargetFramework>
+    <!-- The cross-check corpus (CrossCheck/Corpus.cs) is compiled with the generator, so the run-time keys can be compared with sgx's. -->
+    <UseSundewGetTextGenerator>true</UseSundewGetTextGenerator>
+    <!-- TestData holds .po files that are sgx inputs, some broken on purpose, not catalogs of this assembly. -->
+    <SundewGetTextPoCatalogs>None</SundewGetTextPoCatalogs>
+    <!-- The corpus writes numeric fall-backs (SGT0008, SGT0009) and constant interpolated strings (SGT0010) on purpose. -->
+    <NoWarn>$(NoWarn);SGT0008;SGT0009;SGT0010</NoWarn>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
-    <DefineConstants>DEBUG;TRACE</DefineConstants>
-  </PropertyGroup>
+
   <ItemGroup>
-    <PackageReference Include="MSTest.TestAdapter" Version="3.2.2" />
-    <PackageReference Include="MSTest.TestFramework" Version="3.2.2" />
-    <PackageReference Include="coverlet.collector" Version="6.0.2">
-      <PrivateAssets>all</PrivateAssets>
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-    </PackageReference>
+    <ProjectReference Include="..\Sundew.GetText.Extractor\Sundew.GetText.Extractor.csproj" />
+    <ProjectReference Include="..\Sundew.GetText\Sundew.GetText.csproj" />
   </ItemGroup>
+
   <ItemGroup>
-    <ProjectReference Include="..\..\src\GetText.Extractor\GetText.Extractor.csproj" />
-    <ProjectReference Include="..\Sample\ExtractorTestSample\ExtractorTestSample.csproj" />
+    <!-- GNU gettext for the tests that compare with msgcat; only downloaded into the package folder, never referenced. -->
+    <PackageDownload Include="Gettext.Tools" Version="[1.0.0]" />
   </ItemGroup>
+
+  <ItemGroup>
+    <None Include="TestData\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="CrossCheck\Corpus.cs;CrossCheck\CorpusStatus.cs" Link="TestData\CrossCheck\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Sundew.GetText.Extractor.Development.Sample\Program.cs" Link="TestData\Sample\Program.cs" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

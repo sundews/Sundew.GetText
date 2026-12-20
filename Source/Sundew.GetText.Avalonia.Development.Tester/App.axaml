@@ -1,0 +1,29 @@
+﻿<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sgt="https://github.com/sundews/Sundew.GetText"
+             x:Class="Sundew.GetText.Avalonia.Development.Tester.App"
+             RequestedThemeVariant="Light">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <!-- D2a, D3: the library's ResourceDictionary: a ControlTheme with a setter and the default ControlTheme of LibraryCard, with {l:Localize}. -->
+        <ResourceInclude Source="avares://Sundew.GetText.Avalonia.Development.SampleLibrary/Themes/LibraryResources.axaml" />
+        <!-- D5: the default ControlTheme of RawCard, with {sgt:Localize} in a library without the generator. -->
+        <ResourceInclude Source="avares://Sundew.GetText.Avalonia.Development.SampleLibraryWithoutGenerator/Themes/RawResources.axaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <!-- S6: a ControlTheme setter in App.axaml: the app's domain. -->
+      <ControlTheme x:Key="AppHintTheme" TargetType="TextBlock">
+        <Setter Property="Text" Value="{sgt:Localize 'App hint'}" />
+      </ControlTheme>
+    </ResourceDictionary>
+  </Application.Resources>
+  <Application.Styles>
+    <FluentTheme />
+    <!-- D2b: the library's Styles file. -->
+    <StyleInclude Source="avares://Sundew.GetText.Avalonia.Development.SampleLibrary/Themes/LibraryStyles.axaml" />
+    <!-- S7: a style in App.axaml. -->
+    <Style Selector="TextBlock.appHint">
+      <Setter Property="Text" Value="{sgt:Localize 'App hint'}" />
+    </Style>
+  </Application.Styles>
+</Application>

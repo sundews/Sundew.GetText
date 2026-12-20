@@ -1,0 +1,13 @@
+﻿<Project>
+  <!--
+    Build/Test-Package.ps1 copies this folder to artifacts/e2e/work and builds it against the packed Sundew.GetText from a scratch
+    folder feed. This file, Directory.Build.targets and Directory.Packages.props stop the repository's own build files from being
+    imported, so the projects see the package exactly as a consumer does.
+  -->
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+</Project>

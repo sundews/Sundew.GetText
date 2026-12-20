@@ -2,11 +2,15 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-	  <TargetFrameworks>net8.0</TargetFrameworks>
-	  <StartupObject>ExtractorTestSample.Program</StartupObject>
+    <TargetFramework>net8.0</TargetFramework>
+    <StartupObject>Sundew.GetText.Extractor.Development.Sample.Program</StartupObject>
+    <IsPackable>false</IsPackable>
+    <!-- The extractor's own sample, read by the Extractor tests through a linked file, not a project to translate: sgx skips it. -->
+    <SundewGetTextExtract>false</SundewGetTextExtract>
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\..\src\GetText\GetText.csproj" />
+    <ProjectReference Include="..\Sundew.GetText\Sundew.GetText.csproj" />
   </ItemGroup>
+
 </Project>

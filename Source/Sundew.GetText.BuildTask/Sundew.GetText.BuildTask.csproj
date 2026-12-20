@@ -1,0 +1,24 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- netstandard2.0 loads in every MSBuild that builds a consumer: Visual Studio's (.NET Framework) and the .NET SDKs'. -->
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <Description>The MSBuild tasks of Sundew.GetText's build target: find msgfmt and compile a .po catalog with msgfmt -c.</Description>
+    <!-- Shipped inside the Sundew.GetText package (tasks/netstandard2.0), not as a package of its own. -->
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!--
+      Compiled against the oldest MSBuild 17 API and never copied: the MSBuild that loads the task supplies these assemblies, so the task
+      assembly has no dependencies of its own.
+    -->
+    <PackageReference Include="Microsoft.Build.Framework" PrivateAssets="all" ExcludeAssets="runtime" />
+    <PackageReference Include="Microsoft.Build.Utilities.Core" PrivateAssets="all" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Sundew.GetText.BuildTask.Tests" />
+  </ItemGroup>
+
+</Project>

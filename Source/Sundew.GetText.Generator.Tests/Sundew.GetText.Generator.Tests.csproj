@@ -1,0 +1,49 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Sundew.GetText.Generator\Sundew.GetText.Generator.csproj" />
+    <ProjectReference Include="..\Sundew.GetText\Sundew.GetText.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Writes the catalogs embedded in the in-memory libraries of LookupBeforeModuleRanTest. -->
+    <Compile Include="..\Sundew.GetText.Tests\Infrastructure\MoWriter.cs" Link="Infrastructure\MoWriter.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The generator's Roslyn version; the in-memory compilations and the driver run on it. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="4.14.0" />
+    <!-- Only downloaded: its generator runs in the driver of the polyfill tests, loaded from the package folder. -->
+    <PackageReference Include="PolySharp" GeneratePathProperty="true" ExcludeAssets="all" PrivateAssets="all" />
+    <!-- The netstandard2.1 reference assemblies of the netstandard2.1 test compilations. -->
+    <PackageDownload Include="NETStandard.Library.Ref" Version="[2.1.0]" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>PolySharpGenerator</_Parameter1>
+      <_Parameter2>$(PkgPolySharp)\analyzers\dotnet\cs\PolySharp.SourceGenerators.dll</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>NetStandardReferences</_Parameter1>
+      <_Parameter2>$(NuGetPackageRoot)netstandard.library.ref\2.1.0\ref\netstandard2.1</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>NetStandardCore</_Parameter1>
+      <_Parameter2>$(MSBuildThisFileDirectory)..\Sundew.GetText\bin\$(Configuration)\netstandard2.1\Sundew.GetText.dll</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <!--
+    The netstandard2.1 test compilations reference the core's netstandard2.1 build, which the project reference above does not build.
+    Building it with the same global properties as the core's own inner build lets a solution build share that build.
+  -->
+  <Target Name="BuildNetStandardCore" BeforeTargets="ResolveProjectReferences" Condition="'$(DesignTimeBuild)' != 'true'">
+    <MSBuild Projects="..\Sundew.GetText\Sundew.GetText.csproj" Targets="Build" Properties="TargetFramework=netstandard2.1" RemoveProperties="RuntimeIdentifier;SelfContained" />
+  </Target>
+
+</Project>

@@ -29,10 +29,10 @@
     <PackageVersion Include="PolySharp" Version="1.17.1" />
     <PackageVersion Include="StyleCop.Analyzers" Version="1.3.180" />
     <!-- sgx's command line. -->
-    <PackageVersion Include="Sundew.CommandLine" Version="10.0.20" />
+    <PackageVersion Include="Sundew.CommandLine" Version="10.0.21-u20261220-105313-ci" />
     <!-- Prerelease from nuget.org; replace with the next Sundew.Base release. -->
-    <PackageVersion Include="Sundew.Base.Notifications" Version="18.0.1-u20261219-092513-ci" />
-    <PackageVersion Include="Sundew.Packaging.Publish" Version="10.0.17" />
+    <PackageVersion Include="Sundew.Base.Notifications" Version="18.0.1-u20261220-101946-ci" />
+    <PackageVersion Include="Sundew.Packaging.Publish" Version="10.0.18-u20261220-090545-ci" />
     <!--
       Not referenced for its own sake, see Sundew.GetText.BuildTask.Tests. Microsoft.Build.Utilities.Core 17.0.0 brings System.Drawing.Common
       4.7.0 to .NET test projects, which has a known critical severity vulnerability (NU1904); 4.7.3 is the patched 4.7.

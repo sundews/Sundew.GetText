@@ -9,6 +9,7 @@ namespace Sundew.GetText.Avalonia.Tests;
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using AwesomeAssertions;
@@ -56,6 +57,37 @@ public class ProvideValueTest
             LanguageScope.Set("da");
             AvaloniaUi.Pump();
             block.Text.Should().Be("Åbn");
+        });
+    }
+
+    [Test]
+    public Task ProvideValue_When_ItRunsInsideAScope_Then_TheTextFollowsTheManagerOfTheScope()
+    {
+        return AvaloniaUi.Run(() =>
+        {
+            using var language = new LanguageScope("en");
+            using var catalogs = LocalizationManager.RegisterCatalogs("AvScope", new DictionaryCatalogSource().Add("da", "Open", "Åbn").Add("de", "Open", "Öffnen"));
+            var danish = new LocalizationManager(CultureInfo.GetCultureInfo("da"));
+            var scoped = new TextBlock();
+            var outside = new TextBlock();
+            using (danish.Use())
+            {
+                scoped.Bind(TextBlock.TextProperty, (BindingBase)new LocalizeExtension("Open") { Domain = "AvScope" }.ProvideValue(new TestServiceProvider(scoped, TextBlock.TextProperty)));
+            }
+
+            outside.Bind(TextBlock.TextProperty, (BindingBase)new LocalizeExtension("Open") { Domain = "AvScope" }.ProvideValue(new TestServiceProvider(outside, TextBlock.TextProperty)));
+            AvaloniaUi.Pump();
+
+            scoped.Text.Should().Be("Åbn");
+            outside.Text.Should().Be("Open");
+            danish.Culture = CultureInfo.GetCultureInfo("de");
+            AvaloniaUi.Pump();
+            scoped.Text.Should().Be("Öffnen");
+            outside.Text.Should().Be("Open");
+            LanguageScope.Set("da");
+            AvaloniaUi.Pump();
+            scoped.Text.Should().Be("Öffnen");
+            outside.Text.Should().Be("Åbn");
         });
     }
 
@@ -129,6 +161,57 @@ public class ProvideValueTest
 
             block.Text.Should().Be("2 of {Total} files");
         });
+    }
+
+    [Test]
+    public Task Localize_When_AnArgumentHasNoName_Then_ItFillsOnlyTheHoleWithItsNumber()
+    {
+        return AvaloniaUi.Run(() =>
+        {
+            using var language = new LanguageScope("en");
+            var translation = LocalizationManager.Default.Text("AvUnnamed", "Carol");
+
+            Show(new LocalizeExtension("{Who} signed in", "Carol")).Should().Be("{Who} signed in");
+            Show(new LocalizeExtension("{Who} signed in") { Argument0 = "Carol" }).Should().Be("{Who} signed in");
+            Show(new LocalizeExtension("{Who} signed in", new ReflectionBinding())).Should().Be("{Who} signed in");
+            Show(new LocalizeExtension("{Who} signed in", new ReflectionBinding("[0]"))).Should().Be("{Who} signed in");
+            Show(new LocalizeExtension("{Text} signed in", new ReflectionBinding { Source = translation })).Should().Be("{Text} signed in");
+            Show(new LocalizeExtension("{Text} signed in", new ReflectionBinding("Text") { Source = translation })).Should().Be("Carol signed in");
+            Show(new LocalizeExtension("{0} and {Who}", new ReflectionBinding())).Should().Be("Carol and {Who}");
+            Show(new LocalizeExtension("{Who} and {0}", new ReflectionBinding())).Should().Be("{Who} and {0}");
+            Show(new LocalizeExtension("{0} and {1}", new ReflectionBinding(), "Dave")).Should().Be("Carol and Dave");
+            Show(new LocalizeExtension("{Length} of {Who}", new ReflectionBinding("Length"), new ReflectionBinding())).Should().Be("5 of {Who}");
+        });
+
+        static string? Show(LocalizeExtension extension)
+        {
+            extension.Domain = "AvUnnamed";
+            var block = new TextBlock { DataContext = "Carol" };
+            Bind(block, extension);
+            return block.Text;
+        }
+    }
+
+    [Test]
+    public Task Plural_When_TheOnlyArgumentHasNoName_Then_ItCountsButFillsOnlyTheHoleWithItsNumber()
+    {
+        return AvaloniaUi.Run(() =>
+        {
+            using var language = new LanguageScope("en");
+
+            Show(new PluralExtension("{Count} file", "{Count} files", new ReflectionBinding()), 1).Should().Be("{Count} file");
+            Show(new PluralExtension("{Count} file", "{Count} files", new ReflectionBinding()), 5).Should().Be("{Count} files");
+            Show(new PluralExtension("{0} file", "{0} files", new ReflectionBinding()), 5).Should().Be("5 files");
+            Show(new PluralExtension("One file", "Many files", new ReflectionBinding()), 5).Should().Be("Many files");
+        });
+
+        static string? Show(PluralExtension extension, int count)
+        {
+            extension.Domain = "AvOnlyUnnamed";
+            var block = new TextBlock { DataContext = count };
+            Bind(block, extension);
+            return block.Text;
+        }
     }
 
     [Test]
@@ -324,6 +407,27 @@ public class ProvideValueTest
             Bind(formatted, new LocalizeExtension("{0} files", "3") { Domain = "AvThread" });
 
             await Task.Run(() => LanguageScope.Set("da"));
+            AvaloniaUi.Pump();
+
+            plain.Text.Should().Be("Åbn");
+            formatted.Text.Should().Be("3 filer");
+        });
+    }
+
+    [Test]
+    public Task Localize_When_TheCatalogsChangeOnAnotherThread_Then_TheTextsUpdateOnTheUIThread()
+    {
+        return AvaloniaUi.Run(async () =>
+        {
+            using var language = new LanguageScope("da");
+            var plain = new TextBlock();
+            var formatted = new TextBlock();
+            Bind(plain, new LocalizeExtension("Open") { Domain = "AvReload" });
+            Bind(formatted, new LocalizeExtension("{0} files", "3") { Domain = "AvReload" });
+            plain.Text.Should().Be("Open");
+
+            // As a .po file that was saved does, from a thread of the thread pool.
+            using var catalogs = await Task.Run(() => LocalizationManager.RegisterCatalogs("AvReload", new DictionaryCatalogSource().Add("da", "Open", "Åbn").Add("da", "{0} files", "{0} filer")));
             AvaloniaUi.Pump();
 
             plain.Text.Should().Be("Åbn");

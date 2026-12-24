@@ -13,22 +13,20 @@ namespace Sundew.GetText;
 public enum CatalogDomainPattern
 {
     /// <summary>
-    /// Catalog domain is derived from Assembly name, so the catalog name should be same as assembly file name
-    /// ie. for Sundew.GetText.dll the catalog would be loaded from Sundew.GetText.mo.
+    /// The domain is the assembly name: for MyApp.dll the catalog is MyApp.mo.
     /// </summary>
     AssemblyName,
 
     /// <summary>
-    /// Catalog domain name is a constant value, such as 'message', so it will load a catalog 'messages.mo'
-    /// Only a single catalog is supported!
+    /// The domain is the fixed name given to <see cref="CatalogManager.SetCatalogDomainPattern"/>, such as messages for messages.mo; every
+    /// assembly uses that catalog.
     /// </summary>
     Static,
 
     /// <summary>
-    /// Catalog domain name is build from given pattern.
-    /// Valid pattern arguments are
-    /// {AssemblyName}
-    /// {CultureName} (in CultureInfo.Name format "languagecode2-country/regioncode2").
+    /// The domain is built from the pattern given to <see cref="CatalogManager.SetCatalogDomainPattern"/>, which may contain {AssemblyName},
+    /// {CultureName} (<see cref="System.Globalization.CultureInfo.CurrentCulture"/>'s name, such as fr-CA) and {UICultureName}
+    /// (<see cref="System.Globalization.CultureInfo.CurrentUICulture"/>'s name; <see cref="CatalogManager{T}"/> leaves it as written).
     /// </summary>
     FormatPattern,
 }

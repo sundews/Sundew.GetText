@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    The route 1 attack (spec 2, N11): a WinUI library built without the Sundew.GetText.WinUI generator that uses the app's named text with
+    The library of the tester's N11 checks: a WinUI library built without the Sundew.GetText.WinUI generator that uses the app's named text with
     the arguments in the other order. Its file has no names, so the text must show raw holes, never the app's names (swapped values). The
     element form names the arguments explicitly and works without the generator.
   -->

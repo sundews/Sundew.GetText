@@ -14,7 +14,7 @@ using Sundew.GetText.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// <see cref="LocalizationManager.Use"/> scopes (design 5.5). The outermost scope of each test is the one <see cref="LocalizationIsolation"/> opened.
+/// <see cref="LocalizationManager.Use"/> scopes. The outermost scope of each test is the one <see cref="LocalizationIsolation"/> opened.
 /// </summary>
 public class ScopeTest
 {
@@ -118,8 +118,8 @@ public class ScopeTest
         a.Culture = Cultures.French;
 
         open.Manager.Should().BeSameAs(a);
-        open.Value.Should().Be("Ouvrir");
-        L("Open").Value.Should().Be("Öffnen");
+        open.Text.Should().Be("Ouvrir");
+        L("Open").Text.Should().Be("Öffnen");
     }
 
     private static async Task<LocalizationManager> UseInside(LocalizationManager manager)

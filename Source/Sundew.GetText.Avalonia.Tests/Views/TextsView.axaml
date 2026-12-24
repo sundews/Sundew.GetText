@@ -32,8 +32,8 @@
     <TextBlock Name="ArgElement">
       <TextBlock.Text>
         <sgt:Localize Text="{}{Who} has {Count} files">
-          <sgt:Arg Name="Count" Value="{Binding FileCount}" />
-          <sgt:Arg Name="Who" Value="{Binding UserName}" />
+          <sgt:Arg Placeholder="Count" Value="{Binding FileCount}" />
+          <sgt:Arg Placeholder="Who" Value="{Binding UserName}" />
         </sgt:Localize>
       </TextBlock.Text>
     </TextBlock>
@@ -63,9 +63,9 @@
     <TextBlock Name="SourceArg" Text="{Binding Source={sgt:Localize '{}{Who} signed in', {sgt:Arg Who, Carol}}}" />
     <TextBlock Name="SourcePlural" Text="{Binding Source={sgt:Plural '{}{Done} of {Total} file', '{}{Done} of {Total} files', {sgt:Arg Done, 2}, {sgt:Arg Total, 5}, Count=Total}}" />
     <TextBlock Name="SourceValue" Text="{Binding Source={sgt:Localize Value=Carol}}" />
-    <TextBlock Name="SourceDataType" Text="{Binding Value, Source={sgt:Localize Open}, DataType=core:ILocalized}" />
-    <TextBlock Name="SourcePluralDataType" Text="{Binding Value, Source={sgt:Plural '{}{0} file', '{}{0} files', Count=2}, DataType=core:ILocalized}" />
-    <TextBlock Name="SourceConstantDataType" Text="{CompiledBinding Path=Value, Source={sgt:Localize 'Signed in as {0}', Carol}, DataType=core:ILocalized}" />
+    <TextBlock Name="SourceDataType" Text="{Binding Text, Source={sgt:Localize Open}, DataType=core:ILocalized}" />
+    <TextBlock Name="SourcePluralDataType" Text="{Binding Text, Source={sgt:Plural '{}{0} file', '{}{0} files', Count=2}, DataType=core:ILocalized}" />
+    <TextBlock Name="SourceConstantDataType" Text="{CompiledBinding Path=Text, Source={sgt:Localize 'Signed in as {0}', Carol}, DataType=core:ILocalized}" />
     <TextBox Name="SourceTwoWay" Text="{Binding Mode=TwoWay, Source={sgt:Localize Open}}" />
   </StackPanel>
 </UserControl>

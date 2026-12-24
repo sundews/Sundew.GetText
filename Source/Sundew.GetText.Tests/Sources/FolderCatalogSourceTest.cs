@@ -15,10 +15,12 @@ using Sundew.GetText.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// The folder layout of <see cref="FolderCatalogSource"/> (design 2.7).
+/// The folder layout of <see cref="FolderCatalogSource"/>.
 /// </summary>
 public class FolderCatalogSourceTest
 {
+    private const string Po = "msgid \"\"\nmsgstr \"Content-Type: text/plain; charset=UTF-8\\n\"\n\nmsgid \"Open\"\nmsgstr \"Åbn\"\n";
+
     [Test]
     [Arguments("da/Messages.mo", "da")]
     [Arguments("da/LC_MESSAGES/Messages.mo", "da")]
@@ -36,6 +38,33 @@ public class FolderCatalogSourceTest
         catalog.Should().NotBeNull();
         catalog!.GetString("Open").Should().Be("Åbn");
         catalog.CultureInfo.Name.Should().Be(cultureName);
+    }
+
+    [Test]
+    [Arguments("da/Messages.po", "da")]
+    [Arguments("da/LC_MESSAGES/Messages.po", "da")]
+    [Arguments("fr_CA/Messages.po", "fr-CA")]
+    [Arguments("DA/messages.PO", "da")]
+    public void TryLoad_When_AMoAndAPoAreAtTheSamePlace_Then_ThePoIsLoaded(string relativePath, string cultureName)
+    {
+        using var folder = new TemporaryFolder();
+        folder.Write(Path.ChangeExtension(relativePath, ".mo"), "Open", "Åbn (mo)");
+        folder.WriteBytes(relativePath, System.Text.Encoding.UTF8.GetBytes(Po));
+
+        var catalog = new FolderCatalogSource(folder.Path).TryLoad("Messages", cultureName);
+
+        catalog!.GetString("Open").Should().Be("Åbn");
+        catalog.CultureInfo.Name.Should().Be(cultureName);
+    }
+
+    [Test]
+    public void TryLoad_When_TheMoIsAtAnEarlierPlaceThanThePo_Then_TheMoIsLoaded()
+    {
+        using var folder = new TemporaryFolder();
+        folder.Write("da/Messages.mo", "Open", "Åbn (mo)");
+        folder.WriteBytes("da/LC_MESSAGES/Messages.po", System.Text.Encoding.UTF8.GetBytes(Po));
+
+        new FolderCatalogSource(folder.Path).TryLoad("Messages", "da")!.GetString("Open").Should().Be("Åbn (mo)");
     }
 
     [Test]
@@ -88,8 +117,8 @@ public class FolderCatalogSourceTest
     [Arguments(0x10000000)]
     public void Lookups_When_TheStringCountOfTheFileIsCorrupt_Then_TheMsgidIsReturned(int stringCount)
     {
-        // Review wf8: a corrupt count made MoFileParser throw OverflowException or OutOfMemoryException, which escaped
-        // CatalogRegistry.TryLoad, so every lookup and LocalizedText.Value of the culture threw (design 5.2 and 5.8).
+        // A corrupt count used to make MoFileParser throw OverflowException or OutOfMemoryException, which escaped
+        // CatalogRegistry.TryLoad, so every lookup and LocalizedText.Text of the culture threw.
         using var folder = new TemporaryFolder();
         var domain = "Test." + Guid.NewGuid().ToString("N");
         var bytes = MoWriter.Write("Content-Type: text/plain; charset=UTF-8\n", new[] { new KeyValuePair<string, string[]>("Open", new[] { "Åbn" }) });
@@ -99,8 +128,8 @@ public class FolderCatalogSourceTest
         var manager = new LocalizationManager(Cultures.Danish);
 
         manager.GetString(domain, "Open").Should().Be("Open");
-        manager.Text(domain, "Open").Value.Should().Be("Open");
-        new LocalizationManager(Cultures.Danish, new Dictionary<string, ICatalogSource> { [domain] = new FolderCatalogSource(folder.Path) }).Text(domain, "Open").Value.Should().Be("Open");
+        manager.Text(domain, "Open").Text.Should().Be("Open");
+        new LocalizationManager(Cultures.Danish, new Dictionary<string, ICatalogSource> { [domain] = new FolderCatalogSource(folder.Path) }).Text(domain, "Open").Text.Should().Be("Open");
     }
 
     private sealed class TemporaryFolder : IDisposable

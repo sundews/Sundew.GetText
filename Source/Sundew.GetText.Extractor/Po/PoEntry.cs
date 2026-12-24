@@ -14,7 +14,7 @@ using System.Collections.Generic;
 /// One entry of a PO or POT file: its comments, flags, previous fields, keys and translations, as GNU gettext keeps them.
 /// </summary>
 /// <remarks>
-/// Uses only APIs of netstandard2.1 and no package, so the core can link the PO model when it loads .po files at run time (decision 11).
+/// Uses only APIs of netstandard2.1 and no package, so the core can link the PO model when it loads .po files at run time.
 /// </remarks>
 internal sealed class PoEntry
 {

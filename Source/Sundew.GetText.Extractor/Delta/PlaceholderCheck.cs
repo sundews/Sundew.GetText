@@ -14,7 +14,7 @@ using System.Linq;
 using Sundew.GetText.Extractor.Po;
 
 /// <summary>
-/// The placeholder check of <c>sgx import</c> (spec 9.2 step 11), as <c>msgfmt -c</c> does it, so an entry that would fail the check is
+/// The placeholder check of <c>sgx import</c>, as <c>msgfmt -c</c> does it, so an entry that would fail the check is
 /// imported fuzzy instead of breaking the next compile:
 /// <list type="bullet">
 /// <item><c>python-brace-format</c>: a msgstr names only placeholders of the msgid (of msgid_plural for a plural), and holds all of them,

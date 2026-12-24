@@ -10,6 +10,7 @@ namespace Sundew.GetText.WinUI.Generator.Resolution;
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Globalization;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 using Sundew.GetText.Generator.Model;
@@ -17,7 +18,7 @@ using Sundew.GetText.Internal;
 using Sundew.GetText.WinUI.Generator.Model;
 
 /// <summary>
-/// Builds the argument names of each XAML file (route 1) and checks them (SGT3002 to SGT3007, SGT3011).
+/// Builds the argument names of each XAML file and checks them (SGT3002 to SGT3007, SGT3011, SGT3025).
 /// </summary>
 /// <remarks>
 /// The table of a file maps (context, text, plural text) to the name of each Localizations.ArgumentN, derived from its binding path. Where one
@@ -81,6 +82,7 @@ internal sealed class NameTableBuilder
             this.CheckCount(filePath, text, count);
         }
 
+        this.CheckNumbers(filePath, element, texts, attached, elementForm, count);
         var named = texts.Where(x => x.Layout == NamedLayout.Named).ToList();
         if (named.Count == 0 && elementForm.Count == 0)
         {
@@ -88,18 +90,21 @@ internal sealed class NameTableBuilder
         }
 
         var where = string.Join(", ", texts.Select(x => x.Where));
-        var holes = named.SelectMany(x => x.Names).Where(x => !IsNumber(x)).Distinct(StringComparer.Ordinal).ToList();
-        var unnamed = 0;
-        var all = new List<(string Name, bool Derived, int Line, int Column, string What)>();
+        var holes = named.SelectMany(x => x.Names).Distinct(StringComparer.Ordinal).ToList();
+        var mayBeNamed = elementForm.Any(x => x.HasUnknownName);
+        var all = new List<(string Name, bool Derived, bool FillsByNumber, int Line, int Column, string What)>();
         foreach (var argument in elementForm)
         {
             if (argument.Name is null)
             {
-                this.diagnostics.Add(DiagnosticInfo.At(Diagnostics.ArgumentWithoutName, filePath, argument.Line, argument.Column, "<" + argument.Type.Name + ">", where, "it has no literal Name"));
+                var (reason, consequence) = argument.HasUnknownName
+                    ? ("its Placeholder is not a text", "the build cannot check which hole it fills; write the name as a text, as in <sgt:Arg Placeholder=\"...\" Value=\"...\"/>")
+                    : ("it has no Placeholder", "it fills no hole, so name it with <sgt:Arg Placeholder=\"...\" Value=\"...\"/>");
+                this.diagnostics.Add(DiagnosticInfo.At(Diagnostics.ArgumentWithoutName, filePath, argument.Line, argument.Column, "<" + argument.Type.Name + ">", where, reason, consequence));
                 continue;
             }
 
-            all.Add((argument.Name, false, argument.Line, argument.Column, "<" + argument.Type.Name + " Name=\"" + argument.Name + "\">"));
+            all.Add((argument.Name, false, false, argument.Line, argument.Column, "<" + argument.Type.Name + " Placeholder=\"" + argument.Name + "\">"));
         }
 
         var names = new string[attached.Count == 0 ? 0 : attached.Max(x => x.Index) + 1];
@@ -113,16 +118,17 @@ internal sealed class NameTableBuilder
             var what = argument.Owner.Name + "." + argument.Member + "=\"" + argument.RawValue + "\"";
             if (argument.DerivedName is null)
             {
-                unnamed++;
-                this.diagnostics.Add(DiagnosticInfo.At(Diagnostics.ArgumentWithoutName, filePath, argument.Line, argument.Column, what, where, argument.DeriveError ?? "no name"));
+                var number = argument.Index.ToString(CultureInfo.InvariantCulture);
+                mayBeNamed |= !named.Any(x => FillsByNumber(x, argument.Index, elementForm));
+                this.diagnostics.Add(DiagnosticInfo.At(Diagnostics.ArgumentWithoutName, filePath, argument.Line, argument.Column, what, where, argument.DeriveError ?? "no name", "it fills only the hole {" + number + "}, and a named hole without its argument stays visible, so name it with <sgt:Arg Placeholder=\"...\" Value=\"...\"/>"));
                 continue;
             }
 
             names[argument.Index] = argument.DerivedName;
-            all.Add((argument.DerivedName, true, argument.Line, argument.Column, what));
+            all.Add((argument.DerivedName, true, texts.Any(x => FillsByNumber(x, argument.Index, elementForm)), argument.Line, argument.Column, what));
         }
 
-        var firstByName = new Dictionary<string, (string Name, bool Derived, int Line, int Column, string What)>(StringComparer.Ordinal);
+        var firstByName = new Dictionary<string, (string Name, bool Derived, bool FillsByNumber, int Line, int Column, string What)>(StringComparer.Ordinal);
         foreach (var argument in all)
         {
             if (firstByName.TryGetValue(argument.Name, out var first))
@@ -133,7 +139,10 @@ internal sealed class NameTableBuilder
             }
 
             firstByName[argument.Name] = argument;
-            if (!holes.Contains(argument.Name))
+
+            // A derived name is only what the path ends in, so an argument that fills the hole with its number is right; a written name that no text
+            // has is a typo or stale.
+            if (!holes.Contains(argument.Name) && !argument.FillsByNumber)
             {
                 var holeList = holes.Count == 0 ? "no names" : string.Join(", ", holes.Select(x => "{" + x + "}"));
                 this.diagnostics.Add(DiagnosticInfo.At(Diagnostics.ArgumentNotInText, filePath, argument.Line, argument.Column, argument.What, argument.Name, where, holeList));
@@ -141,14 +150,15 @@ internal sealed class NameTableBuilder
         }
 
         var countName = count?.DerivedName;
-        if (unnamed == 0)
+        if (!mayBeNamed)
         {
-            // When an argument has no name (SGT3006), a missing name is most likely that argument's, and SGT3006 already says what to do.
+            // When an argument has no name (SGT3006) and fills no numbered hole, a missing name is most likely that argument's, and SGT3006
+            // already says what to do.
             foreach (var text in named)
             {
                 foreach (var hole in text.Names)
                 {
-                    if (!IsNumber(hole) && !firstByName.ContainsKey(hole) && !string.Equals(hole, countName, StringComparison.Ordinal))
+                    if (!NamedHoles.TryParseIndex(hole, out _) && !firstByName.ContainsKey(hole) && !string.Equals(hole, countName, StringComparison.Ordinal))
                     {
                         this.diagnostics.Add(DiagnosticInfo.At(Diagnostics.NameWithoutArgument, filePath, text.Usage.Line, text.Usage.Column, hole, text.Where, element.Type.Name));
                     }
@@ -217,9 +227,71 @@ internal sealed class NameTableBuilder
         return new NameEntry(candidate.Text.Context, candidate.Text.Text, candidate.Text.PluralText, elementName, new EquatableArray<string>(candidate.Names.ToImmutableArray()), candidate.CountName, origin);
     }
 
-    private static bool IsNumber(string name)
+    /// <summary>
+    /// Determines whether ArgumentN fills a hole of a text by its number, which an sgt:Arg named by that number takes from it.
+    /// </summary>
+    private static bool FillsByNumber(TextUsage text, int index, List<ElementArgument> elementForm)
     {
-        return name.Length != 0 && name.All(x => x >= '0' && x <= '9');
+        return text.Layout is NamedLayout.Named or NamedLayout.Numbered
+            && text.Names.Any(x => NamedHoles.TryParseIndex(x, out var number) && number == index && elementForm.All(y => y.Name != x));
+    }
+
+    private static string GetNumberAdvice(TextUsage text, ArgumentUse? count)
+    {
+        if (text.Kind != ExtensionKind.Plural || count is null || text.Usage.Values!.Count != null)
+        {
+            return "set sgt:Localizations.ArgumentN with its number, or name it";
+        }
+
+        return "the count is {0} only in a plural without arguments and names, so "
+            + (count.DerivedName is { } name ? "write {" + name + "} for it" : "write {Count} for it, with <sgt:Arg Placeholder=\"Count\" Value=\"...\"/>")
+            + ", and name the other holes";
+    }
+
+    /// <summary>
+    /// Checks that each numbered hole has an argument of its own (SGT3025). At run time it takes the ArgumentN with its number, whatever name
+    /// that has, so a hole shows nothing without one, and the value of another hole when the argument fills that one by name.
+    /// </summary>
+    private void CheckNumbers(string filePath, XamlElementScan element, IReadOnlyList<TextUsage> texts, List<ArgumentUse> attached, List<ElementArgument> elementForm, ArgumentUse? count)
+    {
+        // Without any value in XAML, the code or a style may set the arguments. An argument named at run time may fill any hole.
+        var hasValue = element.Arguments.Any(x => x.Index == ArgumentUse.ValueIndex && this.IsLocalizations(x.Owner));
+        if ((attached.Count == 0 && elementForm.Count == 0 && count is null && !hasValue) || elementForm.Any(x => x.HasUnknownName))
+        {
+            return;
+        }
+
+        foreach (var text in texts.Where(x => x.Layout is NamedLayout.Named or NamedLayout.Numbered))
+        {
+            // A plural whose numbered holes have no argument is formatted with its count, so {0} is the count.
+            var isFormattedWithCount = text.Kind == ExtensionKind.Plural && text.Layout == NamedLayout.Numbered
+                && !text.Names.Any(x => NamedHoles.TryParseIndex(x, out var number) && (elementForm.Any(y => y.Name == x) || attached.Any(y => y.Index == number)));
+            foreach (var hole in text.Names)
+            {
+                if (!NamedHoles.TryParseIndex(hole, out var number)
+                    || elementForm.Any(x => x.Name == hole)
+                    || (number == 0 && (hasValue || isFormattedWithCount) && attached.All(x => x.Index != 0)))
+                {
+                    continue;
+                }
+
+                string problem;
+                if (attached.FirstOrDefault(x => x.Index == number) is not { } argument)
+                {
+                    problem = isFormattedWithCount ? "has no argument, so the text is shown as written" : "has no argument, so it shows nothing";
+                }
+                else if (argument.DerivedName is { } name && text.Names.Contains(name) && elementForm.All(x => x.Name != name))
+                {
+                    problem = "shows " + argument.Owner.Name + "." + argument.Member + "=\"" + argument.RawValue + "\", which {" + name + "} shows too";
+                }
+                else
+                {
+                    continue;
+                }
+
+                this.diagnostics.Add(DiagnosticInfo.At(Diagnostics.NumberWithoutArgument, filePath, text.Usage.Line, text.Usage.Column, hole, text.Where, problem, GetNumberAdvice(text, count)));
+            }
+        }
     }
 
     private void CheckCount(string filePath, TextUsage text, ArgumentUse? count)

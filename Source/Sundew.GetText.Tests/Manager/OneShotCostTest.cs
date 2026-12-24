@@ -15,8 +15,8 @@ using Sundew.GetText.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// Measures what a live translation used once as a string costs against a plain lookup (decision 2: "subscribing at once costs about
-/// 750 ns per one-shot use against 21 ns for a plain lookup (not yet tried)"; design 5.6). Prints the numbers and asserts nothing.
+/// Measures what a live translation used once as a string costs against a plain lookup. It subscribes only when something listens,
+/// because subscribing at once cost about 750 ns per one-shot use against 21 ns for a plain lookup. Prints the numbers and asserts nothing.
 /// </summary>
 /// <remarks>
 /// Run it explicitly: dotnet test --project Sundew.GetText.Tests/Sundew.GetText.Tests.csproj -c Release -f net10.0 -- --treenode-filter "/*/*/OneShotCostTest/*".

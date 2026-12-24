@@ -8,6 +8,8 @@
     <TargetFramework>netstandard2.1</TargetFramework>
     <IsPackable>false</IsPackable>
     <UseSundewGetTextGenerator>true</UseSundewGetTextGenerator>
+    <!-- The tests expect compiled catalogs, also for a developer whose Directory.Build.props.user embeds the .po files. -->
+    <SundewGetTextPoCatalogs>Compile</SundewGetTextPoCatalogs>
   </PropertyGroup>
 
   <ItemGroup>

@@ -18,7 +18,7 @@ using System.Runtime.CompilerServices;
 
 /// <summary>
 /// CatalogManager is a static holder type to cache access to catalog.
-/// While it can work for a single catalog as well, a typical scenario would be when each assembly has it's own catalog,
+/// While it can work for a single catalog as well, a typical scenario would be when each assembly has its own catalog,
 /// such as multiple libraries and executables in larger solutions.
 /// Catalog name will be derived from assembly name, or some pattern (as defined by format string).
 /// </summary>

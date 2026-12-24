@@ -19,7 +19,7 @@ using Sundew.GetText.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// A change raised on another thread is posted to the synchronization context the translation captured (plan: cross-thread updates, design 5.6).
+/// A change raised on another thread is posted to the synchronization context the translation captured.
 /// </summary>
 [NotInParallel("CatalogRefresh")]
 public class CrossThreadTest
@@ -94,7 +94,7 @@ public class CrossThreadTest
         });
 
         notifiedOn.Should().Be(raisedOn);
-        text.Value.Should().Be("Ouvrir");
+        text.Text.Should().Be("Ouvrir");
     }
 
     [Test]
@@ -117,7 +117,7 @@ public class CrossThreadTest
 
         notified.Wait(Timeout).Should().BeTrue("the posted notification should run within the timeout");
         notifiedOn.Should().Be(context.ManagedThreadId);
-        text.Value.Should().Be("1 fichier");
+        text.Text.Should().Be("1 fichier");
     }
 
     [Test]
@@ -138,7 +138,7 @@ public class CrossThreadTest
         var (inline, postsToCaptured, postsToCurrent) = context.Run(
             () =>
             {
-                // WPF installs a new DispatcherSynchronizationContext for each dispatcher operation (review 13).
+                // WPF installs a new DispatcherSynchronizationContext for each dispatcher operation.
                 using var other = new SingleThreadSynchronizationContext();
                 SynchronizationContext.SetSynchronizationContext(other);
                 try
@@ -158,7 +158,7 @@ public class CrossThreadTest
         inline.Should().BeTrue();
         postsToCaptured.Should().Be(0);
         postsToCurrent.Should().Be(0);
-        text.Value.Should().Be("Ouvrir");
+        text.Text.Should().Be("Ouvrir");
     }
 
     [Test]
@@ -187,7 +187,7 @@ public class CrossThreadTest
 
         notified.Wait(Timeout).Should().BeTrue("the posted notification should run within the timeout");
         notifiedOn.Should().Be(context.ManagedThreadId);
-        text.Value.Should().Be("Ouvrir");
+        text.Text.Should().Be("Ouvrir");
     }
 
     [Test]
@@ -224,7 +224,7 @@ public class CrossThreadTest
         // Drain posts one callback of its own.
         (context.PostCount - postsBefore - 1).Should().Be(count);
         context.Run(() => notifications, "read the count").Should().Be(count);
-        texts.Should().OnlyContain(x => x.Value == "Ouvrir");
+        texts.Should().OnlyContain(x => x.Text == "Ouvrir");
         Console.WriteLine($"Posting cost: {count} listened texts, {count} posts; the setter returned after {raised.TotalMilliseconds:F1} ms, all notified after {drained.TotalMilliseconds:F1} ms.");
     }
 }

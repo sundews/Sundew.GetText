@@ -34,7 +34,7 @@
             <ControlTemplate x:Key="TemplateTextTemplate" TargetType="ContentControl">
                 <TextBlock Tag="D3" Text="{sgt:Localize Text='Template text'}" />
             </ControlTemplate>
-            <!-- S1 and S4: an explicit style (decision 20 Setter redirect). -->
+            <!-- S1 and S4: an explicit style (Setter redirect). -->
             <Style x:Key="SaveTipStyle" TargetType="Button">
                 <Setter Property="ToolTipService.ToolTip" Value="{sgt:Localize Text='Save the document'}" />
             </Style>
@@ -93,8 +93,8 @@
         <TextBlock x:Name="SetterNamedText" Style="{StaticResource NamedTextStyle}" sgt:Localizations.Argument0="3" sgt:Localizations.Argument1="10" />
         <TextBlock x:Name="SetterElementFormText" Style="{StaticResource NamedTextStyle}">
             <sgt:Localizations.Arguments>
-                <sgt:Arg Name="Done" Value="3" />
-                <sgt:Arg Name="Total" Value="10" />
+                <sgt:Arg Placeholder="Done" Value="3" />
+                <sgt:Arg Placeholder="Total" Value="10" />
             </sgt:Localizations.Arguments>
         </TextBlock>
 

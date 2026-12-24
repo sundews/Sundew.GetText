@@ -14,8 +14,8 @@ using Sundew.GetText.Internal;
 using Sundew.GetText.Xaml.Generator.Model;
 
 /// <summary>
-/// Reads a value given to a markup extension and the argument name a run time derives from it (named placeholders, rule 3): the last
-/// segment of a binding path, the property of a TemplateBinding, or the Name of an sgt:Arg.
+/// Reads a value given to a markup extension and the argument name a run time derives from it: the last
+/// segment of a binding path, the property of a TemplateBinding, or the Placeholder of an sgt:Arg.
 /// </summary>
 internal static class XamlValueReader
 {
@@ -52,21 +52,18 @@ internal static class XamlValueReader
             case XamlValueKind.TemplateBinding:
                 return FromPath(kind, dialect, value.Text, (syntax.Get("Property") ?? First(syntax))?.Text, null) with { IsBound = true };
             case XamlValueKind.Arg:
-                var name = syntax.Get("Name") ?? First(syntax);
+                var name = syntax.Get("Placeholder") ?? First(syntax);
                 var argValue = syntax.Get("Value") ?? (syntax.Positional.Count > 1 ? syntax.Positional[1] : null);
-                var argument = name is null || name.IsExtension || name.Text.Trim().Length == 0
-                    ? new XamlValue(kind, value.Text, null, true, "it has no literal Name")
-                    : new XamlValue(kind, value.Text, name.Text.Trim(), true, null);
-                return argument with { IsBound = argValue != null && IsBoundExtension(scope, argValue, dialect) };
+                return ReadPlaceholder(kind, value.Text, name) with { IsBound = argValue != null && IsBoundExtension(scope, argValue, dialect) };
             case XamlValueKind.Static:
                 return new XamlValue(kind, value.Text, null, false, "an x:Static value has no name");
             default:
-                return new XamlValue(kind, value.Text, null, false, "{" + syntax.Type + "} gives no name");
+                return new XamlValue(kind, value.Text, null, false, "{" + syntax.Type + "} gives no name") { IsDynamicResource = IsDynamicResource(type, dialect) };
         }
     }
 
     /// <summary>
-    /// Reads a value written as an object element, such as <c>&lt;Binding Path="Done"/&gt;</c> or <c>&lt;sgt:Arg Name="Who" .../&gt;</c>.
+    /// Reads a value written as an object element, such as <c>&lt;Binding Path="Done"/&gt;</c> or <c>&lt;sgt:Arg Placeholder="Who" .../&gt;</c>.
     /// </summary>
     /// <param name="element">The element.</param>
     /// <param name="dialect">The dialect.</param>
@@ -85,18 +82,14 @@ internal static class XamlValueReader
             case XamlValueKind.TemplateBinding:
                 return FromPath(kind, dialect, raw, element.Attribute("Property")?.Value, null) with { IsBound = true };
             case XamlValueKind.Arg:
-                var name = element.Attribute("Name")?.Value;
-                var argument = name is null || MarkupExtensionSyntax.IsMarkupExtension(name) || name.Trim().Length == 0
-                    ? new XamlValue(kind, raw, null, true, "it has no literal Name")
-                    : new XamlValue(kind, raw, name.Trim(), true, null);
-                return argument with { IsBound = IsBoundArgElement(element, dialect) };
+                return ReadPlaceholder(kind, raw, GetPlaceholder(element)) with { IsBound = IsBoundArgElement(element, dialect) };
             case XamlValueKind.MultiBinding:
             case XamlValueKind.PriorityBinding:
                 return new XamlValue(kind, raw, null, false, "a " + element.Name.LocalName + " has no path") { IsBound = true };
             case XamlValueKind.Static:
                 return new XamlValue(kind, raw, null, false, "an x:Static value has no name");
             default:
-                return new XamlValue(kind, raw, null, false, "<" + element.Name.LocalName + "> gives no name");
+                return new XamlValue(kind, raw, null, false, "<" + element.Name.LocalName + "> gives no name") { IsDynamicResource = IsDynamicResource(type, dialect) };
         }
     }
 
@@ -136,6 +129,11 @@ internal static class XamlValueReader
         };
     }
 
+    private static bool IsDynamicResource(XamlTypeName type, XamlDialect dialect)
+    {
+        return type.XmlNamespace == XamlNamespaces.GetPresentation(dialect) && type.Name is "DynamicResource" or "DynamicResourceExtension";
+    }
+
     private static XamlValue FromPath(XamlValueKind kind, XamlDialect dialect, string raw, string? path, string? elementName)
     {
         if (string.IsNullOrWhiteSpace(path) && elementName != null)
@@ -147,6 +145,33 @@ internal static class XamlValueReader
         string? error;
         var name = dialect == XamlDialect.Avalonia ? BindingPathName.DeriveAvalonia(path, out error) : BindingPathName.Derive(path, out error);
         return new XamlValue(kind, raw, name, false, error);
+    }
+
+    private static XamlValue ReadPlaceholder(XamlValueKind kind, string raw, MarkupValue? placeholder)
+    {
+        if (placeholder is { IsExtension: true })
+        {
+            return new XamlValue(kind, raw, null, true, "its Placeholder is not a text") { HasUnknownName = true };
+        }
+
+        var name = placeholder?.Text.Trim();
+        return string.IsNullOrEmpty(name) ? new XamlValue(kind, raw, null, true, "it has no Placeholder") : new XamlValue(kind, raw, name, true, null);
+    }
+
+    private static MarkupValue? GetPlaceholder(XElement element)
+    {
+        if (element.Attribute("Placeholder") is { } attribute)
+        {
+            return MarkupValue.FromAttribute(attribute.Value);
+        }
+
+        // <sgt:Arg.Placeholder>Who</sgt:Arg.Placeholder>, or an object element such as <x:Static>.
+        if (element.Element(element.Name + ".Placeholder") is not { } property)
+        {
+            return null;
+        }
+
+        return property.Elements().FirstOrDefault() is { } value ? MarkupValue.Extension(value.ToString()) : MarkupValue.Literal(property.Value);
     }
 
     private static bool IsBoundExtension(XElement scope, MarkupValue value, XamlDialect dialect)
@@ -164,8 +189,8 @@ internal static class XamlValueReader
             return IsBoundExtension(element, MarkupValue.FromAttribute(value.Value), dialect);
         }
 
-        // <sgt:Arg Name="Who"><sgt:Arg.Value><Binding Path="UserName"/></sgt:Arg.Value></sgt:Arg>, or the value as content.
-        foreach (var child in element.Elements())
+        // <sgt:Arg Placeholder="Who"><sgt:Arg.Value><Binding Path="UserName"/></sgt:Arg.Value></sgt:Arg>, or the value as content.
+        foreach (var child in element.Elements().Where(x => !x.Name.LocalName.EndsWith(".Placeholder", StringComparison.Ordinal)))
         {
             var valueElement = child.Name.LocalName.EndsWith(".Value", StringComparison.Ordinal) ? child.Elements().FirstOrDefault() : child;
             if (valueElement != null)

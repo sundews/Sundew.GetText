@@ -311,9 +311,11 @@ internal static class PoWriter
                 continue;
             }
 
-            // gettext's writer forbids a break inside an escape, not before it: the backslash breaks as its line break class allows.
+            // gettext's writer forbids a break inside an escape, not before it: the backslash breaks as its line break class allows. Only the
+            // \n that ends a line stays with the text before it.
             builder.Append('\\').Append(escape);
-            flags.Add(directives != null && directives[index++]);
+            var isProhibited = directives != null && directives[index++];
+            flags.Add(isProhibited || escape == 'n');
             flags.Add(true);
         }
 

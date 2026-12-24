@@ -13,7 +13,7 @@ using System.Linq;
 using Sundew.GetText.Extractor.Inputs;
 
 /// <summary>
-/// Where the .pot of a domain goes (UNCONFIRMED U7): <c>--catalogs</c>, else the folder of an existing <c>&lt;Domain&gt;.pot</c> under the
+/// Where the .pot of a domain goes: <c>--catalogs</c>, else the folder of an existing <c>&lt;Domain&gt;.pot</c> under the
 /// project, else the folder of the first <c>SundewGetTextCatalog</c> or <c>SundewGetTextPo</c> item, else <c>&lt;project&gt;/Catalogs</c>.
 /// </summary>
 internal static class CatalogFolders

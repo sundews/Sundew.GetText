@@ -77,6 +77,11 @@ internal sealed class StatsVerb : IVerb
     /// </summary>
     public bool Verbose { get; private set; }
 
+    /// <summary>
+    /// Gets a value indicating whether to read each .csproj as XML instead of asking MSBuild for its values.
+    /// </summary>
+    public bool NoEvaluate { get; private set; }
+
     /// <inheritdoc/>
     public void Configure(IArgumentsBuilder argumentsBuilder)
     {
@@ -87,6 +92,7 @@ internal sealed class StatsVerb : IVerb
         argumentsBuilder.AddOptional(null, "gettext", () => this.Gettext, x => this.Gettext = x, "The folder of GNU gettext's msgmerge and msgfmt; only this folder is used when given", true);
         argumentsBuilder.AddOptional(null, "timeout", () => this.Timeout, x => this.Timeout = x, "The seconds after which a gettext tool is stopped", defaultValueText: "120");
         argumentsBuilder.AddOptionalList(null, "project", this.projects, "Counts only the projects whose names match these globs; takes the values up to the next option, so put the inputs before it");
+        argumentsBuilder.AddSwitch(null, "no-evaluate", this.NoEvaluate, x => this.NoEvaluate = x, "Reads each .csproj as XML instead of asking MSBuild for its values: faster, but values from Directory.Build.props, imports and properties are not seen");
         argumentsBuilder.AddSwitch("v", "verbose", this.Verbose, x => this.Verbose = x, "Prints the tools found and more detail");
         argumentsBuilder.AddOptionalValues("inputs", this.inputs, "Solutions (.slnx, .sln), projects, folders, .pot or .po files; the current folder by default", true);
     }

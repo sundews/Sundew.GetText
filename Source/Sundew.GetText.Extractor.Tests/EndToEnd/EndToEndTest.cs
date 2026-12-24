@@ -18,7 +18,7 @@ using Sundew.GetText.Extractor.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// The done-when scenario in small (12.6) with GNU gettext: extract, update, compile, a code change, extract and update again, export
+/// The whole workflow in small with GNU gettext: extract, update, compile, a code change, extract and update again, export
 /// gives only the new and changed texts, two translators' deltas from the same base imported in either order give the same file without
 /// conflicts, a re-import changes nothing, update leaves the imported file untouched, compile, <c>stats --check</c>.
 /// </summary>

@@ -168,7 +168,7 @@ internal sealed class TypeResolver
     }
 
     /// <summary>
-    /// Finds a settable instance property that takes a string or an object, on a type or its base types (decision 19, Run.Text).
+    /// Finds a settable instance property that takes a string or an object, on a type or its base types, such as Run.Text.
     /// </summary>
     /// <param name="type">The type.</param>
     /// <param name="property">The property name.</param>

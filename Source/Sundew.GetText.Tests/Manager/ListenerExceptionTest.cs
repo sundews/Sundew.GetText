@@ -18,7 +18,7 @@ using Sundew.GetText.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// One failing listener must not stop a language change from reaching the others (design 5.4 and 5.6).
+/// One failing listener must not stop a language change from reaching the others.
 /// </summary>
 [NotInParallel("CatalogRefresh")]
 public class ListenerExceptionTest
@@ -35,17 +35,17 @@ public class ListenerExceptionTest
         var middle = manager.Text(domain, "Save");
         var last = manager.Text(domain, "Close");
         var notified = new List<string>();
-        first.PropertyChanged += (_, _) => notified.Add(first.Value);
+        first.PropertyChanged += (_, _) => notified.Add(first.Text);
         middle.PropertyChanged += (_, _) => throw new InvalidOperationException("middle");
-        last.PropertyChanged += (_, _) => notified.Add(last.Value);
-        first.Value.Should().Be("Åbn");
+        last.PropertyChanged += (_, _) => notified.Add(last.Text);
+        first.Text.Should().Be("Åbn");
 
         var act = () => manager.Culture = French;
 
         act.Should().Throw<InvalidOperationException>().WithMessage("middle");
         manager.Culture.Should().BeSameAs(French);
         notified.Should().Equal("Ouvrir", "Fermer");
-        middle.Value.Should().Be("Enregistrer");
+        middle.Text.Should().Be("Enregistrer");
     }
 
     [Test]
@@ -57,7 +57,7 @@ public class ListenerExceptionTest
         manager.LanguageChanged.Subscribe((_, _, _) => throw new InvalidOperationException("application"), owner);
         var text = manager.Text(domain, "Open");
         var notified = new List<string>();
-        text.PropertyChanged += (_, _) => notified.Add(text.Value);
+        text.PropertyChanged += (_, _) => notified.Add(text.Text);
 
         var act = () => manager.Culture = French;
 
@@ -69,8 +69,8 @@ public class ListenerExceptionTest
     [Test]
     public void Culture_When_ALanguageChangedSubscriberThrows_Then_TheLaterSubscribersAreStillNotified()
     {
-        // Review wf8: DelegateEvent stops at the first handler that throws, so the subscribers after it were never called, although the
-        // Culture docs promise that every listener is notified. Review wf10: a subscriber that continues asynchronously is not awaited
+        // DelegateEvent stops at the first handler that throws, so the subscribers after it used to miss the change, although the
+        // Culture docs promise that every listener is notified. A subscriber that continues asynchronously is not awaited
         // (awaiting it deadlocked a UI thread), so its exception is traced instead of rethrown.
         var third = "third " + Guid.NewGuid().ToString("N");
         using var trace = new TraceRecorder(third);
@@ -114,7 +114,7 @@ public class ListenerExceptionTest
 
         act.Should().Throw<AggregateException>().Which.InnerExceptions.Should().HaveCount(2);
         cultureNotified.Should().Be(1);
-        text.Value.Should().Be("Ouvrir");
+        text.Text.Should().Be("Ouvrir");
         GC.KeepAlive(owner);
     }
 
@@ -146,7 +146,7 @@ public class ListenerExceptionTest
         var domain = "Test." + Guid.NewGuid().ToString("N");
         var manager = new LocalizationManager(Danish);
         var text = manager.Text(domain, "Open");
-        text.Value.Should().Be("Open");
+        text.Text.Should().Be("Open");
         var notifications = 0;
         text.PropertyChanged += (_, _) =>
         {
@@ -157,7 +157,7 @@ public class ListenerExceptionTest
         using var registration = LocalizationManager.RegisterCatalogs(domain, new DictionaryCatalogSource().Add("da", "Open", "Åbn"));
 
         notifications.Should().Be(1);
-        text.Value.Should().Be("Åbn");
+        text.Text.Should().Be("Åbn");
     }
 
     [Test]
@@ -175,7 +175,7 @@ public class ListenerExceptionTest
         var act = () => Task.Run(() => manager.Culture = French);
 
         await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("worker");
-        text.Value.Should().Be("Ouvrir");
+        text.Text.Should().Be("Ouvrir");
     }
 
     [Test]
@@ -186,7 +186,7 @@ public class ListenerExceptionTest
         var owner = new Owner();
         var notified = new List<string>();
         var text = manager.Text(domain, "Open");
-        text.PropertyChanged += (_, _) => notified.Add("text " + text.Value);
+        text.PropertyChanged += (_, _) => notified.Add("text " + text.Text);
         manager.LocalizationInvalidated.Subscribe((_, _, _) => throw new InvalidOperationException("invalidated"), owner);
         manager.LocalizationInvalidated.Subscribe((e, _, _) => Record("later invalidated " + e.Culture.Name), owner);
         manager.LanguageChanged.Subscribe((e, _, _) => Record("language " + e.Culture.Name), owner);
@@ -214,8 +214,8 @@ public class ListenerExceptionTest
         var owner = new Owner();
         var notified = new List<string>();
         var text = manager.Text(domain, "Open");
-        text.Value.Should().Be("Open");
-        text.PropertyChanged += (_, _) => notified.Add("text " + text.Value);
+        text.Text.Should().Be("Open");
+        text.PropertyChanged += (_, _) => notified.Add("text " + text.Text);
         manager.LocalizationInvalidated.Subscribe((e, _, _) => e.Domains.Contains(domain) ? throw new InvalidOperationException("invalidated") : default, owner);
         manager.LocalizationInvalidated.Subscribe((e, _, _) => e.Domains.Contains(domain) ? Record("later " + e.Reason) : default, owner);
 
@@ -223,7 +223,7 @@ public class ListenerExceptionTest
 
         using var registration = act.Should().NotThrow().Subject;
         notified.Should().Equal("text Åbn", "later CatalogsChanged");
-        text.Value.Should().Be("Åbn");
+        text.Text.Should().Be("Åbn");
         GC.KeepAlive(owner);
 
         ValueTask Record(string entry)

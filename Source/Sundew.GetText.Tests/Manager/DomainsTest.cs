@@ -13,7 +13,7 @@ using Sundew.GetText.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// Each assembly has its own domain, and one language change reaches every library (plan: Managers, libraries and tests).
+/// Each assembly has its own domain, and one language change reaches every library.
 /// </summary>
 public class DomainsTest
 {
@@ -30,8 +30,8 @@ public class DomainsTest
     {
         LocalizationManager.Current.Culture = Cultures.Danish;
 
-        L("Open").Value.Should().Be("Åbn");
-        FileDialog.OpenTitle().Value.Should().Be("Åbn fil");
+        L("Open").Text.Should().Be("Åbn");
+        FileDialog.OpenTitle().Text.Should().Be("Åbn fil");
     }
 
     [Test]
@@ -41,15 +41,15 @@ public class DomainsTest
         var app = L("Open");
         var library = FileDialog.OpenTitle();
         var libraryPlural = FileDialog.FilesSelected(2);
-        app.Value.Should().Be("Åbn");
-        library.Value.Should().Be("Åbn fil");
-        libraryPlural.Value.Should().Be("2 filer valgt");
+        app.Text.Should().Be("Åbn");
+        library.Text.Should().Be("Åbn fil");
+        libraryPlural.Text.Should().Be("2 filer valgt");
 
         LocalizationManager.Current.Culture = Cultures.French;
 
-        app.Value.Should().Be("Ouvrir");
-        library.Value.Should().Be("Ouvrir le fichier");
-        libraryPlural.Value.Should().Be("2 fichiers sélectionnés");
+        app.Text.Should().Be("Ouvrir");
+        library.Text.Should().Be("Ouvrir le fichier");
+        libraryPlural.Text.Should().Be("2 fichiers sélectionnés");
     }
 
     [Test]
@@ -62,11 +62,11 @@ public class DomainsTest
 
         open.Manager.Should().BeSameAs(preview);
         open.Domain.Should().Be(Texts.Domain);
-        open.Value.Should().Be("Ouvrir");
-        For(preview).LC("Menu", "Open").Value.Should().Be("Ouvrir (menu)");
-        For(preview).LN("{0} file", "{0} files", 2).Value.Should().Be("2 fichiers");
+        open.Text.Should().Be("Ouvrir");
+        For(preview).LC("Menu", "Open").Text.Should().Be("Ouvrir (menu)");
+        For(preview).LN("{0} file", "{0} files", 2).Text.Should().Be("2 fichiers");
         FileDialog.OpenWith(preview).Should().Be("Ouvrir le fichier");
-        L("Open").Value.Should().Be("Åbn");
+        L("Open").Text.Should().Be("Åbn");
     }
 
     [Test]
@@ -77,15 +77,15 @@ public class DomainsTest
 
         own.Should().Be(new LocalizableText(Texts.Domain, "Menu", "Open"));
         own.ToString().Should().Be("Open");
-        L(own).Value.Should().Be("Åbn (menu)");
-        L(FileDialog.OpenCaption).Value.Should().Be("Åbn fil");
+        L(own).Text.Should().Be("Åbn (menu)");
+        L(FileDialog.OpenCaption).Text.Should().Be("Åbn fil");
         L(FileDialog.OpenCaption).Domain.Should().Be(FileDialog.Domain);
     }
 
     [Test]
     public void TryGetDomain_When_TheLibraryRegisteredEmbeddedCatalogs_Then_ItsDomainIsReturned()
     {
-        // Loads the library's assembly; its module initializer may not have run yet, which TryGetDomain handles under JIT (design 5.2).
+        // Loads the library's assembly; its module initializer may not have run yet, which TryGetDomain handles under JIT.
         typeof(Connection).Assembly.GetName().Name.Should().Be(TestCatalogData.LibraryDomain);
 
         LocalizationManager.TryGetDomain(TestCatalogData.LibraryDomain, out var libraryDomain).Should().BeTrue();
@@ -102,7 +102,7 @@ public class DomainsTest
         LocalizationManager.Current.Culture = Cultures.Danish;
 
         LocalizationManager.Current.GetEnumString(Connection.Disconnected).Should().Be("Ikke forbundet");
-        FileDialog.ConnectionStatus(Connection.Connected).Value.Should().Be("Forbindelse: Forbundet");
-        L($"Status: {Connection.Disconnected}").Value.Should().Be("Tilstand: Ikke forbundet");
+        FileDialog.ConnectionStatus(Connection.Connected).Text.Should().Be("Forbindelse: Forbundet");
+        L($"Status: {Connection.Disconnected}").Text.Should().Be("Tilstand: Ikke forbundet");
     }
 }

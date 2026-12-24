@@ -24,7 +24,7 @@ using Sundew.GetText.WinUI.Development.Tester.ViewModels;
 using Sundew.GetText.Xaml;
 
 /// <summary>
-/// The tester's checks (spec 9.2), run on the UI thread after the window is loaded.
+/// The tester's checks, run on the UI thread after the window is loaded.
 /// </summary>
 internal sealed partial class TestSequence
 {
@@ -70,6 +70,7 @@ internal sealed partial class TestSequence
         await Delay(500);
         this.runner.RunPhase(3);
 
+        await this.CheckLiveTexts();
         await this.CheckFallbackArgumentChanges();
         await this.CheckStyleChanges();
         await this.CheckPluralForms();
@@ -77,6 +78,7 @@ internal sealed partial class TestSequence
         await this.CheckRecycling();
         await this.CheckSecondLanguage();
         await this.CheckCrossThread();
+        await this.CheckLanguageMenu();
         await this.CheckLifetime();
         this.ReportIdentifyCost();
         this.runner.WriteTotal();
@@ -121,7 +123,7 @@ internal sealed partial class TestSequence
         var caption = this.Load<CaptionControl>("X3", "<controls:CaptionControl" + Namespaces + " Caption=\"{sgt:Localize Text=Summary}\" />");
         var description = this.Load<TextBox>("X4", "<TextBox" + Namespaces + " Description=\"{sgt:Localize Text=Search}\" />");
         var raw = this.Load<TextBlock>("N12a", "<TextBlock" + Namespaces + " Text=\"{sgt:Localize Text='\\{Done} of {Total} files'}\" sgt:Localizations.Argument0=\"3\" sgt:Localizations.Argument1=\"10\" />");
-        const string ElementFormArguments = "<sgt:Localizations.Arguments><sgt:Arg Name=\"Total\" Value=\"10\" /><sgt:Arg Name=\"Done\" Value=\"3\" /></sgt:Localizations.Arguments></TextBlock>";
+        const string ElementFormArguments = "<sgt:Localizations.Arguments><sgt:Arg Placeholder=\"Total\" Value=\"10\" /><sgt:Arg Placeholder=\"Done\" Value=\"3\" /></sgt:Localizations.Arguments></TextBlock>";
         var elementForm = this.Load<TextBlock>("N12b", "<TextBlock" + Namespaces + " Text=\"{sgt:Localize Text='\\{Done} of {Total} files'}\">" + ElementFormArguments);
 
         // X5 and X6: the Binding fallback reads the element's arguments, which the parser sets after the extension, and follows them.
@@ -266,28 +268,46 @@ internal sealed partial class TestSequence
             list.ScrollIntoView(page.Items[positions[step]]);
             await Delay(300);
             var language = LocalizationManager.Default.Culture.TwoLetterISOLanguageName;
-            var seen = 0;
+            var rows = 0;
+            var waiting = 0;
+            var texts = 0;
+            var isTargetShown = false;
             var wrong = new List<string>();
-            foreach (var text in VisualTree.Tagged(list, "D2"))
+            foreach (var container in VisualTree.Children(list.ItemsPanelRoot))
             {
-                if (text.DataContext is not Pair pair)
+                // Which item a row shows is asked from the list, not from the text's DataContext: WinUI runs the {x:Bind} of a recycled row
+                // at once, but sets the row's Content and DataContext later: usually within milliseconds, but only after seconds
+                // when the frames are slow. Until then the DataContext is null or the row's previous item, although the right
+                // text is on the screen.
+                var index = list.IndexFromContainer(container);
+                if (index >= 0)
                 {
-                    continue;
+                    rows++;
+                    isTargetShown |= index == positions[step];
+                }
+                else
+                {
+                    waiting++;
                 }
 
-                seen++;
-                var expected = language == "da" ? Expect.Danish(pair.Done, pair.Total) : Expect.English(pair.Done, pair.Total);
-                if (text.Text != expected)
+                foreach (var text in VisualTree.Tagged(container, "D2"))
                 {
-                    wrong.Add($"[{text.Text}] for {pair.Done}/{pair.Total}");
+                    // A row that waits to be used again has no item; it keeps its last values and still follows the language.
+                    var pair = index >= 0 ? page.Items[index] : new Pair((int)Localizations.GetArgument1(text)!, (int)Localizations.GetArgument0(text)!);
+                    var expected = language == "da" ? Expect.Danish(pair.Done, pair.Total) : Expect.English(pair.Done, pair.Total);
+                    texts++;
+                    if (text.Text != expected)
+                    {
+                        wrong.Add($"[{text.Text}] at {index}, expected [{expected}]");
+                    }
                 }
             }
 
             this.runner.Check(
                 $"D2/{step}",
                 $"ListView recycling at {positions[step]} ({language}{(step >= 7 ? ", ItemsSource replaced" : string.Empty)})",
-                seen >= 3 && wrong.Count == 0,
-                $"{seen} containers, {wrong.Count} wrong{(wrong.Count == 0 ? string.Empty : ": " + string.Join(", ", wrong.Take(3)))}");
+                rows >= 3 && isTargetShown && texts == rows + waiting && wrong.Count == 0,
+                $"{rows} rows{(isTargetShown ? string.Empty : " without the one scrolled to")}, {waiting} waiting to be used again, {texts} texts, {wrong.Count} wrong{(wrong.Count == 0 ? string.Empty : ": " + string.Join(", ", wrong.Take(3)))}");
         }
 
         SetCulture(English);
@@ -330,7 +350,7 @@ internal sealed partial class TestSequence
         var (controls, baselines, targets, arguments) = this.AddLeakControls();
         await Delay(500);
         this.runner.Check("G0", "the leak controls render", () => this.FirstLeakText(), Expect.English(4, 12));
-        this.runner.Check("G0b", "four targets per leak control: attached, element form, Setter redirect, XamlReader Binding fallback", targets.Count == LeakCount * 4, $"{targets.Count} targets");
+        this.runner.Check("G0b", "seven targets per leak control: attached, element form, Setter redirect, converted Value, a followed live text as the Value and from a Converter, XamlReader Binding fallback", targets.Count == LeakCount * 7, $"{targets.Count} targets");
         this.runner.Check("G0c", "two element form arguments per leak control", arguments.Count == LeakCount * 2, $"{arguments.Count} arguments");
         this.window.Leaks.Children.Clear();
         for (var round = 0; round < 8; round++)
@@ -355,6 +375,7 @@ internal sealed partial class TestSequence
         SetCulture(English);
         await Delay(300);
         this.runner.Check("G3d", "after a full GC: back to en", () => this.window.TextsView.OpenFileValue, "Open file");
+        await this.CheckSharedLiveTextAfterCollection();
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -376,7 +397,7 @@ internal sealed partial class TestSequence
                 controls.Add(new WeakReference(fallback));
             }
 
-            foreach (var element in new DependencyObject?[] { control.Text, control.ElementForm, control.Styled, fallback })
+            foreach (var element in new DependencyObject?[] { control.Text, control.ElementForm, control.Styled, control.Converted, control.LiveValue, control.LiveConverted, fallback })
             {
                 if (element?.GetValue(Localizations.TargetsProperty) is List<object> held)
                 {

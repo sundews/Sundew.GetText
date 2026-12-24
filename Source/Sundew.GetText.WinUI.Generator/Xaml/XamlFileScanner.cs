@@ -183,6 +183,14 @@ internal static class XamlFileScanner
                     continue;
                 }
 
+                if (owner.Name == "Localizations" && GetArgumentIndex(property) is { } index)
+                {
+                    // <sgt:Localizations.Value>, .ArgumentN or .Count sets the value as an attribute does, so a Converter has a Value to convert
+                    // (SGT3020), a hole has its argument and sgx sees a formatted text; no name is derived from the elements in it.
+                    var (valueLine, valueColumn) = GetPosition(child);
+                    arguments.Add(new ArgumentUse(property, index, owner, "<" + local + ">", null, "a name is only derived from an attribute", valueLine, valueColumn));
+                }
+
                 foreach (var value in child.Elements())
                 {
                     if (IsPresentationBinding(value))
@@ -195,9 +203,8 @@ internal static class XamlFileScanner
                     var valueType = new XamlTypeName(XamlNamespaces.StripCondition(value.Name.NamespaceName), value.Name.LocalName);
                     if (property == "Arguments")
                     {
-                        var nameAttribute = value.Attribute("Name");
-                        var argumentName = nameAttribute is null || MarkupExtensionSyntax.IsMarkupExtension(nameAttribute.Value) ? null : nameAttribute.Value;
-                        elementArguments.Add(new ElementArgument(owner, valueType, argumentName, line, column));
+                        var placeholder = ReadPlaceholder(value, out var hasUnknownName);
+                        elementArguments.Add(new ElementArgument(owner, valueType, placeholder, hasUnknownName, line, column));
                         continue;
                     }
 
@@ -365,7 +372,7 @@ internal static class XamlFileScanner
 
         var rawText = syntax.Get("Text") ?? (syntax.Positional.Count > 0 ? syntax.Positional[0] : null);
         var text = syntax.Get("Text") != null ? Get("Text") : Literal(rawText);
-        return new ExtensionValues(text, Get("PluralText"), EmptyToNull(Get("Context")), EmptyToNull(Get("Domain")), EmptyToNull(Get("Count")), ToArray(bound), EmptyToNull(Get("NullText")), rawText != null && text is null);
+        return new ExtensionValues(text, Get("PluralText"), EmptyToNull(Get("Context")), EmptyToNull(Get("Domain")), EmptyToNull(Get("Count")), ToArray(bound), EmptyToNull(Get("NullText")), rawText != null && text is null, syntax.Get("Converter") != null, syntax.Get("ConverterParameter") != null);
     }
 
     private static ExtensionValues GetElementValues(XElement element)
@@ -390,13 +397,29 @@ internal static class XamlFileScanner
         }
 
         var text = Get("Text");
-        return new ExtensionValues(text, Get("PluralText"), EmptyToNull(Get("Context")), EmptyToNull(Get("Domain")), EmptyToNull(Get("Count")), ToArray(bound), EmptyToNull(Get("NullText")), element.Attribute("Text") != null && text is null);
+        return new ExtensionValues(text, Get("PluralText"), EmptyToNull(Get("Context")), EmptyToNull(Get("Domain")), EmptyToNull(Get("Count")), ToArray(bound), EmptyToNull(Get("NullText")), element.Attribute("Text") != null && text is null, HasMember(element, "Converter"), HasMember(element, "ConverterParameter"));
+    }
+
+    private static bool HasMember(XElement element, string name)
+    {
+        // An attribute, or a property element such as <sgt:LocalizeExtension.Converter> of any extension type.
+        return element.Attribute(name) != null || element.Elements().Any(x => x.Name.LocalName.EndsWith("." + name, StringComparison.Ordinal));
     }
 
     private static string? EmptyToNull(string? value)
     {
         // The run time reads an empty Context or Count as none (LocalizationRequest), so the table must key it the same way.
         return string.IsNullOrEmpty(value) ? null : value;
+    }
+
+    private static string? ReadPlaceholder(XElement argument, out bool hasUnknownName)
+    {
+        // An attribute, or <sgt:Arg.Placeholder> with a text or an element.
+        var attribute = argument.Attribute("Placeholder");
+        var property = attribute is null ? argument.Elements().FirstOrDefault(x => x.Name.LocalName == argument.Name.LocalName + ".Placeholder") : null;
+        hasUnknownName = attribute != null ? MarkupExtensionSyntax.IsMarkupExtension(attribute.Value) : property is { HasElements: true };
+        var name = hasUnknownName ? null : (attribute?.Value ?? property?.Value)?.Trim();
+        return string.IsNullOrEmpty(name) ? null : name;
     }
 
     private static string? Literal(string? value)

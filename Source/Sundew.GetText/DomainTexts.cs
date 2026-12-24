@@ -47,7 +47,7 @@ public readonly struct DomainTexts
     /// <summary>
     /// Gets a live translation of an interpolated text, formatted with the manager's culture.
     /// </summary>
-    /// <param name="text">The interpolated text; its named msgid (<see cref="LocalizeFormat.MsgId"/>) is looked up.</param>
+    /// <param name="text">The interpolated text; its named msgid (<see cref="LocalizeFormat.Id"/>) is looked up.</param>
     /// <returns>The live translation.</returns>
     public LocalizedText L(LocalizeFormat text) => this.Manager.Text(this.Domain, text);
 
@@ -70,7 +70,7 @@ public readonly struct DomainTexts
     /// Gets a live translation of an interpolated text in a context.
     /// </summary>
     /// <param name="context">The context (msgctxt).</param>
-    /// <param name="text">The interpolated text; its named msgid (<see cref="LocalizeFormat.MsgId"/>) is looked up.</param>
+    /// <param name="text">The interpolated text; its named msgid (<see cref="LocalizeFormat.Id"/>) is looked up.</param>
     /// <returns>The live translation.</returns>
     public LocalizedText LC(string context, LocalizeFormat text) => this.Manager.Particular(this.Domain, context, text);
 

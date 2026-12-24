@@ -24,4 +24,10 @@ public sealed partial class LeakControl : UserControl
     public TextBlock ElementForm => this.LeakElementForm;
 
     public TextBlock Styled => this.LeakStyled;
+
+    public TextBlock Converted => this.LeakConverted;
+
+    public TextBlock LiveValue => this.LeakLiveValue;
+
+    public TextBlock LiveConverted => this.LeakLiveConverted;
 }

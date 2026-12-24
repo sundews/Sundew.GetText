@@ -12,7 +12,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 
 /// <summary>
-/// The argument names of every XAML file that has some (route 1), filled by the generated module initializers, and the rules that find a
+/// The argument names of every XAML file that has some, filled by the generated module initializers, and the rules that find a
 /// file from what WinUI's service provider tells: free of WinRT, so they can be tested without a UI thread.
 /// </summary>
 /// <remarks>

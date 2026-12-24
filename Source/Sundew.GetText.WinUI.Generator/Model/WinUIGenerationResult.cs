@@ -18,7 +18,7 @@ using Sundew.GetText.Generator.Model;
 /// <param name="Diagnostics">The diagnostics.</param>
 /// <param name="Files">The number of XAML files.</param>
 /// <param name="Usages">The number of {sgt:Localize} and {sgt:Plural} usages.</param>
-/// <param name="EmitExtensions">Whether the library's own Localize and Plural are emitted (decision 25).</param>
+/// <param name="EmitExtensions">Whether the library's own Localize and Plural are emitted.</param>
 /// <param name="EmitApplicationDomain">Whether the application's domain is set by a module initializer.</param>
 internal sealed record WinUIGenerationResult(
     ProjectFacts Facts,

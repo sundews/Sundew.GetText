@@ -406,13 +406,13 @@ public class MsgIdCrossCheckTest
         if (expectedIndexedFormat is null)
         {
             shape.Should().BeNull();
-            ((LocalizeFormat)recorded[0]).MsgId.Should().Be(expectedMsgId);
+            ((LocalizeFormat)recorded[0]).Id.Should().Be(expectedMsgId);
             return;
         }
 
         GetProperty(shape!, "MsgId").Should().Be(expectedMsgId);
         GetProperty(shape!, "IndexedFormat").Should().Be(expectedIndexedFormat);
-        ((LocalizeFormat)recorded[0]).MsgId.Should().Be(expectedMsgId);
+        ((LocalizeFormat)recorded[0]).Id.Should().Be(expectedMsgId);
     }
 
     [Test]
@@ -469,7 +469,7 @@ public class MsgIdCrossCheckTest
     [Arguments("$\"{size,Width} and {size,5}\"", "{size} and {1}")]
     public void TryGetParts_When_AnAlignmentIsANamedConstantWithoutASemanticModel_Then_TheMsgIdIsStillRead(string text, string expectedMsgId)
     {
-        // Review finding: without an evaluator (the extractor has no semantic model), a named-constant alignment made the text unreadable.
+        // Without an evaluator (the extractor has no semantic model), a named-constant alignment used to make the text unreadable.
         var parts = SyntaxParts.TryGetParts(SyntaxFactory.ParseExpression(text), null, null);
 
         parts.Should().NotBeNull();
@@ -529,7 +529,7 @@ public class MsgIdCrossCheckTest
     private static string ViewRuntime(object[] recorded)
     {
         var shape = GetRuntimeShape(recorded);
-        return shape is null ? Plain(((LocalizeFormat)recorded[0]).MsgId) : View(shape);
+        return shape is null ? Plain(((LocalizeFormat)recorded[0]).Id) : View(shape);
     }
 
     // The extractor's view: syntax alone, with the semantic model only for a named alignment. T and P take LocalizeFormat only, so even a

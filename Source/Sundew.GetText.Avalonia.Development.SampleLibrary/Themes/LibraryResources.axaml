@@ -1,7 +1,7 @@
 ﻿<ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:l="using:Sundew.GetText.Avalonia.Development.SampleLibrary">
-  <!-- D3: the library's generated {l:Localize} in the ControlTemplate of the library control's default ControlTheme (Template priority, decision 17). -->
+  <!-- D3: the library's generated {l:Localize} in the ControlTemplate of the library control's default ControlTheme (Template priority). -->
   <ControlTheme x:Key="{x:Type l:LibraryCard}" TargetType="l:LibraryCard">
     <Setter Property="Template">
       <ControlTemplate>

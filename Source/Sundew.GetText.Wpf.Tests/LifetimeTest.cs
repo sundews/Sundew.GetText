@@ -49,7 +49,7 @@ public class LifetimeTest
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static (WeakReference Element, WeakReference Text, WeakReference Other) Create()
     {
-        var panel = WpfXaml.Parse<StackPanel>("""<StackPanel><TextBlock Text="{sgt:Localize Open, Domain=WpfLifetime}" /><TextBlock Text="{sgt:Localize '{}{0} files', {Binding Done}, Domain=WpfLifetime}" /></StackPanel>""");
+        var panel = WpfXaml.Parse<StackPanel>("""<StackPanel><TextBlock Text="{sgt:Localize Open, Domain=WpfLifetime}" /><TextBlock Text="{sgt:Localize '{}{0} files', {Binding Done}, Domain=WpfLifetime}" /><TextBlock Text="{sgt:Localize 'In {0} {1} {2}', {sgt:Localize Open, Domain=WpfLifetime}, {sgt:Localize '{}{0} files', 3, Domain=WpfLifetime}, Argument2={sgt:Localize '{}{0} files', {Binding Done}, Domain=WpfLifetime}, Domain=WpfLifetime}" /></StackPanel>""");
         panel.DataContext = new ViewModel { Done = 3 };
         var text = BindingOperations.GetBinding(panel.Children[0], TextBlock.TextProperty)!.Source;
         text.Should().BeOfType<LocalizedText>();

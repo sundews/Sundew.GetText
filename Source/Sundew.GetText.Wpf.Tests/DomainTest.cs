@@ -23,7 +23,7 @@ using TUnit.Core;
 using TUnit.Core.Executors;
 
 /// <summary>
-/// The catalog domain of XAML (decision 25): Domain=, a library's own extension, the XAML file's assembly, and the application's domain.
+/// The catalog domain of XAML: Domain=, a library's own extension, the XAML file's assembly, and the application's domain.
 /// </summary>
 [NotInParallel]
 [TestExecutor<STAThreadExecutor>]

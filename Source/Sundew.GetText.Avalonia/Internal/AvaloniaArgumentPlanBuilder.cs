@@ -33,20 +33,24 @@ internal sealed class AvaloniaArgumentPlanBuilder : XamlArgumentPlanBuilder<Bind
         switch (value)
         {
             case ArgExtension argument:
-                name = string.IsNullOrWhiteSpace(argument.Name) ? null : argument.Name!.Trim();
+                name = string.IsNullOrWhiteSpace(argument.Placeholder) ? null : argument.Placeholder!.Trim();
                 return this.Read(argument.Value, out _);
             case TemplateBinding templateBinding:
                 name = templateBinding.Property?.Name;
                 return this.AddChild(templateBinding);
             case CompiledBinding compiledBinding:
-                if (!AvaloniaLocalization.IsLocalizationBinding(compiledBinding))
+                if (!AvaloniaLocalization.HasFilledPath(compiledBinding))
                 {
-                    name = BindingPathName.DeriveAvalonia(compiledBinding.Path?.ToString(), out _);
+                    name = BindingPathName.DeriveAvalonia(CompiledPathText.Get(compiledBinding.Path), out _);
                 }
 
                 return this.AddChild(compiledBinding);
             case ReflectionBinding reflectionBinding:
-                name = BindingPathName.DeriveAvalonia(reflectionBinding.Path, out _);
+                if (!AvaloniaLocalization.HasFilledPath(reflectionBinding))
+                {
+                    name = BindingPathName.DeriveAvalonia(reflectionBinding.Path, out _);
+                }
+
                 return this.AddChild(reflectionBinding);
             case BindingBase binding:
                 return this.AddChild(binding);

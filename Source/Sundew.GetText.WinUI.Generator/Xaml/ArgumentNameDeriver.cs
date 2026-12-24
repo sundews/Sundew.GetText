@@ -11,7 +11,7 @@ using System;
 using System.Xml.Linq;
 
 /// <summary>
-/// Derives the name of an argument from its binding (named placeholders, rule 3): the last segment of the <c>{x:Bind}</c> or
+/// Derives the name of an argument from its binding: the last segment of the <c>{x:Bind}</c> or
 /// <c>{Binding}</c> path, so <c>ViewModel.Done</c>, <c>((local:T)X).Done</c> and <c>Items[0].Done</c> are all <c>Done</c>, or the property of a
 /// <c>{TemplateBinding Done}</c>, which a theme dictionary without code-behind needs for a NativeAOT-safe binding.
 /// </summary>

@@ -40,9 +40,9 @@ public class NamedMsgIdTest
 
         var text = Texts.For(manager).L($"{done} of {total} files");
 
-        text.Text.Should().Be("{done} of {total} files");
+        text.Id.Should().Be("{done} of {total} files");
         text.Arguments.Should().Equal(2, 7);
-        text.Value.Should().Be("7 filer, 2 færdige");
+        text.Text.Should().Be("7 filer, 2 færdige");
         manager.GetString(Texts.Domain, $"{done} of {total} files").Should().Be("7 filer, 2 færdige");
     }
 
@@ -53,8 +53,8 @@ public class NamedMsgIdTest
         var size = 1234.56;
         var total = 2000.0;
 
-        Texts.For(manager).L($"{size:N1} MB").Value.Should().Be("1.234,6 MB");
-        Texts.For(manager).L($"{size:N1} of {total,8:N0} MB").Value.Should().Be("   2.000 MB, 1.234,6 brugt");
+        Texts.For(manager).L($"{size:N1} MB").Text.Should().Be("1.234,6 MB");
+        Texts.For(manager).L($"{size:N1} of {total,8:N0} MB").Text.Should().Be("   2.000 MB, 1.234,6 brugt");
     }
 
     [Test]
@@ -64,9 +64,9 @@ public class NamedMsgIdTest
         var size = 1234.56;
         var items = new List<int> { 1, 2, 3 };
 
-        Texts.For(manager).L($"{size,10:N1} MB").Value.Should().Be("   1,234.6 MB");
+        Texts.For(manager).L($"{size,10:N1} MB").Text.Should().Be("   1,234.6 MB");
 #pragma warning disable SGT0008 // A hole named by its index is what this test is about.
-        Texts.For(manager).L($"{{{items.Count}}} {GetName()}").Value.Should().Be("{3} Kim");
+        Texts.For(manager).L($"{{{items.Count}}} {GetName()}").Text.Should().Be("{3} Kim");
 #pragma warning restore SGT0008
     }
 
@@ -77,7 +77,7 @@ public class NamedMsgIdTest
         var done = 2;
         var total = 7;
 
-        Texts.For(manager).L($"{done} of {total} files").Value.Should().Be("7 filer, 2 færdige");
+        Texts.For(manager).L($"{done} of {total} files").Text.Should().Be("7 filer, 2 færdige");
     }
 
     [Test]
@@ -94,9 +94,9 @@ public class NamedMsgIdTest
         using var trace = new TraceRecorder(msgId);
 
         var text = Texts.For(manager).L($"{done} of {total} files (rejected {translation})");
-        var value = text.Value;
+        var value = text.Text;
 
-        text.Text.Should().Be("{done} of {total} files (rejected {translation})");
+        text.Id.Should().Be("{done} of {total} files (rejected {translation})");
         value.Should().Be("2 of 7 files (rejected " + translation + ")");
     }
 
@@ -110,7 +110,7 @@ public class NamedMsgIdTest
 
         for (var i = 0; i < 3; i++)
         {
-            Texts.For(manager).L($"{done} of {total} items").Value.Should().Be("2 of 7 items");
+            Texts.For(manager).L($"{done} of {total} items").Text.Should().Be("2 of 7 items");
         }
 
         trace.Messages.Should().ContainSingle().Which.Should().Contain("{done} of {total} items").And.Contain("done, total");
@@ -122,8 +122,8 @@ public class NamedMsgIdTest
         var manager = CreateManager(Cultures.Danish, T("{0} files", "{0:N0} filer"), T("{0} MB", "{0} MB i alt"), T("{1} of {0}", "{0} af {1}"));
 
 #pragma warning disable SGT0008 // Holes named by their index make the legacy numbered msgids this test is about.
-        Texts.For(manager).L($"{GetCount()} files").Value.Should().Be("1.234 filer");
-        Texts.For(manager).L($"{GetSize():N1} MB").Value.Should().Be("1.234,6 MB i alt");
+        Texts.For(manager).L($"{GetCount()} files").Text.Should().Be("1.234 filer");
+        Texts.For(manager).L($"{GetSize():N1} MB").Text.Should().Be("1.234,6 MB i alt");
 #pragma warning restore SGT0008
         manager.GetFormattedString(Texts.Domain, null, "{1} of {0}", new object?[] { "a", "b" }).Should().Be("a af b");
     }
@@ -138,10 +138,10 @@ public class NamedMsgIdTest
 
         var files = Texts.For(manager).LN($"One file in {dir}", $"{n} files in {dir}", n);
 
-        files.Text.Should().Be("One file in {dir}");
-        files.PluralText.Should().Be("{n} files in {dir}");
+        files.Id.Should().Be("One file in {dir}");
+        files.PluralId.Should().Be("{n} files in {dir}");
         files.Arguments.Should().Equal(n, "C:");
-        files.Value.Should().Be(expected);
+        files.Text.Should().Be(expected);
     }
 
     [Test]
@@ -154,11 +154,11 @@ public class NamedMsgIdTest
         var files = manager.Plural(Texts.Domain, $"{name} has one file", $"{count:N0} files", count);
 
         files.Arguments.Should().Equal(3, "Kim");
-        files.Value.Should().Be("3 filer hos Kim");
+        files.Text.Should().Be("3 filer hos Kim");
         files.Count = 1;
-        files.Value.Should().Be("Kim har én fil");
+        files.Text.Should().Be("Kim har én fil");
         files.Count = 1234;
-        files.Value.Should().Be("1.234 filer hos Kim");
+        files.Text.Should().Be("1.234 filer hos Kim");
     }
 
     [Test]
@@ -168,15 +168,15 @@ public class NamedMsgIdTest
         var count = 1;
 
         var files = Texts.For(manager).LN("One file", $"{count} files", count);
-        files.Value.Should().Be("Én fil");
+        files.Text.Should().Be("Én fil");
         files.Count = 5;
 
-        files.Value.Should().Be("5 filer");
+        files.Text.Should().Be("5 filer");
     }
 
     [Test]
     [NotInParallel("CatalogRefresh")]
-    public void Value_When_TheLanguageChanges_Then_TheNamedTextsAreReformatted()
+    public void Text_When_TheLanguageChanges_Then_TheNamedTextsAreReformatted()
     {
         var manager = CreateMultilingualManager(
             Cultures.Danish,
@@ -188,14 +188,14 @@ public class NamedMsgIdTest
         var text = Texts.For(manager).L($"{done:N0} of {total:N0} files");
         var files = Texts.For(manager).LN($"{count} file", $"{count} files", count);
         var values = new List<string>();
-        text.PropertyChanged += (_, _) => values.Add(text.Value);
-        text.Value.Should().Be("5.000 filer, 1.234 færdige");
-        files.Value.Should().Be("2 filer");
+        text.PropertyChanged += (_, _) => values.Add(text.Text);
+        text.Text.Should().Be("5.000 filer, 1.234 færdige");
+        files.Text.Should().Be("2 filer");
 
         manager.Culture = Cultures.French;
 
         values.Should().Equal(string.Format(Cultures.French, "{0:N0} sur {1:N0} fichiers", 1234, 5000));
-        files.Value.Should().Be("2 fichiers");
+        files.Text.Should().Be("2 fichiers");
         manager.Culture = Cultures.Danish;
         values.Last().Should().Be("5.000 filer, 1.234 færdige");
     }
@@ -209,12 +209,12 @@ public class NamedMsgIdTest
 
         var format = manager.Format(Texts.Domain, $"{total} files: {done} of {total}");
         format.ArgumentCount.Should().Be(2);
-        format.Value.Should().Be("2 af 7 (af 7 filer)");
+        format.Text.Should().Be("2 af 7 (af 7 filer)");
         format[0] = 9;
         format[1] = 3;
 
-        format.Text.Should().Be("{total} files: {done} of {total}");
-        format.Value.Should().Be("3 af 9 (af 9 filer)");
+        format.Id.Should().Be("{total} files: {done} of {total}");
+        format.Text.Should().Be("3 af 9 (af 9 filer)");
     }
 
     [Test]
@@ -224,7 +224,7 @@ public class NamedMsgIdTest
         var count = 3;
 
         manager.GetParticularString(Texts.Domain, "Toolbar", $"{count} files").Should().Be("3 filer i værktøjslinjen");
-        Texts.For(manager).LC("Toolbar", $"{count} files").Value.Should().Be("3 filer i værktøjslinjen");
+        Texts.For(manager).LC("Toolbar", $"{count} files").Text.Should().Be("3 filer i værktøjslinjen");
     }
 
     [Test]
@@ -234,7 +234,7 @@ public class NamedMsgIdTest
         var status = Status.Active;
         var ratio = 2.7;
 
-        // Review finding: (int)x and x were one argument, so both holes showed the first hole's value.
+        // (int)x and x used to be one argument, so both holes showed the first hole's value.
         manager.GetString(Texts.Domain, $"{(int)ratio} vs {ratio}").Should().Be("2 vs 2,7");
         manager.GetString(Texts.Domain, $"{(int)status} ({status})").Should().Be("Active [1]");
         manager.Text(Texts.Domain, $"{(int)status} ({status})").Arguments.Should().Equal(1, Status.Active);
@@ -251,22 +251,22 @@ public class NamedMsgIdTest
         string? name = "Kim";
         List<int>? maybe = new List<int> { 1, 2 };
 
-        // The user's decision A: {this.total} and {total} are the same name, so they are one argument.
+        // {this.total} and {total} are the same name, so they are one argument.
 #pragma warning disable SA1101 // The field written without this. is what the test is about.
         var text = Texts.For(manager).L($"{this.total} of {total}");
 #pragma warning restore SA1101
         var bang = Texts.For(manager).L($"{name!} and {name}");
         var conditional = Texts.For(manager).L($"{maybe.Count} or {maybe?.Count}");
 
-        text.Text.Should().Be("{total} of {total}");
+        text.Id.Should().Be("{total} of {total}");
         text.Arguments.Should().Equal(7);
-        text.Value.Should().Be("7 af 7");
-        bang.Text.Should().Be("{name} and {name}");
+        text.Text.Should().Be("7 af 7");
+        bang.Id.Should().Be("{name} and {name}");
         bang.Arguments.Should().Equal("Kim");
-        bang.Value.Should().Be("Kim og Kim");
-        conditional.Text.Should().Be("{maybe.Count} or {maybe.Count}");
+        bang.Text.Should().Be("Kim og Kim");
+        conditional.Id.Should().Be("{maybe.Count} or {maybe.Count}");
         conditional.Arguments.Should().Equal(2);
-        conditional.Value.Should().Be("2 eller 2");
+        conditional.Text.Should().Be("2 eller 2");
     }
 
     [Test]
@@ -276,16 +276,16 @@ public class NamedMsgIdTest
         var ratio = 2.7;
 
         var same = Texts.For(manager).L($"{(int)ratio} and {(int)ratio}");
-#pragma warning disable SGT0009 // The user's decision B: a cast and the plain value are two arguments, reported by the analyzer.
+#pragma warning disable SGT0009 // A cast and the plain value are two arguments, reported by the analyzer.
         var different = Texts.For(manager).L($"{(int)ratio} vs {ratio}");
 #pragma warning restore SGT0009
 
-        same.Text.Should().Be("{ratio} and {ratio}");
+        same.Id.Should().Be("{ratio} and {ratio}");
         same.Arguments.Should().Equal(2);
-        same.Value.Should().Be("2 og 2");
-        different.Text.Should().Be("{ratio} vs {1}");
+        same.Text.Should().Be("2 og 2");
+        different.Id.Should().Be("{ratio} vs {1}");
         different.Arguments.Should().Equal(2, 2.7);
-        different.Value.Should().Be("2,7 mod 2");
+        different.Text.Should().Be("2,7 mod 2");
     }
 
     [Test]
@@ -294,13 +294,13 @@ public class NamedMsgIdTest
         var manager = CreateManager(Cultures.Danish);
         var total = 3;
 
-        // The runtime sees only "this.total" and "total", so it joins them by name (decision A); the analyzer reports it (decision C).
+        // The runtime sees only "this.total" and "total", so it joins them by name; the analyzer reports it.
 #pragma warning disable SGT0009 // The value the runtime shows for holes the analyzer reports is what the test is about.
         var text = Texts.For(manager).L($"{this.total} and {total}");
 #pragma warning restore SGT0009
 
-        text.Text.Should().Be("{total} and {total}");
-        text.Value.Should().Be("7 and 7");
+        text.Id.Should().Be("{total} and {total}");
+        text.Text.Should().Be("7 and 7");
     }
 
     [Test]
@@ -308,14 +308,14 @@ public class NamedMsgIdTest
     {
         var manager = CreateManager(Cultures.Danish, P("{total} file", "{total} files", "{total} fil", "{total} filer"));
 
-        // The user's decision D: the count total matches the hole this.total by name.
+        // The count total matches the hole this.total by name.
 #pragma warning disable SA1101 // The field written without this. is what the test is about.
         var files = Texts.For(manager).LN($"{this.total} file", $"{this.total} files", total);
 #pragma warning restore SA1101
 
-        files.Value.Should().Be("7 filer");
+        files.Text.Should().Be("7 filer");
         files.Count = 1;
-        files.Value.Should().Be("1 fil");
+        files.Text.Should().Be("1 fil");
         files.Arguments.Should().Equal(1);
     }
 
@@ -326,11 +326,11 @@ public class NamedMsgIdTest
         var i = 0;
         var calls = 0;
 
-        // Review finding: repeated expressions that are no name paths were one argument, so a side effect was lost.
+        // Repeated expressions that are no name paths used to be one argument, so a side effect was lost.
         manager.GetString(Texts.Domain, $"{i++} then {i++}").Should().Be("0 then 1");
         manager.GetString(Texts.Domain, $"{++calls} and {++calls}").Should().Be("1 and 2");
         var format = manager.Format(Texts.Domain, $"{GetCount()} and {GetCount()}");
-        format.Text.Should().Be("{0} and {1}");
+        format.Id.Should().Be("{0} and {1}");
         format.ArgumentCount.Should().Be(2);
     }
 
@@ -341,10 +341,10 @@ public class NamedMsgIdTest
         LocalizeFormat untranslated = $"{{x}}";
         LocalizeFormat translated = $"{{y}} da";
 
-        // Review finding: a text without holes showed its msgid's doubled braces, unlike the plural forms of such a text.
-        untranslated.MsgId.Should().Be("{{x}}");
-        manager.Text(Texts.Domain, untranslated).Value.Should().Be("{x}");
-        manager.Text(Texts.Domain, translated).Value.Should().Be("{y}-da");
+        // A text without holes used to show its msgid's doubled braces, unlike the plural forms of such a text.
+        untranslated.Id.Should().Be("{{x}}");
+        manager.Text(Texts.Domain, untranslated).Text.Should().Be("{x}");
+        manager.Text(Texts.Domain, translated).Text.Should().Be("{y}-da");
         manager.GetString(Texts.Domain, untranslated).Should().Be("{x}");
     }
 
@@ -396,5 +396,7 @@ public class NamedMsgIdTest
         {
             return this.sources.Select(x => x.TryLoad(domain, cultureName)).FirstOrDefault(x => x != null);
         }
+
+        public IReadOnlyCollection<string> GetCultureNames(string domain) => this.sources.SelectMany(x => x.GetCultureNames(domain)).ToList();
     }
 }

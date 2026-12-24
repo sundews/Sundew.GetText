@@ -14,12 +14,12 @@ using Sundew.Base.Notifications;
 using Sundew.GetText.Internal;
 
 /// <summary>
-/// A live translation of a composite format whose arguments can change: <see cref="Value"/> follows the language of its <see cref="Manager"/>
+/// A live translation of a composite format whose arguments can change: <see cref="Text"/> follows the language of its <see cref="Manager"/>
 /// and every argument set through the indexer.
 /// </summary>
 /// <remarks>
 /// The code alternative for bound values: a view model holds a <see cref="LocalizedFormat"/> and sets <c>format[0] = userName</c> when
-/// the value changes, and the view binds to <see cref="Value"/>. Created by <see cref="LocalizationManager.Format(string, LocalizeFormat)"/>,
+/// the value changes, and the view binds to <see cref="Text"/>. Created by <see cref="LocalizationManager.Format(string, LocalizeFormat)"/>,
 /// <see cref="LocalizationManager.ParticularFormat(string, string, LocalizeFormat)"/> or, for a pattern known only at run time,
 /// <see cref="LocalizationManager.Format(string, string)"/>, <see cref="LocalizationManager.ParticularFormat(string, string, string)"/> and
 /// <see cref="LocalizationManager.Format(string, string?, string, int)"/>.
@@ -45,14 +45,14 @@ public sealed partial class LocalizedFormat : ILocalized, INotificationOwner, IL
         this.Manager = manager;
         this.Domain = domain;
         this.Context = context;
-        this.Text = text;
+        this.Id = text;
         this.shape = shape;
         this.arguments = arguments;
         this.liveValue = new LiveValue(this, manager);
     }
 
     /// <summary>
-    /// Occurs when <see cref="Value"/> changes: on every culture change of its manager, when the catalogs of a domain it uses change and when an argument is set.
+    /// Occurs when <see cref="Text"/> changes: on every culture change of its manager, when the catalogs of a domain it uses change and when an argument is set.
     /// </summary>
     /// <remarks>The translation subscribes to its manager while this event or an observer has a listener.</remarks>
     public event PropertyChangedEventHandler? PropertyChanged
@@ -77,7 +77,7 @@ public sealed partial class LocalizedFormat : ILocalized, INotificationOwner, IL
     /// <summary>
     /// Gets the msgid: the named msgid of an interpolated format, such as <c>Signed in as {name}</c>, or the composite format string.
     /// </summary>
-    public string Text { get; }
+    public string Id { get; }
 
     /// <summary>
     /// Gets the number of arguments.
@@ -87,7 +87,7 @@ public sealed partial class LocalizedFormat : ILocalized, INotificationOwner, IL
     /// <summary>
     /// Gets the current translation.
     /// </summary>
-    public string Value => this.liveValue.Value;
+    public string Text => this.liveValue.Value;
 
     /// <summary>
     /// Gets the subscriptions this translation keeps alive; created on the first subscription, so a translation used once as a string never allocates them.
@@ -95,13 +95,13 @@ public sealed partial class LocalizedFormat : ILocalized, INotificationOwner, IL
     Subscriptions INotificationOwner.TargetSubscriptions => LiveValue.GetOrCreate(ref this.targetSubscriptions);
 
     /// <summary>
-    /// Gets or sets an argument. Setting it reformats <see cref="Value"/> and raises <see cref="PropertyChanged"/> for it on the calling thread.
+    /// Gets or sets an argument. Setting it reformats <see cref="Text"/> and raises <see cref="PropertyChanged"/> for it on the calling thread.
     /// </summary>
     /// <remarks>
     /// For an interpolated format the index counts the distinct holes in order of first appearance, which is the argument order of its named
     /// msgid: in <c>$"{total} files: {done} of {total}"</c>, index 0 is <c>total</c> (both holes: name paths with the same name, cast,
     /// alignment and format are one argument) and index 1 is <c>done</c>. A hole that is
-    /// not a name path, such as <c>{Next()}</c>, is an argument of its own each time it is written (see <see cref="LocalizeFormat.MsgId"/>). For a composite
+    /// not a name path, such as <c>{Next()}</c>, is an argument of its own each time it is written (see <see cref="LocalizeFormat.Id"/>). For a composite
     /// format string it is the placeholder index.
     /// </remarks>
     /// <param name="index">The index of the argument.</param>
@@ -132,13 +132,13 @@ public sealed partial class LocalizedFormat : ILocalized, INotificationOwner, IL
     }
 
     /// <summary>
-    /// Converts the translation to its current <see cref="Value"/>.
+    /// Converts the translation to its current <see cref="Text"/>.
     /// </summary>
     /// <param name="text">The translation.</param>
     [return: NotNullIfNotNull(nameof(text))]
     public static implicit operator string?(LocalizedFormat? text)
     {
-        return text?.Value;
+        return text?.Text;
     }
 
     /// <inheritdoc/>
@@ -148,12 +148,12 @@ public sealed partial class LocalizedFormat : ILocalized, INotificationOwner, IL
     }
 
     /// <summary>
-    /// Returns the current <see cref="Value"/>.
+    /// Returns the current <see cref="Text"/>.
     /// </summary>
     /// <returns>The current translation.</returns>
     public override string ToString()
     {
-        return this.Value;
+        return this.Text;
     }
 
     string ILiveValueOwner.Compute(LanguageState state)
@@ -163,8 +163,8 @@ public sealed partial class LocalizedFormat : ILocalized, INotificationOwner, IL
             return this.Manager.TranslateShaped(state, this.Domain, this.Context, this.shape, this.arguments);
         }
 
-        var translation = this.Manager.Translate(state, this.Domain, this.Context, this.Text);
-        return this.arguments.Length == 0 ? translation : this.Manager.FormatTranslation(state, translation, this.Text, this.arguments);
+        var translation = this.Manager.Translate(state, this.Domain, this.Context, this.Id);
+        return this.arguments.Length == 0 ? translation : this.Manager.FormatTranslation(state, translation, this.Id, this.arguments);
     }
 
     private void CheckIndex(int index)
@@ -174,7 +174,7 @@ public sealed partial class LocalizedFormat : ILocalized, INotificationOwner, IL
             throw new ArgumentOutOfRangeException(
                 nameof(index),
                 index,
-                $"The format \"{this.Text}\" has {this.arguments.Length} argument(s). A format with arguments that are set later is created from a composite format string with a placeholder for each, or with an explicit argument count.");
+                $"The format \"{this.Id}\" has {this.arguments.Length} argument(s). A format with arguments that are set later is created from a composite format string with a placeholder for each, or with an explicit argument count.");
         }
     }
 }

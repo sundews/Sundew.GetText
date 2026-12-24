@@ -16,13 +16,14 @@ using Sundew.GetText.Internal;
 
 /// <summary>
 /// The interpolated string handler of the localization API: <c>$"{done} of {total} files"</c> has the named msgid
-/// <c>{done} of {total} files</c> and the arguments <c>[done, total]</c>. Replaces FormattableStringAdapter.
+/// <c>{done} of {total} files</c> and the arguments <c>[done, total]</c>. Where GetText.NET took a <see cref="System.FormattableString"/>,
+/// Sundew.GetText takes a <see cref="LocalizeFormat"/>.
 /// </summary>
 /// <remarks>
 /// <para>
 /// The handler builds no string: it keeps the values of the holes and the texts the compiler passes (the literals, the source text of each
 /// hole's expression, the alignments and the formats). The msgid is built once per shape of the call and cached, by the rule of
-/// <see cref="MsgId"/>.
+/// <see cref="Id"/>.
 /// </para>
 /// <para>
 /// A string converts to a <see cref="LocalizeFormat"/> with that string as the msgid and no arguments. <c>default(LocalizeFormat)</c> has
@@ -91,12 +92,12 @@ public struct LocalizeFormat
     /// argument of its own: <c>$"{Next()} and {Next()}"</c> has the msgid <c>{0} and {1}</c>.
     /// </para>
     /// </remarks>
-    public readonly string MsgId => this.text ?? (this.slots is null ? string.Empty : this.GetShape()!.Shape.MsgId);
+    public readonly string Id => this.text ?? (this.slots is null ? string.Empty : this.GetShape()!.Shape.MsgId);
 
     /// <summary>
-    /// Gets the numbered composite format with one placeholder per hole, such as <c>{0} of {1:N0} files</c>: the msgid of the legacy
-    /// <see cref="Catalog"/> API (GetText.NET's), which formats it with <see cref="Arguments"/>. The localization manager and the
-    /// <c>L</c>-family shorthand use <see cref="MsgId"/> instead.
+    /// Gets the numbered composite format with one placeholder per hole, such as <c>{0} of {1:N0} files</c>: the msgid the
+    /// <see cref="Catalog"/> API looks up, which it formats with <see cref="Arguments"/>. The localization manager and the
+    /// <c>L</c>-family shorthand use <see cref="Id"/> instead.
     /// </summary>
     public readonly string Format => this.text ?? (this.slots is null ? string.Empty : this.GetShape()!.NumberedFormat);
 

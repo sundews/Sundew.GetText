@@ -44,10 +44,10 @@ public static class Program
         return failures == 0 ? 0 : 1;
     }
 
-    // Decision 3: setting Count replaces the hole written like the count; the texts are not in the catalogs, so the English msgids show.
+    // Setting Count replaces the hole written like the count; the texts are not in the catalogs, so the English msgids show.
     private static string Recount(LocalizedPlural plural, long count)
     {
         plural.Count = count;
-        return plural.Value;
+        return plural.Text;
     }
 }

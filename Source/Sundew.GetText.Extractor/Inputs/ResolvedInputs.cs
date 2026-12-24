@@ -8,6 +8,7 @@
 namespace Sundew.GetText.Extractor.Inputs;
 
 using System.Collections.Generic;
+using Sundew.GetText.Extractor.Extraction;
 
 /// <summary>
 /// The projects and catalog files the inputs of a verb name.
@@ -22,7 +23,7 @@ internal sealed class ResolvedInputs
     public List<ProjectFile> Projects { get; } = new List<ProjectFile>();
 
     /// <summary>
-    /// Gets every project the inputs name, in scope or not, so a library's domain can be found by its root namespace.
+    /// Gets every project the inputs name, in scope or not, so the projects a project references can be followed.
     /// </summary>
     public List<ProjectFile> AllProjects { get; } = new List<ProjectFile>();
 
@@ -31,6 +32,11 @@ internal sealed class ResolvedInputs
     /// and an opted-out project that has catalogs (always).
     /// </summary>
     public IReadOnlyList<InputNote> Notes => this.notes;
+
+    /// <summary>
+    /// Gets the diagnostics about the inputs: a project MSBuild could not evaluate (SGX0023).
+    /// </summary>
+    public List<SgxDiagnostic> Diagnostics { get; } = new List<SgxDiagnostic>();
 
     /// <summary>
     /// Gets the .pot files named as inputs.

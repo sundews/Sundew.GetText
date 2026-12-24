@@ -19,11 +19,12 @@ using System.Windows.Controls;
 using System.Windows.Markup;
 using System.Windows.Threading;
 using Sundew.GetText.Internal;
+using Sundew.GetText.Wpf.Development.Tester.Converters;
 using Sundew.GetText.Wpf.Development.Tester.Leak;
 using Sundew.GetText.Wpf.Development.Tester.ViewModels;
 
 /// <summary>
-/// The tester's checks (spec 9.2), run on the UI thread after the window has rendered.
+/// The tester's checks, run on the UI thread after the window has rendered.
 /// </summary>
 internal sealed class TestSequence
 {
@@ -81,6 +82,7 @@ internal sealed class TestSequence
         await Settle();
         await this.CheckPluralForms();
         await this.CheckNullCount();
+        await this.CheckLiveTexts();
         await this.CheckLateCatalogs();
         await this.CheckCrossThread();
         await this.CheckLifetime();
@@ -138,6 +140,12 @@ internal sealed class TestSequence
         }
     }
 
+    private static string LiveTexts(string signedIn, string files, string status)
+    {
+        // The order of ValuesView.ReadLiveTexts: the Value, the Converter, 'Status: {0}', and the setter element's Text and ToolTip.
+        return $"{signedIn}|{files}|{status}|{signedIn}|{files}";
+    }
+
     private static string PluralEnglish(int count) => count == 1 ? "1 file" : $"{count} files";
 
     private static string PluralDanish(int count) => count == 1 ? "1 fil" : $"{count} filer";
@@ -147,6 +155,7 @@ internal sealed class TestSequence
     private void CheckStartup()
     {
         this.runner.Check("X2", "the generated initializer set the application domain", () => XamlDomain.ApplicationDomain, AppDomain);
+        this.runner.Check("A9", "the window shows where the texts come from", () => this.window.Mode.Text, "Catalogs: " + LocalizationManager.Default.CatalogMode);
         this.runner.Check("D0", "the library without the WPF generator registered its catalogs under its own domain", () => LocalizationManager.TryGetDomain(RawAssembly, out var domain) ? domain : "<none>", RawDomain);
         var libraryUri = this.window.DomainsView.LibraryControl.XamlUri?.OriginalString ?? "<null>";
         var rawUri = this.window.DomainsView.RawControl.XamlUri?.OriginalString ?? "<null>";
@@ -248,6 +257,62 @@ internal sealed class TestSequence
         this.runner.Check("P9g", "null again: nothing, or the NullText", Read, "[]|[]|[No count yet]");
     }
 
+    private async Task CheckLiveTexts()
+    {
+        // FL5-FL10: replacing the bound live texts follows the new ones only; the signals (LiveTextSignal.Version) and the converter's calls
+        // show whether an element translated again, which a text alone cannot show.
+        var values = this.window.ValuesView;
+        SetCulture(English);
+        await Settle();
+        var oldSignedIn = this.viewModel.SignedIn;
+        var oldJob = this.viewModel.Job;
+        var signedIn = MainViewModel.CreateSignedIn("Erin");
+        var job = new LiveJob(7);
+        this.viewModel.SignedIn = signedIn;
+        this.viewModel.Job = job;
+        await Settle(30);
+        this.runner.Check("FL5", "replacing the bound object shows its live texts", values.ReadLiveTexts, LiveTexts("Signed in as Erin", "7 files", "Status: Signed in as Erin"));
+
+        var signals = values.ReadLiveSignals();
+        var calls = JobProgressConverter.Calls;
+        oldSignedIn[0] = "Mallory";
+        oldJob.Progress.Count = 9;
+        await Settle(30);
+        var text = values.ReadLiveTexts();
+        var expected = LiveTexts("Signed in as Erin", "7 files", "Status: Signed in as Erin");
+        var signalChanges = values.ReadLiveSignals() - signals;
+        var conversions = JobProgressConverter.Calls - calls;
+        this.runner.Check("FL6", "the replaced live texts change: no element translates again", text == expected && signalChanges == 0 && conversions == 0, $"{text}; {signalChanges} signals, {conversions} conversions");
+
+        signals = values.ReadLiveSignals();
+        calls = JobProgressConverter.Calls;
+        signedIn[0] = "Frank";
+        job.Progress.Count = 1;
+        await Settle(30);
+        text = values.ReadLiveTexts();
+        expected = LiveTexts("Signed in as Frank", "1 file", "Status: Signed in as Frank");
+        signalChanges = values.ReadLiveSignals() - signals;
+        conversions = JobProgressConverter.Calls - calls;
+        this.runner.Check("FL7", "the new live texts change: the elements follow them", text == expected && signalChanges > 0 && conversions > 0, $"{text}; {signalChanges} signals, {conversions} conversions");
+
+        SetCulture(Danish);
+        await Settle();
+        this.runner.Check("FL8", "a language change after the replacement", values.ReadLiveTexts, LiveTexts("Logget ind som Frank", "1 fil", "Status: Logget ind som Frank"));
+        await Task.Run(() =>
+        {
+            signedIn[0] = "Grace";
+            job.Progress.Count = 3;
+        }).ConfigureAwait(true);
+        await Settle(300);
+        this.runner.Check("FL9", "the live texts change on a worker thread", values.ReadLiveTexts, LiveTexts("Logget ind som Grace", "3 filer", "Status: Logget ind som Grace"));
+
+        // The first live texts, changed while they were not shown, are followed again when they are bound again.
+        SetCulture(English);
+        this.viewModel.Reset();
+        await Settle();
+        this.runner.Check("FL10", "the first live texts are bound again and followed", values.ReadLiveTexts, LiveTexts("Signed in as Carol", "2 files", "Status: Signed in as Carol"));
+    }
+
     private async Task CheckLateCatalogs()
     {
         var texts = this.window.TextsView;
@@ -285,8 +350,10 @@ internal sealed class TestSequence
         await Settle();
         var (controls, baselines, lives) = this.AddLeakControls();
         await Settle(300);
+        var following = this.CountFollowingLeakElements();
         this.runner.Check("G0a", "the leak controls render", () => this.FirstLeakText(), "Open file");
-        this.runner.Check("G0b", "nine live texts per leak control", lives.Count == LeakCount * 9, $"{lives.Count} live objects for {LeakCount} controls");
+        this.runner.Check("G0b", $"{LeakControl.LiveObjectCount} live texts per leak control", lives.Count == LeakCount * LeakControl.LiveObjectCount, $"{lives.Count} live objects for {LeakCount} controls");
+        this.runner.Check("G0c", "two elements per leak control follow a live text of the shared view model", following == LeakCount * 2, $"{following} elements follow");
         this.window.LeakHost.Children.Clear();
         for (var round = 0; round < 6; round++)
         {
@@ -308,6 +375,14 @@ internal sealed class TestSequence
         SetCulture(English);
         await Settle(300);
         this.runner.Check("G3d", "after a full GC: no exception on the switches", UnhandledCount == unhandled, $"{UnhandledCount - unhandled} unhandled");
+
+        // FL11: the shared live texts outlived the removed controls that followed them, and still reach the elements that are shown.
+        this.viewModel.SignedIn[0] = "Heidi";
+        this.viewModel.Job.Progress.Count = 4;
+        await Settle(30);
+        this.runner.Check("FL11", "after a full GC: a live text that removed controls followed still updates the shown elements", this.window.ValuesView.ReadLiveTexts, LiveTexts("Signed in as Heidi", "4 files", "Status: Signed in as Heidi"));
+        this.viewModel.Reset();
+        await Settle(30);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -333,6 +408,12 @@ internal sealed class TestSequence
         }
 
         return (controls, baselines, lives);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private int CountFollowingLeakElements()
+    {
+        return this.window.LeakHost.Children.OfType<LeakControl>().Sum(x => x.CountFollowingElements());
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]

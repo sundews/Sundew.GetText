@@ -19,7 +19,7 @@ using Sundew.GetText.Extractor.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// Inputs resolve to projects (3.3): solutions, projects and folders; the projects in scope; where a domain's .pot goes (U7).
+/// Inputs resolve to projects: solutions, projects and folders; the projects in scope; where a domain's .pot goes.
 /// </summary>
 public class InputResolverTest
 {

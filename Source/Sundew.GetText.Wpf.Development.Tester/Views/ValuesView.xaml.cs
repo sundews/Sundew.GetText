@@ -8,10 +8,11 @@
 namespace Sundew.GetText.Wpf.Development.Tester.Views;
 
 using System.Windows.Controls;
+using Sundew.GetText.Internal;
 using Sundew.GetText.Wpf.Development.Tester.Testing;
 
 /// <summary>
-/// Bound values: plurals (P), enums (V), format arguments (F) and named arguments (N). The values change from the da phase to the
+/// Bound values: plurals (P), enums (V), format arguments (F), named arguments (N), converters (Q) and followed live texts (FL). The values change from the da phase to the
 /// da-changed phase (Carol to Dave, 1234.5 to 99.25, 3 to 1 file, 3 of 10 to 4 of 12, InProgress to Done, Dark to Light).
 /// </summary>
 public partial class ValuesView : UserControl
@@ -47,5 +48,44 @@ public partial class ValuesView : UserControl
         runner.Phased("N4", "sgt:Arg element", () => this.ArgElement.Text, new[] { "Carol signed in", "Carol loggede ind", "Dave loggede ind", "Dave hat sich angemeldet", "Dave signed in" });
         runner.Phased("N5", "element syntax arguments (<Binding> content)", () => this.ElementArguments.Text, new[] { "Carol has 1,234.50", "Carol har 1.234,50", "Dave har 99,25", "Dave hat 99,25", "Dave has 99.25" });
         runner.Phased("N7", "a msgstr with other names shows the source text", () => this.Mismatch.Text, new[] { "3 files", "3 files", "4 files", "4 files", "4 files" });
+        runner.Phased("Q1", "Converter maps the Value to a text to translate, again after a language change", () => this.QStatus.Text, new[] { "Working…", "Arbejder…", "Afsluttet", "Abgeschlossen", "Finished" });
+        runner.Phased("Q2", "Converter with ConverterParameter=Short", () => this.QShort.Text, new[] { "Busy", "Optaget", "Afsluttet", "Abgeschlossen", "Finished" });
+        runner.Phased("Q3", "'Status: {0}' with a converted Value", () => this.QFormat.Text, new[] { "Status: Working…", "Status: Arbejder…", "Status: Afsluttet", "Zustand: Abgeschlossen", "Status: Finished" });
+        runner.Phased("Q4", "the converter runs again with the new culture while the number stays", () => this.QCulture.Text, new[] { "Total: 1,234.50", "Total: 1.234,50", "Total: 99,25", "Total: 99,25", "Total: 99.25" });
+        runner.Phased("Q5", "Converter in a style setter", () => this.QSetter.Text, new[] { "Working…", "Arbejder…", "Afsluttet", "Abgeschlossen", "Finished" });
+        runner.Phased("Q6", "Converter on the Source of a binding with a constant Value", () => this.QSource.Text, Expect.Constant("Finished", "Afsluttet", "Abgeschlossen"));
+        runner.Phased("FL1", "a live LocalizedFormat as the Value is shown as its text and follows a change by index", () => this.LiveValue.Text, new[] { "Signed in as Carol", "Logget ind som Carol", "Logget ind som Dave", "Angemeldet als Dave", "Signed in as Dave" });
+        runner.Phased("FL2", "a live LocalizedPlural the Converter returns follows its Count", () => this.LiveConverter.Text, new[] { "2 files", "2 filer", "5 filer", "5 Dateien", "5 files" });
+        runner.Phased("FL3", "a live text as {0} of 'Status: {0}'", () => this.LiveFormat.Text, new[] { "Status: Signed in as Carol", "Status: Logget ind som Carol", "Status: Logget ind som Dave", "Zustand: Angemeldet als Dave", "Status: Signed in as Dave" });
+        runner.Phased("FL4", "live texts in two style setters of one element (Text: the Value, ToolTip: the Converter)", () => LiveTexts(this.LiveSetter), new[] { "Signed in as Carol|2 files", "Logget ind som Carol|2 filer", "Logget ind som Dave|5 filer", "Angemeldet als Dave|5 Dateien", "Signed in as Dave|5 files" });
+    }
+
+    /// <summary>
+    /// Gets the texts of the FL elements: the Value, the Converter, the format and the setter element's text and tooltip.
+    /// </summary>
+    /// <returns>The texts.</returns>
+    internal string ReadLiveTexts()
+    {
+        return $"{this.LiveValue.Text}|{this.LiveConverter.Text}|{this.LiveFormat.Text}|{LiveTexts(this.LiveSetter)}";
+    }
+
+    /// <summary>
+    /// Gets the sum of the live text signals of the FL elements, which grows each time a followed live text makes one translate again.
+    /// </summary>
+    /// <returns>The sum.</returns>
+    internal int ReadLiveSignals()
+    {
+        var sum = 0;
+        foreach (var element in new TextBlock[] { this.LiveValue, this.LiveConverter, this.LiveFormat, this.LiveSetter })
+        {
+            sum += (int)element.GetValue(LiveTextSignal.VersionProperty);
+        }
+
+        return sum;
+    }
+
+    private static string LiveTexts(TextBlock block)
+    {
+        return block.Text + "|" + block.ToolTip;
     }
 }

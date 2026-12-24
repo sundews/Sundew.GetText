@@ -16,7 +16,7 @@ using Sundew.GetText.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// A live translation subscribes to its manager only while something listens, and its value is current on every read (design 5.6, decision 2).
+/// A live translation subscribes to its manager only while something listens, and its value is current on every read.
 /// </summary>
 [NotInParallel("CatalogRefresh")]
 public class LazySubscriptionTest
@@ -60,7 +60,7 @@ public class LazySubscriptionTest
     }
 
     [Test]
-    public void Value_When_TheCultureChangedWhileNobodyListened_Then_ItIsCurrentOnReadAndNothingWasRaised()
+    public void Text_When_TheCultureChangedWhileNobodyListened_Then_ItIsCurrentOnReadAndNothingWasRaised()
     {
         var manager = new LocalizationManager(Cultures.Danish);
         var text = manager.Text(Texts.Domain, "Open");
@@ -72,7 +72,7 @@ public class LazySubscriptionTest
         manager.Culture = Cultures.French;
 
         notifications.Should().Be(0);
-        text.Value.Should().Be("Ouvrir");
+        text.Text.Should().Be("Ouvrir");
     }
 
     [Test]
@@ -80,7 +80,7 @@ public class LazySubscriptionTest
     {
         var manager = new LocalizationManager(Cultures.Danish);
         var text = manager.Text(Texts.Domain, "Open");
-        text.Value.Should().Be("Åbn");
+        text.Text.Should().Be("Åbn");
         manager.Culture = Cultures.French;
         var values = new List<string>();
 
@@ -91,16 +91,16 @@ public class LazySubscriptionTest
     }
 
     [Test]
-    public void Value_When_ACatalogIsRegisteredAfterTheTextWasRead_Then_TheNextReadShowsIt()
+    public void Text_When_ACatalogIsRegisteredAfterTheTextWasRead_Then_TheNextReadShowsIt()
     {
         var domain = "Test." + Guid.NewGuid().ToString("N");
         var manager = new LocalizationManager(Cultures.Danish);
         var text = manager.Text(domain, "Open");
-        text.Value.Should().Be("Open");
+        text.Text.Should().Be("Open");
 
         using var registration = LocalizationManager.RegisterCatalogs(domain, new DictionaryCatalogSource().Add("da", "Open", "Åbn"));
 
-        text.Value.Should().Be("Åbn");
+        text.Text.Should().Be("Åbn");
     }
 
     [Test]
@@ -114,7 +114,7 @@ public class LazySubscriptionTest
         var text = manager.Text(domain, "Open");
         source.LoadCount.Should().Be(0);
 
-        text.Value.Should().Be("Åbn");
+        text.Text.Should().Be("Åbn");
         source.LoadCount.Should().Be(1);
     }
 

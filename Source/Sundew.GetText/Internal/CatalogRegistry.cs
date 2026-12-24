@@ -14,7 +14,6 @@ using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Threading;
-using Sundew.Base.Notifications;
 
 /// <summary>
 /// The catalog sources registered per domain, shared by every <see cref="LocalizationManager"/>, and the catalogs loaded from them.
@@ -31,28 +30,29 @@ internal static class CatalogRegistry
     private static readonly ConcurrentDictionary<string, bool> SeenDomains = new ConcurrentDictionary<string, bool>(StringComparer.Ordinal);
     private static readonly ConcurrentDictionary<string, bool> TriedModules = new ConcurrentDictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
     private static readonly List<WeakReference<LocalizationManager>> Managers = new List<WeakReference<LocalizationManager>>();
-    private static readonly DelegateEvent<CatalogLoadFailed> LoadFailedEvent = new DelegateEvent<CatalogLoadFailed>();
     private static Dictionary<string, DomainEntry> domains = new Dictionary<string, DomainEntry>(StringComparer.Ordinal);
     private static Dictionary<string, string> assemblyDomains = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
     private static int version;
     private static int managerCapacity = MinimumManagerCapacity;
 
-    // The live computations running on this thread, and the failures they postponed (see DeferLoadFailed).
+    // The live computations and loads running on this thread, and what they postponed (see DeferLoadFailed).
     [ThreadStatic]
     private static int deferDepth;
     [ThreadStatic]
     private static List<CatalogLoadFailed>? deferredFailures;
+    [ThreadStatic]
+    private static bool isNotifyManagersDeferred;
+
+    /// <summary>
+    /// Occurs when a catalog source throws while it loads a catalog, for the shared registrations and for the catalog overrides of every
+    /// manager. It is the event behind <see cref="LocalizationManager.CatalogLoadFailed"/>; each subscriber is isolated and its exceptions are traced.
+    /// </summary>
+    public static event EventHandler<CatalogLoadFailed>? LoadFailed;
 
     /// <summary>
     /// Gets a number that changes whenever a registration changes, so that live values recompute on their next read.
     /// </summary>
     public static int Version => Volatile.Read(ref version);
-
-    /// <summary>
-    /// Gets the event raised when a catalog source throws while it loads a catalog, for the shared registrations and for the catalog
-    /// overrides of every manager; each subscriber is isolated and its exceptions are traced.
-    /// </summary>
-    public static INotify<CatalogLoadFailed> LoadFailed { get; } = new IsolatedNotify<CatalogLoadFailed>(LoadFailedEvent, static _ => null, nameof(LocalizationManager.CatalogLoadFailed));
 
     /// <summary>
     /// Registers a catalog source for a domain. Registering a source equal to one already registered for the domain changes nothing.
@@ -88,16 +88,15 @@ internal static class CatalogRegistry
             var updated = new List<Registration>(registrations.Length + 1) { registration };
             foreach (var existing in registrations)
             {
-                if (existing.IsAlive)
-                {
-                    updated.Add(existing);
-                }
+                AddIfAlive(updated, existing);
             }
 
             Publish(domain, updated.ToArray());
         }
 
+        registration.RemoveWhenUnloading();
         RefreshIfSeen(domain);
+        NotifyManagers();
         return registration;
     }
 
@@ -105,7 +104,11 @@ internal static class CatalogRegistry
     /// Removes a registration.
     /// </summary>
     /// <param name="registration">The registration.</param>
-    public static void Unregister(Registration registration)
+    /// <param name="isUnloading">
+    /// Whether the assembly of the source is unloading, which a finalizer may have started: the live translations and the managers are then notified
+    /// on a thread of the thread pool, so that no code of the application runs on that of the finalizer.
+    /// </param>
+    public static void Unregister(Registration registration, bool isUnloading)
     {
         lock (Gate)
         {
@@ -117,16 +120,124 @@ internal static class CatalogRegistry
             var updated = new List<Registration>(entry.Registrations.Length);
             foreach (var existing in entry.Registrations)
             {
-                if (!ReferenceEquals(existing, registration) && existing.IsAlive)
+                if (!ReferenceEquals(existing, registration))
                 {
-                    updated.Add(existing);
+                    AddIfAlive(updated, existing);
                 }
             }
 
             Publish(registration.Domain, updated.ToArray());
         }
 
-        RefreshIfSeen(registration.Domain);
+        if (isUnloading)
+        {
+            ThreadPool.UnsafeQueueUserWorkItem(static domain => NotifyUnregistered((string)domain!), registration.Domain);
+        }
+        else
+        {
+            NotifyUnregistered(registration.Domain);
+        }
+    }
+
+    /// <summary>
+    /// Drops the loaded catalogs of a registration's domain and refreshes the live translations, because its source has other texts now.
+    /// The other sources of the domain are asked again too. Does nothing when the registration was removed.
+    /// </summary>
+    /// <param name="registration">The registration.</param>
+    /// <param name="areTextsChanged">
+    /// <see langword="false"/> when only the languages of the source or the <see cref="CatalogMode"/> changed, so that the loaded catalogs are kept.
+    /// </param>
+    public static void Refresh(Registration registration, bool areTextsChanged)
+    {
+        lock (Gate)
+        {
+            if (!domains.TryGetValue(registration.Domain, out var entry) || Array.IndexOf(entry.Registrations, registration) < 0)
+            {
+                return;
+            }
+
+            Publish(registration.Domain, entry.Registrations, areTextsChanged ? null : entry.Catalogs);
+        }
+
+        if (areTextsChanged)
+        {
+            RefreshIfSeen(registration.Domain);
+        }
+
+        NotifyManagers();
+    }
+
+    /// <summary>
+    /// Gets the highest mode of the registered catalogs.
+    /// </summary>
+    /// <returns>The mode.</returns>
+    public static CatalogMode GetMode()
+    {
+        var mode = CatalogMode.Compiled;
+        foreach (var entry in Volatile.Read(ref domains).Values)
+        {
+            var entryMode = entry.GetMode();
+            mode = entryMode > mode ? entryMode : mode;
+        }
+
+        return mode;
+    }
+
+    /// <summary>
+    /// Adds the cultures of the registered catalogs and the languages of their msgids.
+    /// </summary>
+    /// <param name="cultures">Receives the cultures.</param>
+    /// <param name="overrides">The domains whose registered catalogs are not used, or <see langword="null"/>. Their msgids are the same.</param>
+    /// <param name="failures">Receives the sources that failed.</param>
+    public static void AddCultures(CultureListBuilder cultures, IReadOnlyDictionary<string, ICatalogSource>? overrides, List<CatalogLoadFailed> failures)
+    {
+        foreach (var entry in Volatile.Read(ref domains).Values)
+        {
+            entry.AddCultures(cultures, overrides is null || !overrides.ContainsKey(entry.Domain), failures);
+        }
+    }
+
+    /// <summary>
+    /// Adds the cultures of the registered catalogs of one domain and the language of its msgids.
+    /// </summary>
+    /// <remarks>
+    /// As for a lookup, the module initializer of the assembly the domain is named after is run when nothing is registered yet.
+    /// </remarks>
+    /// <param name="domain">The domain.</param>
+    /// <param name="cultures">Receives the cultures.</param>
+    /// <param name="includeCatalogs">Whether the registered catalogs are used; the msgids are the same if they are not.</param>
+    /// <param name="failures">Receives the sources that failed.</param>
+    public static void AddCultures(string domain, CultureListBuilder cultures, bool includeCatalogs, List<CatalogLoadFailed> failures)
+    {
+        if (!Volatile.Read(ref domains).TryGetValue(domain, out var entry) && RunModuleConstructorsOnce(domain))
+        {
+            Volatile.Read(ref domains).TryGetValue(domain, out entry);
+        }
+
+        entry?.AddCultures(cultures, includeCatalogs, failures);
+    }
+
+    /// <summary>
+    /// Gets the culture names of a source, treating a source that fails as having no catalogs.
+    /// </summary>
+    /// <param name="source">The source.</param>
+    /// <param name="domain">The domain.</param>
+    /// <param name="getCultureNames">Gets the names, on behalf of the source.</param>
+    /// <param name="failures">Receives the failure, with an empty culture name, to be raised with <see cref="RaiseLoadFailed"/> once the result is cached.</param>
+    /// <returns>The culture names.</returns>
+    public static IReadOnlyCollection<string> GetCultureNames(ICatalogSource source, string domain, Func<IReadOnlyCollection<string>?> getCultureNames, List<CatalogLoadFailed> failures)
+    {
+        try
+        {
+            // Copied: a source written by an application may return a collection it changes later.
+            return getCultureNames() is { } cultureNames ? new List<string>(cultureNames) : Array.Empty<string>();
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            Trace.TraceError($"Sundew.GetText: finding the cultures of the domain '{domain}' in {source} failed, so they are not available: {exception}");
+            failures.Add(new CatalogLoadFailed(domain, string.Empty, source, exception));
+            return Array.Empty<string>();
+        }
     }
 
     /// <summary>
@@ -153,9 +264,19 @@ internal static class CatalogRegistry
             return catalogs;
         }
 
-        var failures = new List<CatalogLoadFailed>();
-        catalogs = entry.Catalogs.GetOrAdd(cultureName, static (name, state) => Load(state.Entry, name, state.Failures), (Entry: entry, Failures: failures));
-        RaiseLoadFailed(failures);
+        // Postponed, because a source may also raise a failure itself while it loads, as an EmbeddedCatalogSource does that another source asks.
+        DeferLoadFailed();
+        try
+        {
+            var failures = new List<CatalogLoadFailed>();
+            catalogs = entry.Catalogs.GetOrAdd(cultureName, static (name, state) => Load(state.Entry, name, state.Failures), (Entry: entry, Failures: failures));
+            RaiseLoadFailed(failures);
+        }
+        finally
+        {
+            EndDeferLoadFailed();
+        }
+
         return catalogs;
     }
 
@@ -209,8 +330,8 @@ internal static class CatalogRegistry
 
     /// <summary>
     /// Raises <see cref="LoadFailed"/> for each failure, on the calling thread. Call it after the result of the load is cached and outside
-    /// any lock. While a live translation computes on this thread (inside <see cref="DeferLoadFailed"/>), the failures are kept and raised
-    /// when the outermost computation has released its lock.
+    /// any lock. While a live translation computes or a catalog is loaded on this thread (inside <see cref="DeferLoadFailed"/>), the failures
+    /// are kept and raised when the outermost computation has released its lock, or the catalog is cached.
     /// </summary>
     /// <param name="failures">The failures, collected on the calling thread.</param>
     public static void RaiseLoadFailed(List<CatalogLoadFailed> failures)
@@ -230,9 +351,10 @@ internal static class CatalogRegistry
     }
 
     /// <summary>
-    /// Postpones <see cref="LoadFailed"/> on this thread until <see cref="EndDeferLoadFailed"/>: a live translation computes under its lock,
-    /// and a subscriber must neither run under it (it may wait for another thread that reads the same translation) nor change the culture
-    /// in the middle of the computation.
+    /// Postpones <see cref="LoadFailed"/>, and the property changes of a registration that the computation causes, on this thread until
+    /// <see cref="EndDeferLoadFailed"/>: a live translation computes under its lock, and a subscriber must neither run under it (it may wait for
+    /// another thread that reads the same translation) nor change the culture in the middle of the computation. The load of a catalog postpones
+    /// them too, until its result is cached: a subscriber that translates would otherwise load the catalog, and be called, again and again.
     /// </summary>
     public static void DeferLoadFailed()
     {
@@ -249,6 +371,12 @@ internal static class CatalogRegistry
             return;
         }
 
+        if (isNotifyManagersDeferred)
+        {
+            isNotifyManagersDeferred = false;
+            NotifyManagers();
+        }
+
         var failures = deferredFailures;
         if (failures is null || failures.Count == 0)
         {
@@ -263,13 +391,23 @@ internal static class CatalogRegistry
     {
         foreach (var failure in failures)
         {
-            try
+            var handlers = LoadFailed;
+            if (handlers is null)
             {
-                LoadFailedEvent.Raise(failure);
+                return;
             }
-            catch (Exception exception)
+
+            // Each handler is called on its own: invoking the event would stop at the first one that throws.
+            foreach (var handler in handlers.GetInvocationList())
             {
-                Trace.TraceError($"Sundew.GetText: a CatalogLoadFailed subscriber threw: {exception}");
+                try
+                {
+                    ((EventHandler<CatalogLoadFailed>)handler).Invoke(null, failure);
+                }
+                catch (Exception exception)
+                {
+                    Trace.TraceError($"Sundew.GetText: a CatalogLoadFailed subscriber threw: {exception}");
+                }
             }
         }
     }
@@ -290,6 +428,12 @@ internal static class CatalogRegistry
 
             Managers.Add(new WeakReference<LocalizationManager>(manager));
         }
+    }
+
+    private static void NotifyUnregistered(string domain)
+    {
+        RefreshIfSeen(domain);
+        NotifyManagers();
     }
 
     private static DomainEntry? GetEntry(string domain)
@@ -322,7 +466,7 @@ internal static class CatalogRegistry
         List<Catalog>? catalogs = null;
         foreach (var registration in entry.Registrations)
         {
-            var catalog = TryLoad(registration.Source, entry.Domain, cultureName, failures);
+            var catalog = registration.TryLoad(cultureName, failures);
             if (catalog != null)
             {
                 catalogs ??= new List<Catalog>(entry.Registrations.Length);
@@ -333,7 +477,19 @@ internal static class CatalogRegistry
         return catalogs is null ? CatalogSet.Empty : new CatalogSet(catalogs.ToArray());
     }
 
-    private static void Publish(string domain, Registration[] registrations)
+    private static void AddIfAlive(List<Registration> registrations, Registration registration)
+    {
+        if (registration.IsAlive)
+        {
+            registrations.Add(registration);
+        }
+        else
+        {
+            registration.StopWatching();
+        }
+    }
+
+    private static void Publish(string domain, Registration[] registrations, ConcurrentDictionary<string, CatalogSet>? catalogs = null)
     {
         var updated = new Dictionary<string, DomainEntry>(domains, StringComparer.Ordinal);
         if (registrations.Length == 0)
@@ -342,7 +498,7 @@ internal static class CatalogRegistry
         }
         else
         {
-            updated[domain] = new DomainEntry(domain, registrations);
+            updated[domain] = new DomainEntry(domain, registrations, catalogs);
         }
 
         var updatedAssemblyDomains = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -370,10 +526,36 @@ internal static class CatalogRegistry
             return;
         }
 
-        List<LocalizationManager> managers;
+        foreach (var manager in GetManagers())
+        {
+            manager.InvalidateCatalogs(domain);
+        }
+    }
+
+    /// <summary>
+    /// Lets the managers announce the properties that depend on the registrations, after the live translations were refreshed.
+    /// </summary>
+    private static void NotifyManagers()
+    {
+        if (deferDepth > 0)
+        {
+            isNotifyManagersDeferred = true;
+            return;
+        }
+
+        // Pairs with the barrier in CatalogProperty.Get.
+        Interlocked.MemoryBarrier();
+        foreach (var manager in GetManagers())
+        {
+            manager.NotifyCatalogProperties();
+        }
+    }
+
+    private static List<LocalizationManager> GetManagers()
+    {
         lock (Managers)
         {
-            managers = new List<LocalizationManager>(Managers.Count);
+            var managers = new List<LocalizationManager>(Managers.Count);
             foreach (var reference in Managers)
             {
                 if (reference.TryGetTarget(out var manager))
@@ -381,11 +563,8 @@ internal static class CatalogRegistry
                     managers.Add(manager);
                 }
             }
-        }
 
-        foreach (var manager in managers)
-        {
-            manager.InvalidateCatalogs(domain);
+            return managers;
         }
     }
 
@@ -428,16 +607,82 @@ internal static class CatalogRegistry
 
     private sealed class DomainEntry
     {
-        public DomainEntry(string domain, Registration[] registrations)
+        private const int UnknownMode = -1;
+        private int mode = UnknownMode;
+        private List<string>? cultureNames;
+
+        public DomainEntry(string domain, Registration[] registrations, ConcurrentDictionary<string, CatalogSet>? catalogs)
         {
             this.Domain = domain;
             this.Registrations = registrations;
+            this.Catalogs = catalogs ?? new ConcurrentDictionary<string, CatalogSet>(StringComparer.OrdinalIgnoreCase);
         }
 
         public string Domain { get; }
 
         public Registration[] Registrations { get; }
 
-        public ConcurrentDictionary<string, CatalogSet> Catalogs { get; } = new ConcurrentDictionary<string, CatalogSet>(StringComparer.OrdinalIgnoreCase);
+        public ConcurrentDictionary<string, CatalogSet> Catalogs { get; }
+
+        /// <summary>
+        /// Gets the highest mode of the sources. It is kept, because a source whose mode changes gives the domain a new entry.
+        /// </summary>
+        /// <returns>The mode.</returns>
+        public CatalogMode GetMode()
+        {
+            var known = Volatile.Read(ref this.mode);
+            if (known != UnknownMode)
+            {
+                return (CatalogMode)known;
+            }
+
+            var highest = CatalogMode.Compiled;
+            foreach (var registration in this.Registrations)
+            {
+                var registrationMode = registration.IsAlive ? registration.GetMode() : CatalogMode.Compiled;
+                highest = registrationMode > highest ? registrationMode : highest;
+            }
+
+            Volatile.Write(ref this.mode, (int)highest);
+            return highest;
+        }
+
+        /// <summary>
+        /// Adds the cultures of the sources and the languages of the msgids. They are kept, because a source whose languages change gives the domain a
+        /// new entry.
+        /// </summary>
+        /// <param name="cultures">Receives the cultures.</param>
+        /// <param name="includeCatalogs">Whether to add the cultures of the catalogs and not only the languages of the msgids.</param>
+        /// <param name="failures">Receives the sources that failed.</param>
+        public void AddCultures(CultureListBuilder cultures, bool includeCatalogs, List<CatalogLoadFailed> failures)
+        {
+            foreach (var registration in this.Registrations)
+            {
+                cultures.AddSourceLanguage(registration.IsAlive ? registration.SourceLanguage : null);
+            }
+
+            if (!includeCatalogs)
+            {
+                return;
+            }
+
+            var names = Volatile.Read(ref this.cultureNames);
+            if (names is null)
+            {
+                var found = new List<string>();
+                foreach (var registration in this.Registrations)
+                {
+                    if (registration.IsAlive)
+                    {
+                        found.AddRange(CatalogRegistry.GetCultureNames(registration.Source, this.Domain, registration.GetCultureNames, failures));
+                    }
+                }
+
+                names = found;
+                Volatile.Write(ref this.cultureNames, names);
+            }
+
+            cultures.AddCatalogs(names);
+        }
     }
 }

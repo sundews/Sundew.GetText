@@ -18,7 +18,7 @@ using Microsoft.UI.Xaml.Markup;
 using Sundew.GetText.Internal;
 
 /// <summary>
-/// The argument names of each XAML file (route 1), registered by the module initializers the Sundew.GetText.WinUI generator emits; not
+/// The argument names of each XAML file, registered by the module initializers the Sundew.GetText.WinUI generator emits; not
 /// meant to be called by hand.
 /// </summary>
 /// <remarks>
@@ -28,12 +28,12 @@ using Sundew.GetText.Internal;
 /// a usage is identified from WinUI's service provider, so usages in other files and other assemblies never interfere.
 /// </para>
 /// <para>
-/// Identification relies on what WinUI 3 (WinAppSDK 2.7) does, measured under NativeAOT: <c>IUriContext.BaseUri</c> names the file of a
-/// usage in a page, user control, window or resource dictionary file and its setters; in a template, <c>IRootObjectProvider.RootObject</c>
-/// is the root of the file that defines the template (an x:Class is matched in its own assembly); a theme dictionary loaded without
-/// Source is recognised by its keys, for usages of its own library's {l:Localize} (or, in the application, {sgt:Localize}); in an App.xaml
-/// template RootObject throws E_FAIL. XAML loaded by XamlReader.Load cannot be identified and shows raw holes unless it uses the element
-/// form.
+/// The file of a usage is found from WinUI's service provider: <c>IUriContext.BaseUri</c> names it in a page, user control, window or
+/// resource dictionary file and its setters; in a template, <c>IRootObjectProvider.RootObject</c> is the root of the file that defines the
+/// template (an x:Class is matched in its own assembly); a theme dictionary loaded without Source is recognised by its keys, for usages of
+/// its own library's {l:Localize} (or, in the application, {sgt:Localize}). The root of a template in App.xaml cannot be read, and XAML
+/// loaded by XamlReader.Load cannot be identified: there the holes show as written unless the element form
+/// (<c>sgt:Localizations.Arguments</c>) names the values.
 /// </para>
 /// </remarks>
 [EditorBrowsable(EditorBrowsableState.Never)]

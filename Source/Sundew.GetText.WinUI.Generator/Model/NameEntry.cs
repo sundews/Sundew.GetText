@@ -10,7 +10,7 @@ namespace Sundew.GetText.WinUI.Generator.Model;
 using Sundew.GetText.Generator.Model;
 
 /// <summary>
-/// The argument names of a text in a XAML file (route 1).
+/// The argument names of a text in a XAML file.
 /// </summary>
 /// <param name="Context">The context, or <see langword="null"/>.</param>
 /// <param name="Text">The msgid.</param>

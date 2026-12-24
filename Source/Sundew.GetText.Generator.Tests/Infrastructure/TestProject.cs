@@ -27,6 +27,7 @@ public sealed class TestProject
         this.Properties["SundewGetTextGlobalUsing"] = "true";
         this.Properties["SundewGetTextEnumTexts"] = "true";
         this.Properties["SundewGetTextPluralRules"] = "false";
+        this.Properties["SundewGetTextReferencedCatalogs"] = "true";
         this.Properties["SundewGetTextModuleInitializerPolyfill"] = "auto";
         this.Properties["SundewGetTextCallerArgumentExpressionPolyfill"] = "auto";
         this.Properties["RootNamespace"] = "Probe";

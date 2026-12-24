@@ -19,7 +19,7 @@ using TUnit.Core;
 
 /// <summary>
 /// <see cref="LocalizationManager.LocalizationInvalidated"/> is raised for culture changes and for late catalog registrations, and the
-/// live translations listen to it; <see cref="LocalizationManager.LanguageChanged"/> stays culture-only (decision 8, follow-up design 6).
+/// live translations listen to it; <see cref="LocalizationManager.LanguageChanged"/> stays culture-only.
 /// </summary>
 [NotInParallel("CatalogRefresh")]
 public class LocalizationInvalidatedTest
@@ -32,7 +32,7 @@ public class LocalizationInvalidatedTest
         var owner = new Owner();
         var order = new List<string>();
         var text = manager.Text(domain, "Open");
-        text.PropertyChanged += (_, _) => order.Add("LiveText " + text.Value);
+        text.PropertyChanged += (_, _) => order.Add("LiveText " + text.Text);
         manager.LocalizationInvalidated.Subscribe((_, _, _) => Record("Invalidated"), owner);
         manager.LanguageChanged.Subscribe((_, _, _) => Record("LanguageChanged"), owner);
         manager.PropertyChanged += (_, e) => order.Add("PropertyChanged " + e.PropertyName);
@@ -76,14 +76,14 @@ public class LocalizationInvalidatedTest
         manager.LanguageChanged.Subscribe((_, _, _) => Increment(ref languageChanged), owner);
         manager.PropertyChanged += (_, _) => propertyChanged++;
         var text = manager.Text(domain, "Open");
-        text.Value.Should().Be("Open");
+        text.Text.Should().Be("Open");
 
         using var registration = LocalizationManager.RegisterCatalogs(domain, new DictionaryCatalogSource().Add("da", "Open", "Åbn"));
 
         invalidated.Should().Equal(new LocalizationInvalidated(manager, Cultures.Danish, LocalizationInvalidationReason.CatalogsChanged, new[] { domain }));
         languageChanged.Should().Be(0);
         propertyChanged.Should().Be(0);
-        text.Value.Should().Be("Åbn");
+        text.Text.Should().Be("Åbn");
         GC.KeepAlive(owner);
     }
 
@@ -114,13 +114,13 @@ public class LocalizationInvalidatedTest
         var text = manager.Text(domain, "Open");
         var notifications = 0;
         text.PropertyChanged += (_, _) => notifications++;
-        text.Value.Should().Be("Åbn");
+        text.Text.Should().Be("Åbn");
 
         registration.Dispose();
 
         invalidated.Should().Equal(new LocalizationInvalidated(manager, Cultures.Danish, LocalizationInvalidationReason.CatalogsChanged, new[] { domain }));
         notifications.Should().Be(1);
-        text.Value.Should().Be("Open");
+        text.Text.Should().Be("Open");
         GC.KeepAlive(owner);
     }
 

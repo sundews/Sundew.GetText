@@ -61,9 +61,19 @@ internal sealed class ArgumentInput
     /// <summary>Gets a value indicating whether the Count is set.</summary>
     public bool HasCount { get; }
 
-    /// <summary>Gets the element form arguments (<c>&lt;sgt:Arg Name="..." Value="..."/&gt;</c>), by name, in document order.</summary>
+    /// <summary>Gets the element form arguments (<c>&lt;sgt:Arg Placeholder="..." Value="..."/&gt;</c>), by name, in document order.</summary>
     public IReadOnlyList<KeyValuePair<string, object?>> Named { get; }
 
     /// <summary>Gets the x:Name of the element, or <see langword="null"/>.</summary>
     public string? ElementName { get; }
+
+    /// <summary>
+    /// Creates the same input with another Value, such as the Value converted by the extension's Converter.
+    /// </summary>
+    /// <param name="value">The Value.</param>
+    /// <returns>The input.</returns>
+    public ArgumentInput WithValue(object? value)
+    {
+        return new ArgumentInput(value, this.HasValue, this.Arguments, this.Count, this.HasCount, this.Named, this.ElementName);
+    }
 }

@@ -21,6 +21,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Embedded as they are, under the names a build that embeds .po files gives them: the domain Both has a .mo at the same place, and the
+         domain Live is what the tests of the live catalogs fall back to. -->
+    <EmbeddedResource Include="Sources\Catalogs\Po\**\*.po" LogicalName="Sundew.GetText.Catalogs/$([System.String]::Copy('%(RecursiveDir)').Replace('\', '/'))%(Filename)%(Extension)" WithCulture="false" Type="Non-Resx" />
+    <EmbeddedResource Include="Sources\Catalogs\Locales\da\Messages.mo" LogicalName="Sundew.GetText.Catalogs/Locales/da/Both.mo" WithCulture="false" Type="Non-Resx" />
+  </ItemGroup>
+
+  <ItemGroup>
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
       <_Parameter1>SourceDirectory</_Parameter1>
       <_Parameter2>$(MSBuildThisFileDirectory)..</_Parameter2>

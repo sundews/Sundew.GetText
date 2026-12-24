@@ -35,7 +35,7 @@ public partial class TemplatesView : UserControl
         runner.Phased("T2a", "ControlTemplate text, first instance", () => this.TemplatedFirst.PartText("PART_Text"), Expect.Constant("Template text", "Skabelontekst", "Vorlagentext"));
         runner.Phased("T2b", "ControlTemplate text, second instance", () => this.TemplatedSecond.PartText("PART_Text"), Expect.Constant("Template text", "Skabelontekst", "Vorlagentext"));
         runner.Phased("T3", "ControlTemplate named text with bindings", () => this.TemplatedFirst.PartText("PART_Named"), Expect.Changing);
-        runner.Phased("T4a", "a style trigger overrides the template text (Template priority, decision 17)", () => this.TemplatedHot.PartText("PART_Text"), Expect.Constant("OVERRIDE", "OVERRIDE", "OVERRIDE"));
+        runner.Phased("T4a", "a style trigger overrides the template text (Template priority)", () => this.TemplatedHot.PartText("PART_Text"), Expect.Constant("OVERRIDE", "OVERRIDE", "OVERRIDE"));
         runner.Phased("T4b", "a ControlTheme style trigger overrides the template text", () => this.TemplatedHot.PartText("PART_Theme"), Expect.Constant("WARM", "WARM", "WARM"));
         runner.Phased("T4c", "a template text without a trigger beside the overridden ones", () => this.TemplatedHot.PartText("PART_Named"), Expect.Changing);
         runner.Phased("N6a", "TemplateBinding argument named by its property (Tag)", () => this.TemplatedFirst.PartText("PART_Tag"), Expect.Constant("Blue tag", "Mærke Blue", "Etikett Blue"));

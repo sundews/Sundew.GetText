@@ -2,12 +2,14 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:sgt="https://github.com/sundews/Sundew.GetText"
+        xmlns:core="clr-namespace:Sundew.GetText;assembly=Sundew.GetText"
         xmlns:views="clr-namespace:Sundew.GetText.Wpf.Development.Tester.Views"
         Title="{sgt:Localize 'Tester window'}"
         Width="900"
         Height="700">
     <ScrollViewer>
         <WrapPanel x:Name="Root" Orientation="Vertical">
+            <TextBlock x:Name="Mode" Text="{Binding CatalogMode, Source={x:Static core:LocalizationManager.Default}, StringFormat='Catalogs: {0}'}" />
             <views:TextsView x:Name="TextsView" />
             <views:ValuesView x:Name="ValuesView" />
             <views:TemplatesView x:Name="TemplatesView" />

@@ -18,9 +18,9 @@ using Sundew.GetText.Extractor.Po;
 using Sundew.GetText.Extractor.Stats;
 
 /// <summary>
-/// <c>sgx import</c> (spec 9.2) [plan]: brings a translated delta back into its .po by (msgctxt, msgid) with a three-way check of the
-/// exported state (manifest, else <c>#. sgx-base</c>), the delta and the target. The order of the steps comes from the prototype and the
-/// eight attacks on it:
+/// <c>sgx import</c>: brings a translated delta back into its .po by (msgctxt, msgid) with a three-way check of the
+/// exported state (manifest, else <c>#. sgx-base</c>), the delta and the target. The order of the steps comes from an early version and
+/// the eight attacks that broke it (DeltaAttackTest):
 /// <list type="number">
 /// <item>the whole delta is refused when its language, or the .po its manifest names, is not the target's;</item>
 /// <item>an entry the translator did not touch is skipped before any check, so a second delta from the same base never raises a false

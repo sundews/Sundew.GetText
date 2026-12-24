@@ -116,7 +116,7 @@ public class HoleNamesTest
     [Arguments("(double)ratio", null, null)]
     public void Derive_When_ANameIsCast_Then_TheCastIsReturnedNormalized(string expression, string? expectedName, string? expectedCast)
     {
-        // The user's decision B: holes with the same name are one argument only with the same cast, compared as normalized text.
+        // Holes with the same name are one argument only with the same cast, compared as normalized text.
         HoleNames.Derive(expression, out var cast).Should().Be(expectedName);
         cast.Should().Be(expectedCast);
     }

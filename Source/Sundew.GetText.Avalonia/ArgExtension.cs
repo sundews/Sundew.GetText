@@ -26,18 +26,18 @@ public sealed class ArgExtension : MarkupExtension
     /// <summary>
     /// Initializes a new instance of the <see cref="ArgExtension"/> class.
     /// </summary>
-    /// <param name="name">The name of the hole the argument fills.</param>
+    /// <param name="placeholder">The name of the placeholder the argument fills, such as <c>Who</c> for <c>{Who}</c>.</param>
     /// <param name="value">The value: a binding or a constant.</param>
-    public ArgExtension(string name, object? value)
+    public ArgExtension(string placeholder, object? value)
     {
-        this.Name = name;
+        this.Placeholder = placeholder;
         this.Value = value;
     }
 
     /// <summary>
-    /// Gets or sets the name of the hole the argument fills.
+    /// Gets or sets the name of the placeholder the argument fills, such as <c>Who</c> for <c>{Who}</c>.
     /// </summary>
-    public string? Name { get; set; }
+    public string? Placeholder { get; set; }
 
     /// <summary>
     /// Gets or sets the value: a binding or a constant.

@@ -152,7 +152,7 @@ public class TargetsTest
         var panel = WpfXaml.Parse<StackPanel>("""
             <StackPanel>
                 <TextBox Text="{Binding Source={sgt:Localize Open, Domain=WpfSource}}" />
-                <TextBlock Text="{Binding Path=Value, Source={sgt:Localize Open, Domain=WpfSource}, StringFormat='[{0}]'}" />
+                <TextBlock Text="{Binding Path=Text, Source={sgt:Localize Open, Domain=WpfSource}, StringFormat='[{0}]'}" />
                 <TextBlock Text="{Binding Source={sgt:Plural 'One file', 'Many files', Count=3, Domain=WpfSource}}" />
             </StackPanel>
             """);
@@ -185,7 +185,7 @@ public class TargetsTest
                 <TextBlock Text="{Binding Source={sgt:Localize 'Signed in as {0}', Carol, Domain=WpfSourceConstants}}" />
                 <TextBlock Text="{Binding Source={sgt:Localize 'Signed in as {0}', Argument0=Carol, Domain=WpfSourceConstants}}" />
                 <TextBlock Text="{Binding Source={sgt:Localize '{}{Who} signed in', {sgt:Arg Who, Carol}, Domain=WpfSourceConstants}}" />
-                <TextBlock Text="{Binding Source={sgt:Plural '{}{Done} of {Total} file', '{}{Done} of {Total} files', 2, 5, Count=Total, Domain=WpfSourceConstants}}" />
+                <TextBlock Text="{Binding Source={sgt:Plural '{}{Done} of {Total} file', '{}{Done} of {Total} files', {sgt:Arg Done, 2}, {sgt:Arg Total, 5}, Count=Total, Domain=WpfSourceConstants}}" />
                 <TextBlock Text="{Binding Source={sgt:Localize Value=Carol, Domain=WpfSourceConstants}}" />
             </StackPanel>
             """);
@@ -236,7 +236,7 @@ public class TargetsTest
     }
 
     [Test]
-    public async Task Localize_When_NestedInAnotherLocalize_Then_AnArgumentNIsLiveAndAPositionalOneIsTranslatedOnce()
+    public async Task Localize_When_NestedInAnotherLocalize_Then_AnArgumentNAndAPositionalOneAreLive()
     {
         using var language = new LanguageScope("en");
         using var catalogs = LocalizationManager.RegisterCatalogs("WpfNested", new DictionaryCatalogSource().Add("da", "Name", "Navn").Add("da", "{0}: {1}", "{0} = {1}"));
@@ -247,8 +247,7 @@ public class TargetsTest
         LanguageScope.Set("da");
         await WpfXaml.Pump();
 
-        // A positional argument is a constructor argument, for which WPF gives no target: it is translated once.
-        block.Text.Should().Be("Name = Navn");
+        block.Text.Should().Be("Navn = Navn");
     }
 
     [Test]

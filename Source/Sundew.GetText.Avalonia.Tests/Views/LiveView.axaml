@@ -1,0 +1,40 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sgt="https://github.com/sundews/Sundew.GetText"
+             xmlns:local="using:Sundew.GetText.Avalonia.Tests.Infrastructure"
+             x:Class="Sundew.GetText.Avalonia.Tests.Views.LiveView"
+             x:DataType="local:LiveViewModel">
+  <UserControl.Resources>
+    <ControlTheme x:Key="LiveCardTheme" TargetType="local:Card">
+      <Setter Property="Template">
+        <ControlTemplate>
+          <TextBlock Name="PART_Live" Text="{sgt:Localize Value={TemplateBinding Tag}}" />
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+  </UserControl.Resources>
+  <UserControl.Styles>
+    <Style Selector="TextBlock.live" x:DataType="local:LiveViewModel">
+      <Setter Property="Text" Value="{sgt:Localize Value={Binding SignedIn}}" />
+    </Style>
+  </UserControl.Styles>
+  <!-- Live texts reach {sgt:Localize} as the Value, as {0}, as the Converter's result and as an argument; in a style setter, a data
+       template and a control template; two usages on one element. Each is shown as its text and followed. -->
+  <StackPanel>
+    <TextBlock Name="Signed" Text="{sgt:Localize Value={Binding SignedIn}}" />
+    <TextBlock Name="Status" Text="{sgt:Localize 'Status: {0}', Value={Binding SignedIn}, Domain=AvLive}" />
+    <TextBlock Name="Progress" Text="{sgt:Localize Value={Binding Job}, Converter={x:Static local:JobProgressConverter.Instance}}" />
+    <TextBlock Name="Argument" Text="{sgt:Localize 'Status: {0}', Argument0={Binding SignedIn}, Domain=AvLive}" />
+    <TextBlock Name="Positional" Text="{sgt:Localize 'Status: {0}', {Binding SignedIn}, Domain=AvLive}" />
+    <TextBlock Name="Both" Text="{sgt:Localize Value={Binding SignedIn}}" ToolTip.Tip="{sgt:Localize Value={Binding Job}, Converter={x:Static local:JobProgressConverter.Instance}}" />
+    <TextBlock Name="Styled" Classes="live" />
+    <local:Card Name="Templated" Theme="{StaticResource LiveCardTheme}" Tag="{Binding SignedIn}" />
+    <ItemsControl Name="Rows" ItemsSource="{Binding Rows}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="local:LiveViewModel">
+          <TextBlock Classes="row" Text="{sgt:Localize Value={Binding SignedIn}}" />
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </StackPanel>
+</UserControl>

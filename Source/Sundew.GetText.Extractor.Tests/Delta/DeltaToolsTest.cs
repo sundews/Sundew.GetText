@@ -17,7 +17,7 @@ using TUnit.Core;
 
 /// <summary>
 /// The parts of the delta commands: the word diff, the word count, the plural expression and the placeholder check, whose cases are the
-/// ones probed with msgfmt 1.0 (<c>wf-sgx/b3/probe</c>).
+/// ones probed with msgfmt 1.0.
 /// </summary>
 public class DeltaToolsTest
 {
@@ -58,6 +58,12 @@ public class DeltaToolsTest
     [Arguments("nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);", 3, "True,True,True")]
     [Arguments("nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);", 3, "False,True,True")]
     [Arguments("nplurals=2; plural=(n !! 1);", 2, "True,True")]
+    [Arguments("nplurals=2; plural=(n!=0 && 10%n==0 ? 0 : 1);", 2, "False,True")]
+    [Arguments("nplurals=2; plural=n%0;", 2, "True,True")]
+    [Arguments("nplurals=2; plural=n==1 ? -1 : 1;", 2, "True,True")]
+    [Arguments("nplurals=2; plural=(n != 1) + 1;", 2, "True,True")]
+    [Arguments("nplurals=2; plural=(n == 99999999999999999999);", 2, "True,True")]
+    [Arguments("nplurals=2;", 2, "True,True")]
     [Arguments(null, 2, "True,True")]
     public async Task PluralExpression_When_FormsAreUsedForFewOrManyValues_Then_OnlyFormsUsedMoreThanFourTimesAreStrict(string? pluralForms, int count, string expected)
     {

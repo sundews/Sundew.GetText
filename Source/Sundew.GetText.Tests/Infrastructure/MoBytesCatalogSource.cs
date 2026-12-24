@@ -8,6 +8,7 @@
 namespace Sundew.GetText.Tests.Infrastructure;
 
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using Sundew.GetText.Loaders;
@@ -41,5 +42,11 @@ public sealed class MoBytesCatalogSource : ICatalogSource
 
         using var stream = new MemoryStream(this.bytes, false);
         return new Catalog(new MoLoader(stream), CultureInfo.GetCultureInfo(cultureName));
+    }
+
+    /// <inheritdoc/>
+    public IReadOnlyCollection<string> GetCultureNames(string domain)
+    {
+        return new[] { this.cultureName };
     }
 }

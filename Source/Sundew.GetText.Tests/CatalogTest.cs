@@ -317,4 +317,106 @@ public class CatalogTest
             t.TryGetTranslations("key3").Should().Equal(new[] { "value3plural1", "value3plural2" });
             t.TryGetTranslations("key4").Should().BeNull();
         }
+
+        [Test]
+        [Arguments(1L, "1 файл", "1 файл на диске")]
+        [Arguments(22L, "22 файла", "22 файла на диске")]
+        [Arguments(5L, "5 файлов", "5 файлов на диске")]
+        public void GetPluralStrings_When_ThePlainTextsHaveAPlaceholder_Then_ItIsTheCount(long count, string expected, string expectedInContext)
+        {
+            var catalog = new Catalog(new CultureInfo("ru-RU"));
+            catalog.Translations.Add("{0} file", new[] { "{0} файл", "{0} файла", "{0} файлов" });
+            catalog.Translations.Add("Disk" + Catalog.CONTEXTGLUE + "{0} file", new[] { "{0} файл на диске", "{0} файла на диске", "{0} файлов на диске" });
+
+            catalog.GetPluralString("{0} file", "{0} files", count).Should().Be(expected);
+            catalog.GetParticularPluralString("Disk", "{0} file", "{0} files", count).Should().Be(expectedInContext);
+        }
+
+        [Test]
+        public void GetPluralStrings_When_ThePlainTextsHaveNoTranslation_Then_TheCountIsFormattedWithTheFormatProvider()
+        {
+            var catalog = new Catalog(new CultureInfo("da-DK"));
+
+            catalog.GetPluralString("{0:N0} file", "{0:N0} files", 1234).Should().Be("1.234 files");
+            catalog.GetParticularPluralString("Disk", "{0:N0} file", "{0:N0} files", 1234).Should().Be("1.234 files");
+            catalog.FormatProvider = CultureInfo.InvariantCulture;
+            catalog.GetParticularPluralString("Disk", "{0:N0} file", "{0:N0} files", 1234).Should().Be("1,234 files");
+        }
+
+        [Test]
+        public void GetParticularString_When_ThereAreArguments_Then_TheyAreFormattedWithTheFormatProvider()
+        {
+            var catalog = new Catalog(new CultureInfo("da-DK")) { FormatProvider = CultureInfo.InvariantCulture };
+
+            catalog.GetParticularString("Disk", "{0:N0} files", 1234).Should().Be("1,234 files");
+            catalog.GetString("{0:N0} files", 1234).Should().Be("1,234 files");
+        }
+
+        [Test]
+        public void GetPluralStrings_When_AnArgumentOfAnotherTypeFailedBefore_Then_ACountThatFitsIsStillFormatted()
+        {
+            const string Text = "{0:D3} box";
+            const string PluralText = "{0:D3} boxes";
+            var catalog = new Catalog(new CultureInfo("da-DK"));
+
+            LocalizationManager.Default.GetFormattedPluralString("CatalogTest", null, Text, PluralText, 5, new object?[] { 5.0 }).Should().Be(PluralText, "a double has no D format");
+
+            catalog.GetPluralString(Text, PluralText, 5).Should().Be("005 boxes");
+            LocalizationManager.Default.GetFormattedPluralString("CatalogTest", null, Text, PluralText, 5, new object?[] { 5 }).Should().Be("005 boxes");
+        }
+
+        [Test]
+        public void GetStrings_When_TheTranslationIsEmpty_Then_TheUntranslatedTextIsShownAsTheManagerDoes()
+        {
+            var catalog = new Catalog(new CultureInfo("da-DK"));
+            catalog.Translations.Add("Open", new[] { string.Empty });
+            catalog.Translations.Add("{0} file", new[] { "{0} fil", string.Empty });
+            catalog.Translations.Add("Disk" + Catalog.CONTEXTGLUE + "{0} file", new[] { "{0} diskfil", string.Empty });
+
+            catalog.GetString("Open").Should().Be("Open");
+            catalog.GetPluralString("{0} file", "{0} files", 1).Should().Be("1 fil");
+            catalog.GetPluralString("{0} file", "{0} files", 5).Should().Be("5 files");
+            catalog.GetParticularPluralString("Disk", "{0} file", "{0} files", 1).Should().Be("1 diskfil");
+            catalog.GetParticularPluralString("Disk", "{0} file", "{0} files", 5).Should().Be("5 files");
+        }
+
+        [Test]
+        public void GetPluralStrings_When_OneTextIsInterpolatedAndTheOtherPlain_Then_ThePlainTextTakesTheCount()
+        {
+            var catalog = new Catalog(new CultureInfo("en-US"));
+            var one = 1;
+            var five = 5;
+
+            catalog.GetPluralString($"{five} file", "{0} files", five).Should().Be("5 files");
+            catalog.GetPluralString("{0} file", $"{one} files", one).Should().Be("1 file");
+            catalog.GetParticularPluralString("Disk", $"{five} file", "{0} files", five).Should().Be("5 files");
+            catalog.GetParticularPluralString("Disk", "{0} file", $"{one} files", one).Should().Be("1 file");
+            catalog.GetPluralString($"{five} file", "{0 files", five).Should().Be("{0 files");
+        }
+
+        [Test]
+        [Arguments("One file", "Many files", "Many files")]
+        [Arguments("One {{file}}", "Many {{files}}", "Many {files}")]
+        [Arguments("One {file", "Many {files", "Many {files")]
+        [Arguments("{0} file in {1}", "{0} files in {1}", "{0} files in {1}")]
+        public void GetPluralStrings_When_ThePlainTextsHaveNoValidPlaceholderForTheCount_Then_TheyDoNotThrow(string text, string pluralText, string expected)
+        {
+            var catalog = new Catalog(new CultureInfo("en-US"));
+
+            catalog.GetPluralString(text, pluralText, 2).Should().Be(expected);
+            catalog.GetParticularPluralString("Disk", text, pluralText, 2).Should().Be(expected);
+        }
+
+        [Test]
+        public void GetPluralStrings_When_TheTranslationIsMalformed_Then_TheUntranslatedTextIsFormattedAsTheManagerDoes()
+        {
+            var catalog = new Catalog(new CultureInfo("en-US"));
+            catalog.Translations.Add("{0} broken file", new[] { "{0 bad file", "{0} bad {1} files" });
+            catalog.Translations.Add("Disk" + Catalog.CONTEXTGLUE + "{0} broken file", new[] { "{0 bad file on disk", "{0} bad {1} files on disk" });
+
+            catalog.GetPluralString("{0} broken file", "{0} broken files", 1).Should().Be("1 broken file");
+            catalog.GetPluralString("{0} broken file", "{0} broken files", 2).Should().Be("2 broken files");
+            catalog.GetParticularPluralString("Disk", "{0} broken file", "{0} broken files", 1).Should().Be("1 broken file");
+            catalog.GetParticularPluralString("Disk", "{0} broken file", "{0} broken files", 2).Should().Be("2 broken files");
+        }
 }

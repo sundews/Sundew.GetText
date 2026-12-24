@@ -15,7 +15,7 @@ using Sundew.GetText.Internal;
 using TUnit.Core;
 
 /// <summary>
-/// Route 1 at run time: how a XAML file is identified and how its entries are found.
+/// The argument names at run time: how a XAML file is identified and how its entries are found.
 /// </summary>
 public class NameTableTest
 {

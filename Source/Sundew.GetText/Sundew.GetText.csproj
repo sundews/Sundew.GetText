@@ -20,6 +20,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="ILLink.Substitutions.xml" LogicalName="ILLink.Substitutions.xml" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Built first and packed into this package as an analyzer; not run on this project and not a package dependency. -->
     <ProjectReference Include="..\Sundew.GetText.Generator\Sundew.GetText.Generator.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
     <!-- Built first and packed into this package as the build target's tasks (tasks/netstandard2.0); not a package dependency. -->

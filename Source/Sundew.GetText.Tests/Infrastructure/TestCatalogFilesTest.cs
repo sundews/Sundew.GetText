@@ -18,7 +18,7 @@ using Sundew.GetText.Development.SampleLibrary;
 using TUnit.Core;
 
 /// <summary>
-/// Guards the catalogs against <see cref="TestCatalogData"/> (design 8.1, decision 29 of the design): the committed MO files of this test project
+/// Guards the catalogs against <see cref="TestCatalogData"/>: the committed MO files of this test project
 /// byte for byte, and the MO files the build compiles from the .po files of Sundew.GetText.Development.SampleLibrary entry for entry.
 /// </summary>
 public class TestCatalogFilesTest

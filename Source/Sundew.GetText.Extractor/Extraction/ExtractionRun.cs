@@ -25,11 +25,12 @@ internal static class ExtractionRun
     /// Extracts the texts of projects.
     /// </summary>
     /// <param name="projects">The projects in scope.</param>
+    /// <param name="allProjects">Every project the inputs name, so the projects a project references can be followed.</param>
     /// <param name="options">The options.</param>
     /// <param name="diagnostics">The list the diagnostics are added to.</param>
     /// <param name="suppressions">The suppressions the projects are added to, so the diagnostics can be filtered at the end.</param>
     /// <returns>The templates, one per domain, in the order the domains were first seen.</returns>
-    public static List<DomainTemplate> Extract(IReadOnlyList<ProjectFile> projects, ExtractOptions options, List<SgxDiagnostic> diagnostics, Suppressions suppressions)
+    public static List<DomainTemplate> Extract(IReadOnlyList<ProjectFile> projects, IReadOnlyList<ProjectFile> allProjects, ExtractOptions options, List<SgxDiagnostic> diagnostics, Suppressions suppressions)
     {
         var parsed = new List<(ProjectFile Project, CSharpProject CSharp, List<string> Xaml, string Domain)>();
         foreach (var project in projects)
@@ -37,16 +38,15 @@ internal static class ExtractionRun
             var files = InputResolver.GetSourceFiles(project);
             var csharp = CSharpProject.Parse(files.Where(x => x.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)), diagnostics);
             var xaml = files.Where(x => !x.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)).ToList();
-            suppressions.Add(project, csharp.Trees, xaml);
+            suppressions.Add(project, csharp.Trees, xaml.Concat(project.Aliases.Select(x => x.Path)));
             parsed.Add((project, csharp, xaml, csharp.DeclaredDomain ?? project.AssemblyName));
         }
 
-        var namespaceDomains = new Dictionary<string, string>(StringComparer.Ordinal);
+        var owners = new ExtensionOwners(parsed.Select(x => (x.Project, x.Domain, x.Xaml.Count != 0)), allProjects);
         var templates = new Dictionary<string, DomainTemplate>(StringComparer.Ordinal);
         var result = new List<DomainTemplate>();
         foreach (var (project, _, _, domain) in parsed)
         {
-            namespaceDomains.TryAdd(project.RootNamespace, domain);
             if (templates.TryGetValue(domain, out var existing))
             {
                 diagnostics.Add(SgxDiagnostics.Create(SgxDiagnostics.SharedDomain, project.Path, 1, 1, "the domain '" + domain + "' is also the domain of another project; its texts go to " + existing.PotPath));
@@ -61,7 +61,7 @@ internal static class ExtractionRun
         foreach (var (project, csharp, xaml, domain) in parsed)
         {
             var aliases = Aliases.Merge(GetProjectAliases(project, diagnostics), options.Aliases);
-            var texts = ExtractProject(project, csharp, xaml, domain, x => namespaceDomains.TryGetValue(x, out var value) ? value : null, diagnostics, aliases);
+            var texts = ExtractProject(project, csharp, xaml, (x, platform) => owners.Find(project, x, platform), diagnostics, aliases);
             foreach (var text in texts)
             {
                 var textDomain = text.Domain ?? domain;
@@ -93,12 +93,11 @@ internal static class ExtractionRun
     /// <param name="project">The project.</param>
     /// <param name="csharp">Its C#.</param>
     /// <param name="xamlFiles">Its XAML and AXAML files.</param>
-    /// <param name="domain">Its domain.</param>
-    /// <param name="getNamespaceDomain">Gets the domain of a library extension's CLR namespace.</param>
+    /// <param name="findOwner">Finds the project a library's extension comes from, by its XML namespace and the platform of the file.</param>
     /// <param name="diagnostics">The list the diagnostics are added to.</param>
     /// <param name="aliases">The project's aliases: the user's own wrapper methods, by name.</param>
     /// <returns>The texts; a text with a <see langword="null"/> domain is in the project's.</returns>
-    public static List<ExtractedText> ExtractProject(ProjectFile project, CSharpProject csharp, IEnumerable<string> xamlFiles, string domain, Func<string, string?> getNamespaceDomain, List<SgxDiagnostic> diagnostics, IReadOnlyDictionary<string, AliasKind> aliases)
+    public static List<ExtractedText> ExtractProject(ProjectFile project, CSharpProject csharp, IEnumerable<string> xamlFiles, Func<string, XamlPlatformKind, ExtensionOwner> findOwner, List<SgxDiagnostic> diagnostics, IReadOnlyDictionary<string, AliasKind> aliases)
     {
         var texts = new List<ExtractedText>();
         var csharpExtractor = new CSharpExtractor(csharp, texts, diagnostics, aliases);
@@ -109,15 +108,7 @@ internal static class ExtractionRun
             enums.AddRange(EnumReader.Read(tree, csharp, diagnostics));
         }
 
-        var xamlExtractor = new XamlExtractor(
-            x =>
-            {
-                // A namespace of no input project (a library from a package) is empty: its domain is not known.
-                var owner = getNamespaceDomain(x);
-                return owner == domain ? null : owner ?? string.Empty;
-            },
-            texts,
-            diagnostics);
+        var xamlExtractor = new XamlExtractor(findOwner, texts, diagnostics);
         foreach (var file in xamlFiles)
         {
             var text = File.ReadAllText(file, Encoding.UTF8);
@@ -148,13 +139,13 @@ internal static class ExtractionRun
                 }
                 else if (aliases[first].Value != kind)
                 {
-                    diagnostics.Add(SgxDiagnostics.Create(SgxDiagnostics.InvalidAlias, project.Path, alias.Line, alias.Column, "the alias '" + alias.Name + "' is declared again with As '" + kind + "'; the first, As '" + aliases[first].Value + "', is used"));
+                    diagnostics.Add(SgxDiagnostics.Create(SgxDiagnostics.InvalidAlias, alias.Path, alias.Line, alias.Column, "the alias '" + alias.Name + "' is declared again with As '" + kind + "'; the first, As '" + aliases[first].Value + "', is used"));
                 }
 
                 continue;
             }
 
-            diagnostics.Add(SgxDiagnostics.Create(SgxDiagnostics.InvalidAlias, project.Path, alias.Line, alias.Column, problem + "; it is ignored"));
+            diagnostics.Add(SgxDiagnostics.Create(SgxDiagnostics.InvalidAlias, alias.Path, alias.Line, alias.Column, problem + "; it is ignored"));
         }
 
         return aliases;

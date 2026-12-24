@@ -17,13 +17,13 @@ using Sundew.Base.Notifications;
 using Sundew.GetText.Internal;
 
 /// <summary>
-/// A live plural translation (ngettext, or npgettext with a context): <see cref="Value"/> follows the language of its <see cref="Manager"/>
+/// A live plural translation (ngettext, or npgettext with a context): <see cref="Text"/> follows the language of its <see cref="Manager"/>
 /// and the form follows <see cref="Count"/>.
 /// </summary>
 /// <remarks>
 /// A plural is always formatted, with one argument list for every form: the distinct holes of the interpolated plural text and then those
 /// only in the singular text, in order of first appearance, or <c>[Count]</c> when there are none. The interpolated texts are looked up by
-/// their named msgids, and every form of the translation is converted to an indexed format (see <see cref="LocalizeFormat.MsgId"/>).
+/// their named msgids, and every form of the translation is converted to an indexed format (see <see cref="LocalizeFormat.Id"/>).
 /// Created by <see cref="LocalizationManager.Plural(string, string, string, long, string?)"/> and its overloads, or by the generated <c>LN</c> and <c>LNC</c> shorthand.
 /// </remarks>
 public sealed partial class LocalizedPlural : ILocalized, INotificationOwner, ILiveValueOwner
@@ -56,8 +56,8 @@ public sealed partial class LocalizedPlural : ILocalized, INotificationOwner, IL
         this.Manager = manager;
         this.Domain = domain;
         this.Context = context;
-        this.Text = text;
-        this.PluralText = pluralText;
+        this.Id = text;
+        this.PluralId = pluralText;
         this.count = count;
         if (shape != null && arguments != null && arguments.Length > 0)
         {
@@ -84,7 +84,7 @@ public sealed partial class LocalizedPlural : ILocalized, INotificationOwner, IL
     }
 
     /// <summary>
-    /// Occurs when <see cref="Value"/> or <see cref="Count"/> changes; <see cref="Value"/> changes on every culture change of its manager and
+    /// Occurs when <see cref="Text"/> or <see cref="Count"/> changes; <see cref="Text"/> changes on every culture change of its manager and
     /// when the catalogs of a domain it uses change.
     /// </summary>
     /// <remarks>The translation subscribes to its manager while this event or an observer has a listener.</remarks>
@@ -108,14 +108,14 @@ public sealed partial class LocalizedPlural : ILocalized, INotificationOwner, IL
     public string? Context { get; }
 
     /// <summary>
-    /// Gets the singular text (msgid).
+    /// Gets the msgid (the singular text).
     /// </summary>
-    public string Text { get; }
+    public string Id { get; }
 
     /// <summary>
-    /// Gets the plural text (msgid_plural).
+    /// Gets the msgid_plural (the plural text).
     /// </summary>
-    public string PluralText { get; }
+    public string PluralId { get; }
 
     /// <summary>
     /// Gets the format arguments: the distinct holes of the plural text and then those only in the singular text, in order of first
@@ -134,7 +134,7 @@ public sealed partial class LocalizedPlural : ILocalized, INotificationOwner, IL
 
     /// <summary>
     /// Gets or sets the number that selects the plural form. Setting it also replaces the count among the arguments and raises
-    /// <see cref="PropertyChanged"/> for <see cref="Count"/> and <see cref="Value"/> on the calling thread.
+    /// <see cref="PropertyChanged"/> for <see cref="Count"/> and <see cref="Text"/> on the calling thread.
     /// </summary>
     /// <remarks>
     /// Without interpolation arguments the arguments are <c>[Count]</c>. With them, the arguments replaced are those written like the count
@@ -185,7 +185,7 @@ public sealed partial class LocalizedPlural : ILocalized, INotificationOwner, IL
                 }
                 else if (this.unmatchedCountExpression != null)
                 {
-                    Trace.TraceWarning($"Sundew.GetText: no hole of the plural \"{this.PluralText}\" is written like its count '{this.unmatchedCountExpression}', so setting Count changes only the form, not the arguments (see SGT0004).");
+                    Trace.TraceWarning($"Sundew.GetText: no hole of the plural \"{this.PluralId}\" is written like its count '{this.unmatchedCountExpression}', so setting Count changes only the form, not the arguments (see SGT0004).");
                     this.unmatchedCountExpression = null;
                 }
 
@@ -200,7 +200,7 @@ public sealed partial class LocalizedPlural : ILocalized, INotificationOwner, IL
     /// <summary>
     /// Gets the current translation.
     /// </summary>
-    public string Value => this.liveValue.Value;
+    public string Text => this.liveValue.Value;
 
     /// <summary>
     /// Gets the subscriptions this translation keeps alive; created on the first subscription, so a translation used once as a string never allocates them.
@@ -208,13 +208,13 @@ public sealed partial class LocalizedPlural : ILocalized, INotificationOwner, IL
     Subscriptions INotificationOwner.TargetSubscriptions => LiveValue.GetOrCreate(ref this.targetSubscriptions);
 
     /// <summary>
-    /// Converts the translation to its current <see cref="Value"/>.
+    /// Converts the translation to its current <see cref="Text"/>.
     /// </summary>
     /// <param name="text">The translation.</param>
     [return: NotNullIfNotNull(nameof(text))]
     public static implicit operator string?(LocalizedPlural? text)
     {
-        return text?.Value;
+        return text?.Text;
     }
 
     /// <inheritdoc/>
@@ -224,12 +224,12 @@ public sealed partial class LocalizedPlural : ILocalized, INotificationOwner, IL
     }
 
     /// <summary>
-    /// Returns the current <see cref="Value"/>.
+    /// Returns the current <see cref="Text"/>.
     /// </summary>
     /// <returns>The current translation.</returns>
     public override string ToString()
     {
-        return this.Value;
+        return this.Text;
     }
 
     string ILiveValueOwner.Compute(LanguageState state)
@@ -239,9 +239,9 @@ public sealed partial class LocalizedPlural : ILocalized, INotificationOwner, IL
             return this.Manager.TranslatePluralShaped(state, this.Domain, this.Context, this.shape, this.count, this.explicitArguments!);
         }
 
-        var translation = this.Manager.TranslatePlural(state, this.Domain, this.Context, this.Text, this.PluralText, this.count);
+        var translation = this.Manager.TranslatePlural(state, this.Domain, this.Context, this.Id, this.PluralId, this.count);
         var arguments = this.explicitArguments ?? new object?[] { this.count };
-        return this.Manager.FormatTranslation(state, translation, this.count == 1 ? this.Text : this.PluralText, arguments);
+        return this.Manager.FormatTranslation(state, translation, this.count == 1 ? this.Id : this.PluralId, arguments);
     }
 
     /// <summary>

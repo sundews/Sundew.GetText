@@ -20,4 +20,6 @@ using Sundew.GetText.Generator.Model;
 /// <param name="BoundProperties">The properties whose value is a markup extension, as <c>Property=Type</c> pairs, such as <c>Text=x:Bind</c>.</param>
 /// <param name="NullText">NullText of a plural (the text shown while its count is not set, null or not a whole number), or <see langword="null"/>.</param>
 /// <param name="TextIsMarkup">Whether the Text is written as a markup extension, so <paramref name="Text"/> is unknown rather than not set.</param>
-internal sealed record ExtensionValues(string? Text, string? PluralText, string? Context, string? Domain, string? Count, EquatableArray<string> BoundProperties, string? NullText = null, bool TextIsMarkup = false);
+/// <param name="HasConverter">Whether a Converter is set, which maps sgt:Localizations.Value to the text to translate.</param>
+/// <param name="HasConverterParameter">Whether a ConverterParameter is set.</param>
+internal sealed record ExtensionValues(string? Text, string? PluralText, string? Context, string? Domain, string? Count, EquatableArray<string> BoundProperties, string? NullText = null, bool TextIsMarkup = false, bool HasConverter = false, bool HasConverterParameter = false);

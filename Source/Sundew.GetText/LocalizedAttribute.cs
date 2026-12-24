@@ -19,14 +19,14 @@ public sealed class LocalizedAttribute : Attribute
     /// <summary>
     /// Initializes a new instance of the <see cref="LocalizedAttribute"/> class.
     /// </summary>
-    /// <param name="text">The text (msgid).</param>
-    public LocalizedAttribute(string text)
+    /// <param name="id">The source text (msgid).</param>
+    public LocalizedAttribute(string id)
     {
-        this.Text = text;
+        this.Id = id;
     }
 
     /// <summary>
-    /// Gets the text (msgid).
+    /// Gets the source text (msgid).
     /// </summary>
-    public string Text { get; }
+    public string Id { get; }
 }

@@ -16,7 +16,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Markup;
 
 /// <content>
-/// Checks of changes after loading: an element's style changes (Setter redirects, decision 20) and the arguments of a XamlReader Binding
+/// Checks of changes after loading: an element's style changes (Setter redirects) and the arguments of a XamlReader Binding
 /// fallback change.
 /// </content>
 internal sealed partial class TestSequence
@@ -40,7 +40,7 @@ internal sealed partial class TestSequence
         {
             foreach (var item in Localizations.GetArguments(this.namedFallback))
             {
-                if (item is Arg { Name: "Done" } done)
+                if (item is Arg { Placeholder: "Done" } done)
                 {
                     done.Value = 4;
                 }

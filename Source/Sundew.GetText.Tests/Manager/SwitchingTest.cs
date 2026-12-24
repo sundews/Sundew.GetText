@@ -16,7 +16,7 @@ using Sundew.GetText.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// A language change reaches the live translations the generated shorthand created (plan: switching).
+/// A language change reaches the live translations the generated shorthand created.
 /// </summary>
 [NotInParallel("CatalogRefresh")]
 public class SwitchingTest
@@ -26,13 +26,13 @@ public class SwitchingTest
     {
         LocalizationManager.Current.Culture = Cultures.Danish;
         var open = L("Open");
-        open.Value.Should().Be("Åbn");
+        open.Text.Should().Be("Åbn");
 
         LocalizationManager.Current.Culture = Cultures.French;
-        open.Value.Should().Be("Ouvrir");
+        open.Text.Should().Be("Ouvrir");
 
         LocalizationManager.Current.Culture = Cultures.Danish;
-        open.Value.Should().Be("Åbn");
+        open.Text.Should().Be("Åbn");
     }
 
     [Test]
@@ -40,12 +40,12 @@ public class SwitchingTest
     {
         LocalizationManager.Current.Culture = Cultures.Danish;
         var open = LC("Menu", "Open");
-        open.Value.Should().Be("Åbn (menu)");
+        open.Text.Should().Be("Åbn (menu)");
         open.Context.Should().Be("Menu");
 
         LocalizationManager.Current.Culture = Cultures.French;
 
-        open.Value.Should().Be("Ouvrir (menu)");
+        open.Text.Should().Be("Ouvrir (menu)");
     }
 
     [Test]
@@ -54,11 +54,11 @@ public class SwitchingTest
         LocalizationManager.Current.Culture = Cultures.Danish;
         var count = 3;
         var files = LN($"{count} file", $"{count} files", count);
-        files.Value.Should().Be("3 filer");
+        files.Text.Should().Be("3 filer");
 
         LocalizationManager.Current.Culture = Cultures.French;
 
-        files.Value.Should().Be("3 fichiers");
+        files.Text.Should().Be("3 fichiers");
     }
 
     [Test]
@@ -67,11 +67,11 @@ public class SwitchingTest
         LocalizationManager.Current.Culture = Cultures.Danish;
         var count = 1;
         var files = LNC("Disk", $"{count} file", $"{count} files", count);
-        files.Value.Should().Be("1 fil på disken");
+        files.Text.Should().Be("1 fil på disken");
 
         LocalizationManager.Current.Culture = Cultures.French;
 
-        files.Value.Should().Be("1 fichier sur le disque");
+        files.Text.Should().Be("1 fichier sur le disque");
     }
 
     [Test]
@@ -82,8 +82,8 @@ public class SwitchingTest
         var values = new List<string>();
         open.PropertyChanged += (_, e) =>
         {
-            e.PropertyName.Should().Be(nameof(LocalizedText.Value));
-            values.Add(open.Value);
+            e.PropertyName.Should().Be("Text");
+            values.Add(open.Text);
         };
 
         LocalizationManager.Current.Culture = Cultures.French;

@@ -1,0 +1,24 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sgt="https://github.com/sundews/Sundew.GetText"
+             xmlns:local="using:Sundew.GetText.Avalonia.Tests.Infrastructure"
+             x:Class="Sundew.GetText.Avalonia.Tests.Views.ConverterView"
+             x:DataType="local:ViewModel">
+  <UserControl.Resources>
+    <local:StateToTextConverter x:Key="StateToText" />
+  </UserControl.Resources>
+  <UserControl.Styles>
+    <Style Selector="TextBlock.converted" x:DataType="local:ViewModel">
+      <Setter Property="Text" Value="{sgt:Localize Value={Binding State}, Converter={StaticResource StateToText}}" />
+    </Style>
+  </UserControl.Styles>
+  <!-- {sgt:Localize Converter=...} with a compiled {StaticResource}: in an element, with a parameter, as {0}, in a style setter and in the
+       Source of a binding with a constant Value. -->
+  <StackPanel>
+    <TextBlock Name="Status" Text="{sgt:Localize Value={Binding State}, Converter={StaticResource StateToText}}" />
+    <TextBlock Name="Short" Text="{sgt:Localize Value={Binding State}, Converter={StaticResource StateToText}, ConverterParameter=Short}" />
+    <TextBlock Name="Format" Text="{sgt:Localize 'Status: {0}', Value={Binding State}, Converter={StaticResource StateToText}, Domain=AvConverter}" />
+    <TextBlock Name="Styled" Classes="converted" />
+    <TextBlock Name="Source" Text="{Binding Source={sgt:Localize Value=Idle, Converter={StaticResource StateToText}}}" />
+  </StackPanel>
+</UserControl>

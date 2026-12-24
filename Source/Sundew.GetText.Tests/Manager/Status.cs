@@ -8,7 +8,7 @@
 namespace Sundew.GetText.Tests.Manager;
 
 /// <summary>
-/// An enum of the test domain whose texts the generator registers (decision 22): context Status, msgids Idle and In progress.
+/// An enum of the test domain whose texts the generator registers: context Status, msgids Idle and In progress.
 /// </summary>
 [LocalizedEnum]
 public enum Status

@@ -2,7 +2,7 @@
 
   <!--
     netstandard2.1 at C# 10 without PolySharp, and a friend (InternalsVisibleTo) of Lib and LibNoPolySharp, whose polyfills are internal.
-    The compiler never binds to those embedded polyfills, so Sundew.GetText generates its own (review wf10). Built with -warnaserror.
+    The compiler never binds to those embedded polyfills, so Sundew.GetText generates its own. Built with -warnaserror.
   -->
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>

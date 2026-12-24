@@ -35,7 +35,6 @@ internal sealed class ReadOnlyStream : Stream
     /// When overridden in a derived class, clears all buffers for this stream and causes any buffered data to be written to the underlying device.
     /// </summary>
     /// <exception cref="IOException">An I/O error occurs. </exception>
-    /// <filterpriority>2.</filterpriority>
     public override void Flush()
     {
         throw new InvalidOperationException("Stream is in read-only mode.");
@@ -51,7 +50,6 @@ internal sealed class ReadOnlyStream : Stream
     /// <param name="origin">A value of type <see cref="SeekOrigin"/> indicating the reference point used to obtain the new position. </param>
     /// <exception cref="IOException">An I/O error occurs. </exception><exception cref="NotSupportedException">The stream does not support seeking, such as if the stream is constructed from a pipe or console output. </exception>
     /// <exception cref="ObjectDisposedException">Methods were called after the stream was closed. </exception>
-    /// <filterpriority>1.</filterpriority>
     public override long Seek(long offset, SeekOrigin origin)
     {
         this.CheckIsClosed();
@@ -65,7 +63,6 @@ internal sealed class ReadOnlyStream : Stream
     /// <exception cref="IOException">An I/O error occurs. </exception>
     /// <exception cref="NotSupportedException">The stream does not support both writing and seeking, such as if the stream is constructed from a pipe or console output. </exception>
     /// <exception cref="ObjectDisposedException">Methods were called after the stream was closed. </exception>
-    /// <filterpriority>2.</filterpriority>
     public override void SetLength(long value)
     {
         throw new InvalidOperationException("Stream is in read-only mode.");
@@ -84,7 +81,6 @@ internal sealed class ReadOnlyStream : Stream
     /// <exception cref="ArgumentNullException"><paramref name="buffer"/> is null. </exception><exception cref="ArgumentOutOfRangeException"><paramref name="offset"/> or <paramref name="count"/> is negative. </exception>
     /// <exception cref="IOException">An I/O error occurs. </exception><exception cref="NotSupportedException">The stream does not support reading. </exception>
     /// <exception cref="ObjectDisposedException">Methods were called after the stream was closed. </exception>
-    /// <filterpriority>1.</filterpriority>
     public override int Read(byte[] buffer, int offset, int count)
     {
         this.CheckIsClosed();
@@ -97,7 +93,6 @@ internal sealed class ReadOnlyStream : Stream
     /// <param name="buffer">An array of bytes. This method copies <paramref name="count"/> bytes from <paramref name="buffer"/> to the current stream. </param>
     /// <param name="offset">The zero-based byte offset in <paramref name="buffer"/> at which to begin copying bytes to the current stream. </param>
     /// <param name="count">The number of bytes to be written to the current stream. </param>
-    /// <filterpriority>1.</filterpriority>
     public override void Write(byte[] buffer, int offset, int count)
     {
         throw new InvalidOperationException("Stream is in read-only mode.");
@@ -109,7 +104,6 @@ internal sealed class ReadOnlyStream : Stream
     /// <returns>
     /// true if the stream supports reading; otherwise, false.
     /// </returns>
-    /// <filterpriority>1.</filterpriority>
     public override bool CanRead => !this.closed && this.BaseStream.CanRead;
 
     /// <summary>
@@ -118,7 +112,6 @@ internal sealed class ReadOnlyStream : Stream
     /// <returns>
     /// true if the stream supports seeking; otherwise, false.
     /// </returns>
-    /// <filterpriority>1.</filterpriority>
     public override bool CanSeek => !this.closed && this.BaseStream.CanSeek;
 
     /// <summary>
@@ -127,7 +120,6 @@ internal sealed class ReadOnlyStream : Stream
     /// <returns>
     /// true if the stream supports writing; otherwise, false.
     /// </returns>
-    /// <filterpriority>1.</filterpriority>
     public override bool CanWrite => false;
 
     /// <summary>
@@ -138,7 +130,6 @@ internal sealed class ReadOnlyStream : Stream
     /// </returns>
     /// <exception cref="NotSupportedException">A class derived from Stream does not support seeking. </exception>
     /// <exception cref="ObjectDisposedException">Methods were called after the stream was closed. </exception>
-    /// <filterpriority>1.</filterpriority>
     public override long Length => throw new InvalidOperationException("Stream is in read-only mode.");
 
     /// <summary>
@@ -150,7 +141,6 @@ internal sealed class ReadOnlyStream : Stream
     /// <exception cref="IOException">An I/O error occurs. </exception>
     /// <exception cref="NotSupportedException">The stream does not support seeking. </exception>
     /// <exception cref="ObjectDisposedException">Methods were called after the stream was closed. </exception>
-    /// <filterpriority>1.</filterpriority>
     public override long Position
     {
         get
@@ -181,7 +171,6 @@ internal sealed class ReadOnlyStream : Stream
     /// <exception cref="ArgumentException">One or more of the arguments is invalid. </exception>
     /// <exception cref="ObjectDisposedException">Methods were called after the stream was closed. </exception>
     /// <exception cref="NotSupportedException">The current Stream implementation does not support the read operation. </exception>
-    /// <filterpriority>2.</filterpriority>
     public override IAsyncResult BeginRead(byte[] buffer, int offset, int count, AsyncCallback? callback, object? state)
     {
         this.CheckIsClosed();
@@ -202,7 +191,6 @@ internal sealed class ReadOnlyStream : Stream
     /// <exception cref="IOException">Attempted an asynchronous write past the end of the stream, or a disk error occurs. </exception>
     /// <exception cref="ArgumentException">One or more of the arguments is invalid. </exception><exception cref="ObjectDisposedException">Methods were called after the stream was closed. </exception>
     /// <exception cref="NotSupportedException">The current Stream implementation does not support the write operation. </exception>
-    /// <filterpriority>2.</filterpriority>
     public override IAsyncResult BeginWrite(byte[] buffer, int offset, int count, AsyncCallback? callback, object? state)
     {
         throw new InvalidOperationException("Stream is in read-only mode.");
@@ -218,7 +206,6 @@ internal sealed class ReadOnlyStream : Stream
     /// <exception cref="ArgumentNullException"><paramref name="asyncResult"/> is null. </exception>
     /// <exception cref="ArgumentException"><paramref name="asyncResult"/> did not originate from a <see cref="Stream.BeginRead(byte[], int, int, AsyncCallback, object)"/> method on the current stream. </exception>
     /// <exception cref="IOException">The stream is closed or an internal error has occurred.</exception>
-    /// <filterpriority>2.</filterpriority>
     public override int EndRead(IAsyncResult asyncResult)
     {
         this.CheckIsClosed();
@@ -232,7 +219,6 @@ internal sealed class ReadOnlyStream : Stream
     /// <exception cref="ArgumentNullException"><paramref name="asyncResult"/> is null. </exception>
     /// <exception cref="ArgumentException"><paramref name="asyncResult"/> did not originate from a <see cref="Stream.BeginWrite(byte[], int, int, AsyncCallback, object)"/> method on the current stream. </exception>
     /// <exception cref="IOException">The stream is closed or an internal error has occurred.</exception>
-    /// <filterpriority>2.</filterpriority>
     public override void EndWrite(IAsyncResult asyncResult)
     {
         throw new InvalidOperationException("Stream is in read-only mode.");
@@ -246,7 +232,6 @@ internal sealed class ReadOnlyStream : Stream
     /// </returns>
     /// <exception cref="NotSupportedException">The stream does not support reading. </exception>
     /// <exception cref="ObjectDisposedException">Methods were called after the stream was closed. </exception>
-    /// <filterpriority>2.</filterpriority>
     public override int ReadByte()
     {
         this.CheckIsClosed();
@@ -260,7 +245,6 @@ internal sealed class ReadOnlyStream : Stream
     /// <exception cref="IOException">An I/O error occurs. </exception>
     /// <exception cref="NotSupportedException">The stream does not support writing, or the stream is already closed. </exception>
     /// <exception cref="ObjectDisposedException">Methods were called after the stream was closed. </exception>
-    /// <filterpriority>2.</filterpriority>
     public override void WriteByte(byte value)
     {
         throw new InvalidOperationException("Stream is in read-only mode.");
@@ -269,7 +253,6 @@ internal sealed class ReadOnlyStream : Stream
     /// <summary>
     /// Closes the current stream and releases any resources (such as sockets and file handles) associated with the current stream.
     /// </summary>
-    /// <filterpriority>1.</filterpriority>
     public override void Close()
     {
         this.closed = true;

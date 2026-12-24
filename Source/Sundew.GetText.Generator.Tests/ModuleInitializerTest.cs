@@ -16,7 +16,7 @@ using Sundew.GetText.Generator.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// When the generator emits ModuleInitializerAttribute (design 3.1, 3.2, 3.4; review 1). Below C# 10 nothing is generated (decision 5, TextsGeneratorTest).
+/// When the generator emits ModuleInitializerAttribute. Below C# 10 nothing is generated (TextsGeneratorTest).
 /// </summary>
 public class ModuleInitializerTest
 {
@@ -99,7 +99,7 @@ public class ModuleInitializerTest
     [Test]
     public void Generate_When_ANet10AssemblySeesThePolyfillThroughInternalsVisibleTo_Then_ItUsesItsOwnAttribute()
     {
-        // Review wf8: without [Microsoft.CodeAnalysis.Embedded] on the polyfill, a net10.0 test project with InternalsVisibleTo access to a
+        // Without [Microsoft.CodeAnalysis.Embedded] on the polyfill, a net10.0 test project with InternalsVisibleTo access to a
         // netstandard2.1 library saw two ModuleInitializerAttribute types and failed with CS0433.
         var consumerName = "Gen" + Guid.NewGuid().ToString("N");
         var library = new TestProject(Library, "[assembly: System.Runtime.CompilerServices.InternalsVisibleTo(\"" + consumerName + "\")]") { Target = TargetKind.NetStandard21 };

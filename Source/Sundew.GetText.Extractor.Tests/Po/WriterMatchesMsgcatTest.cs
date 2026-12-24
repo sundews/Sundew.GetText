@@ -21,7 +21,7 @@ using Sundew.GetText.Extractor.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// sgx's writer and msgcat of GNU gettext write the same bytes for 500 generated entries that mix the character classes of section 6.3.1;
+/// sgx's writer and msgcat of GNU gettext write the same bytes for 500 generated entries that mix characters of many line break classes;
 /// a difference names the first entry that differs, which names the class to fix.
 /// </summary>
 public class WriterMatchesMsgcatTest
@@ -42,12 +42,35 @@ public class WriterMatchesMsgcatTest
     [RequiresGettext]
     public async Task Write_When_GeneratedEntries_Then_MsgcatWritesTheSameBytes()
     {
-        var tools = RequiresGettextAttribute.Locate() ?? throw new InvalidOperationException("GNU gettext was not found.");
-        using var folder = new TempFolder();
-
         // SGX_WRITER_FUZZ_SEED runs another seed, to look for differences beyond the fixed one.
         var seed = int.TryParse(Environment.GetEnvironmentVariable("SGX_WRITER_FUZZ_SEED"), out var value) ? value : 20261219;
-        var file = Generate(new Random(seed), 500);
+
+        await CompareWithMsgcatAsync(Generate(new Random(seed), 500));
+    }
+
+    [Test]
+    [RequiresGettext]
+    public async Task Write_When_ALineBreakEndsALineOfAnyLength_Then_MsgcatWritesTheSameBytes()
+    {
+        var file = new PoFile(CatalogBuilder.CreateHeader("Ends", "2026-12-19 10:00+0000"));
+        foreach (var end in new[] { "x", ";", ");", "!", "-", " ", ".", ",", "%", "/", "\"", "\\", "}", "\u6F22", "\u3002", "\t", "\u2026" })
+        {
+            foreach (var length in Enumerable.Range(66, 14))
+            {
+                var text = new string('a', length - 40) + " " + new string('b', 38) + " c" + end + "\n";
+                var entry = new PoEntry(null, text, null);
+                entry.Translations.Add(text + "\n" + text);
+                file.Entries.Add(entry);
+            }
+        }
+
+        await CompareWithMsgcatAsync(file);
+    }
+
+    private static async Task CompareWithMsgcatAsync(PoFile file)
+    {
+        var tools = RequiresGettextAttribute.Locate() ?? throw new InvalidOperationException("GNU gettext was not found.");
+        using var folder = new TempFolder();
         var input = folder.GetPath("in.po");
         var output = folder.GetPath("out.po");
         File.WriteAllBytes(input, PoWriter.GetBytes(file));

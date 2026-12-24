@@ -17,7 +17,7 @@ using Sundew.GetText.Extractor.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// <c>sgx compile</c> with a fake msgfmt (section 11): the .mo is copied only on success and only when its bytes differ, a failed check
+/// <c>sgx compile</c> with a fake msgfmt: the .mo is copied only on success and only when its bytes differ, a failed check
 /// leaves the old .mo, and <c>--output</c>.
 /// </summary>
 public class CompileCommandTest
@@ -66,7 +66,7 @@ public class CompileCommandTest
         using var folder = CreatePo();
         File.WriteAllBytes(folder.GetPath("Catalogs/da.mo"), new byte[] { 9, 9 });
 
-        // msgfmt writes a .mo even when the check fails (F7).
+        // msgfmt writes a .mo even when the check fails.
         using var gettext = new FakeGettext(FakeGettext.Compile(1, Mo, "in.po:7: a format specification for argument 'a' doesn't exist in 'msgstr'\nmsgfmt: found 1 fatal error\n1 translated message.\n"));
 
         var result = await SgxRun.WithFakeAsync(folder.Path, gettext, "compile", "--gettext", gettext.Folder, "Catalogs/da.po");
@@ -90,7 +90,95 @@ public class CompileCommandTest
     }
 
     [Test]
-    public async Task Run_When_OutputIsGiven_Then_TheMoIsWrittenThere()
+    [Arguments("Catalogs/App.pot", "Catalogs/da.po", "out/da/App.mo")]
+    [Arguments("Catalogs/App.pot", "Catalogs/da_DK.po", "out/da_DK/App.mo")]
+    [Arguments("Catalogs/App.pot", "Catalogs/da/App.po", "out/da/App.mo")]
+    [Arguments("Catalogs/App.pot", "Catalogs/da/LC_MESSAGES/App.po", "out/da/LC_MESSAGES/App.mo")]
+    [Arguments(null, "Catalogs/da/App.po", "out/da/App.mo")]
+    [Arguments(null, "Catalogs/da-DK/App.po", "out/da-DK/App.mo")]
+    [Arguments(null, "Catalogs/da/LC_MESSAGES/App.po", "out/da/LC_MESSAGES/App.mo")]
+    [Arguments("Catalogs/da/App.pot", "Catalogs/da/App.po", "out/da/App.mo")]
+    [Arguments("Catalogs/da/Lib.pot", "Catalogs/da/App.po", "out/da/App.mo")]
+    [Arguments("Catalogs/App.pot", "Catalogs/nb.po", "out/nb/App.mo")]
+    public async Task Run_When_OutputIsGiven_Then_TheMoIsWrittenWhereTheRunTimeLooksForIt(string? pot, string po, string expectedMo)
+    {
+        using var folder = new TempFolder();
+        folder.Write(po, Po);
+        if (pot != null)
+        {
+            folder.Write(pot, Po);
+        }
+
+        using var gettext = new FakeGettext(FakeGettext.Compile(0, Mo, "1 translated message.\n"));
+
+        var result = await SgxRun.WithFakeAsync(folder.Path, gettext, "compile", "--gettext", gettext.Folder, "-o", "out", po);
+
+        result.ExitCode.Should().Be(ExitCodes.Success, result.All);
+        result.All.Should().NotContain("Note:");
+        Directory.GetFiles(folder.GetPath("out"), "*", SearchOption.AllDirectories).Should().Equal(Path.GetFullPath(folder.GetPath(expectedMo)));
+    }
+
+    [Test]
+    public async Task Run_When_OutputIsGivenForSeveralLanguagesAndDomains_Then_EachKeepsItsCultureFolder()
+    {
+        using var folder = new TempFolder();
+        foreach (var file in new[] { "One/App.pot", "One/da.po", "One/de.po", "Two/Lib.pot", "Two/da/Lib.po", "Two/de/Lib.po" })
+        {
+            folder.Write(file, Po);
+        }
+
+        using var gettext = new FakeGettext(FakeGettext.Compile(0, Mo, string.Empty));
+
+        var result = await SgxRun.WithFakeAsync(folder.Path, gettext, "compile", "--gettext", gettext.Folder, "-o", "out", "One/App.pot", "Two/Lib.pot");
+
+        result.ExitCode.Should().Be(ExitCodes.Success, result.All);
+        Directory.GetFiles(folder.GetPath("out"), "*", SearchOption.AllDirectories).Should().BeEquivalentTo(
+            new[] { "out/da/App.mo", "out/de/App.mo", "out/da/Lib.mo", "out/de/Lib.mo" }.Select(x => Path.GetFullPath(folder.GetPath(x))));
+    }
+
+    [Test]
+    public async Task Run_When_OutputIsGivenAndProjectsShareACultureFolder_Then_EachDomainKeepsItsName()
+    {
+        using var folder = new TempFolder();
+        foreach (var domain in new[] { "App", "Lib" })
+        {
+            folder.Write(domain + "/" + domain + ".csproj", $"""
+                <Project Sdk="Microsoft.NET.Sdk">
+                  <ItemGroup>
+                    <PackageReference Include="Sundew.GetText" Version="1.0.0" />
+                    <SundewGetTextPo Include="../Shared/da/{domain}.po" Link="Locales/da/{domain}.po" />
+                  </ItemGroup>
+                </Project>
+                """);
+            folder.Write("Shared/da/" + domain + ".po", Po);
+        }
+
+        using var gettext = new FakeGettext(FakeGettext.Compile(0, Mo, string.Empty));
+
+        var result = await SgxRun.WithFakeAsync(folder.Path, gettext, "compile", "--no-evaluate", "--gettext", gettext.Folder, "-o", "out", "App/App.csproj", "Lib/Lib.csproj");
+
+        result.ExitCode.Should().Be(ExitCodes.Success, result.All);
+        Directory.GetFiles(folder.GetPath("out"), "*", SearchOption.AllDirectories).Should().BeEquivalentTo(
+            new[] { "out/da/App.mo", "out/da/Lib.mo" }.Select(x => Path.GetFullPath(folder.GetPath(x))), result.All);
+    }
+
+    [Test]
+    public async Task Run_When_OutputIsGivenAndAPoIsNamedNeitherAsItsLanguageNorItsDomain_Then_TheMoKeepsItsNameAndANoteSaysSo()
+    {
+        using var folder = new TempFolder();
+        folder.Write("Shared/da/Lib.pot", Po);
+        folder.Write("Shared/da/App.po", Po.Replace("\"Language: da\\n\"\n", string.Empty, System.StringComparison.Ordinal));
+        using var gettext = new FakeGettext(FakeGettext.Compile(0, Mo, string.Empty));
+
+        var result = await SgxRun.WithFakeAsync(folder.Path, gettext, "compile", "--gettext", gettext.Folder, "-o", "out", "Shared/da/App.po");
+
+        result.ExitCode.Should().Be(ExitCodes.Success, result.All);
+        File.Exists(folder.GetPath("out/App.mo")).Should().BeTrue(result.All);
+        result.Output.Should().Contain("Note:").And.Contain("Language header");
+    }
+
+    [Test]
+    public async Task Run_When_OutputIsGivenAndTheDomainIsNotKnown_Then_TheMoKeepsItsNameAndANoteSaysSo()
     {
         using var folder = CreatePo();
         using var gettext = new FakeGettext(FakeGettext.Compile(0, Mo, "1 translated message.\n"));
@@ -100,6 +188,7 @@ public class CompileCommandTest
         result.ExitCode.Should().Be(ExitCodes.Success, result.All);
         File.ReadAllBytes(folder.GetPath("out/mo/da.mo")).Should().Equal(Mo);
         File.Exists(folder.GetPath("Catalogs/da.mo")).Should().BeFalse();
+        result.Output.Should().Contain("Note: neither a .pot nor the folders of " + folder.GetPath("Catalogs/da.po"));
     }
 
     [Test]

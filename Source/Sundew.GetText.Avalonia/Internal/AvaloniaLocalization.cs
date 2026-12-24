@@ -10,6 +10,7 @@ namespace Sundew.GetText.Internal;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Data;
@@ -20,9 +21,9 @@ using Avalonia.Markup.Xaml.XamlIl.Runtime;
 using Avalonia.Styling;
 
 /// <summary>
-/// The <c>ProvideValue</c> of {sgt:Localize} and {sgt:Plural} on Avalonia: resolves the domain (decision 25), collects the arguments and
-/// returns what the target takes: a binding (with Template priority in a template, decision 17), the live text for a Binding's Source
-/// (decision 20), or the text translated once.
+/// The <c>ProvideValue</c> of {sgt:Localize} and {sgt:Plural} on Avalonia: resolves the domain, collects the arguments and
+/// returns what the target takes: a binding (with Template priority in a template), the live text for a Binding's
+/// Source, or the text translated once.
 /// </summary>
 /// <remarks>
 /// Every value returned is NativeAOT safe: a string, the live text's <c>ToBinding()</c>, a compiled binding with a hand-built path, or a
@@ -32,18 +33,24 @@ internal static class AvaloniaLocalization
 {
     private const string SourcePropertyName = "Source";
 
-    private static readonly IPropertyInfo ValueInfo = new ClrPropertyInfo(nameof(ILocalized.Value), static x => ((ILocalized)x).Value, null, typeof(string));
+    private static readonly IPropertyInfo TextInfo = new ClrPropertyInfo(nameof(ILocalized.Text), static x => ((ILocalized)x).Text, null, typeof(string));
 
-    // A compiled binding path is immutable, so every binding to a live text shares one.
-    private static readonly CompiledBindingPath ValuePath = new CompiledBindingPathBuilder().Property(ValueInfo, PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build();
+    // A compiled binding path is immutable, so every binding to a live text shares one, which also tells it from a path written in XAML.
+    private static readonly CompiledBindingPath TextPath = new CompiledBindingPathBuilder().Property(TextInfo, PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build();
 
-    // Decision 17: inside a control template the live text is bound by a compiled binding, which holds its source weakly, so the target
-    // keeps the text alive. Decision 20: a binding's Source is held weakly too, so the XAML root keeps it alive.
+    // A string of its own, so that the path of a reflection binding filled by the extension can be told from a Text written in XAML.
+    private static readonly string ReflectionTextPath = new string(nameof(ILocalized.Text).ToCharArray());
+
+    // Inside a control template the live text is bound by a compiled binding, which holds its source weakly, so the target
+    // keeps the text alive. A binding's Source is held weakly too, so the XAML root keeps it alive.
     private static readonly ConditionalWeakTable<object, List<object>> KeepAlive = new ConditionalWeakTable<object, List<object>>();
 
+    // The translation behind a binding that was provided for an argument of another translation.
+    private static readonly ConditionalWeakTable<BindingBase, NestedTranslation> NestedTranslations = new ConditionalWeakTable<BindingBase, NestedTranslation>();
+
     /// <summary>
-    /// Gets or sets a callback that receives each object that keeps a target live: the live text of a binding, or the converter of a
-    /// MultiBinding. Only the Avalonia tester sets it, to check that removed controls and their translations are collected.
+    /// Gets or sets a callback that receives each object that keeps a target live: the live text of a binding, the converter of a
+    /// MultiBinding, or the set of live texts an element follows. Only the Avalonia tester sets it, to check that removed controls and their translations are collected.
     /// </summary>
     internal static Action<object>? LiveObjectCreated { get; set; }
 
@@ -58,7 +65,8 @@ internal static class AvaloniaLocalization
         var target = serviceProvider?.GetService(typeof(IProvideValueTarget)) as IProvideValueTarget;
         var targetObject = target?.TargetObject;
         var targetProperty = target?.TargetProperty;
-        var manager = LocalizationManager.Default;
+        usage.TraceUnusedConversion();
+        var manager = LocalizationManager.Current;
         var domain = ResolveDomain(usage, serviceProvider);
         if (string.IsNullOrEmpty(usage.Text) && (usage.IsPlural || usage.Value is null))
         {
@@ -71,12 +79,12 @@ internal static class AvaloniaLocalization
             return usage.Text ?? string.Empty;
         }
 
-        var request = new LocalizationRequest(domain, usage.Context, usage.Text ?? string.Empty, usage.IsPlural ? usage.PluralText ?? string.Empty : null, plan.CountName, usage.NullText);
+        var request = new LocalizationRequest(domain, usage.Context, usage.Text ?? string.Empty, usage.IsPlural ? usage.PluralText ?? string.Empty : null, plan.CountName, usage.NullText, usage.Conversion);
         if (targetObject is null)
         {
             // Code: the current translation, once. (Avalonia gives a positional argument of another extension the outer target, so that
             // one arrives below with the element and its property and is live.)
-            return plan.TranslateOnce(request, manager);
+            return TranslateOnce(plan, request, manager);
         }
 
         if (targetObject is CompiledBinding or ReflectionBinding && IsSourceProperty(targetProperty))
@@ -96,18 +104,33 @@ internal static class AvaloniaLocalization
             return isTemplate ? CreateTemplateBinding(avaloniaObject, text) : text.ToBinding();
         }
 
-        if (targetObject is SetterBase || IsBindingSlot(targetObject))
+        if (targetObject is SetterBase || IsBindingSlot(targetObject, targetProperty))
         {
             // A setter applies the binding to each styled control at the style's priority; an argument of another extension takes it as a child.
-            return plan.IsPlain(request) ? Track(CreateText(request, manager)).ToBinding() : Track(CreateMultiBinding(plan, request, manager, BindingPriority.LocalValue));
+            BindingBase binding;
+            NestedTranslation nested;
+            if (plan.IsPlain(request))
+            {
+                var text = Track(CreateText(request, manager));
+                binding = text.ToBinding();
+                nested = new NestedTranslation(false, () => text);
+            }
+            else
+            {
+                binding = Track(CreateMultiBinding(plan, request, manager, BindingPriority.LocalValue));
+                nested = new NestedTranslation(HasBoundValues(plan), () => CreateConstantTranslation(plan, request, manager));
+            }
+
+            NestedTranslations.Add(binding, nested);
+            return binding;
         }
 
         Trace.TraceInformation($"Sundew.GetText: {usage} is set on a property of {targetObject.GetType().FullName} that cannot be bound, so it is translated once.");
-        return plan.TranslateOnce(request, manager);
+        return TranslateOnce(plan, request, manager);
     }
 
     /// <summary>
-    /// Resolves the catalog domain of a usage (decision 25): Domain=, the library's generated extension, the XAML file's <c>avares://</c>
+    /// Resolves the catalog domain of a usage: Domain=, the library's generated extension, the XAML file's <c>avares://</c>
     /// URI, the application's domain.
     /// </summary>
     /// <param name="usage">The usage.</param>
@@ -125,16 +148,17 @@ internal static class AvaloniaLocalization
     }
 
     /// <summary>
-    /// Determines whether a binding is one this package created for a nested usage, which gives no argument name.
+    /// Determines whether the path of a binding was filled in by this package, for a nested usage or a Source without a path, so it gives no
+    /// argument name. A path written in XAML gives its name, also to a live text.
     /// </summary>
     /// <param name="binding">The binding.</param>
-    /// <returns><see langword="true"/> for a nested usage.</returns>
-    public static bool IsLocalizationBinding(BindingBase binding)
+    /// <returns><see langword="true"/> when the path was filled in.</returns>
+    public static bool HasFilledPath(BindingBase binding)
     {
         return binding switch
         {
-            CompiledBinding { Source: ILocalized } => true,
-            MultiBinding { Converter: LocalizationConverter } => true,
+            CompiledBinding compiledBinding => ReferenceEquals(compiledBinding.Path, TextPath),
+            ReflectionBinding reflectionBinding => ReferenceEquals(reflectionBinding.Path, ReflectionTextPath),
             _ => false,
         };
     }
@@ -144,26 +168,64 @@ internal static class AvaloniaLocalization
         return request.Context is null ? manager.Text(request.Domain, request.Text) : manager.Particular(request.Domain, request.Context, request.Text);
     }
 
+    private static bool HasBoundValues(XamlArgumentPlan<BindingBase> plan)
+    {
+        return plan.Children.Any(static x => !NestedTranslations.TryGetValue(x, out var nested) || nested.HasBoundValues);
+    }
+
+    private static string TranslateOnce(XamlArgumentPlan<BindingBase> plan, LocalizationRequest request, LocalizationManager manager)
+    {
+        return request.Translate(manager, CreateConstantInput(plan), plan.Entry);
+    }
+
+    private static ConstantTranslation CreateConstantTranslation(XamlArgumentPlan<BindingBase> plan, LocalizationRequest request, LocalizationManager manager)
+    {
+        // The nested translations are created first, so they are told of a language change before the outer one reads their texts.
+        return new ConstantTranslation(request, manager, CreateConstantInput(plan), plan.Entry, AvaloniaUiThread.Instance);
+    }
+
+    private static ArgumentInput CreateConstantInput(XamlArgumentPlan<BindingBase> plan)
+    {
+        // The constants, and the nested translations as live texts; the bound values count as not set.
+        return plan.Layout.CreateInput(index => GetNested(plan, index)?.CreateLiveText(), index => GetNested(plan, index) != null);
+    }
+
+    private static NestedTranslation? GetNested(XamlArgumentPlan<BindingBase> plan, int index)
+    {
+        // Child 0 is the language signal, which is not in the plan.
+        return NestedTranslations.TryGetValue(plan.Children[index - 1], out var nested) ? nested : null;
+    }
+
     private static CompiledBinding CreateTemplateBinding(AvaloniaObject target, ILocalized text)
     {
-        // Decision 17: a ToBinding result would get LocalValue priority and override the style triggers and theme setters of the control.
+        // A ToBinding result would get LocalValue priority and override the style triggers and theme setters of the control.
         Keep(target, text);
-        return new CompiledBinding(ValuePath) { Source = text, Mode = BindingMode.OneWay, Priority = BindingPriority.Template };
+        return new CompiledBinding(TextPath) { Source = text, Mode = BindingMode.OneWay, Priority = BindingPriority.Template };
     }
 
     private static MultiBinding CreateMultiBinding(XamlArgumentPlan<BindingBase> plan, LocalizationRequest request, LocalizationManager manager, BindingPriority priority)
     {
-        // The MultiBinding of the language signal and the bound values translates and formats on every change of either.
+        // The MultiBinding of the language signal and the bound values translates and formats on every change of either. A usage that may
+        // show a live text also gets its element and the element's live text signal, after the other children, so the converter can follow
+        // the live text on that element.
+        var followIndex = plan.MayShowLiveText(request) ? 1 + plan.Children.Count : -1;
         var multiBinding = new MultiBinding
         {
             Mode = BindingMode.OneWay,
             Priority = priority,
-            Converter = new LocalizationConverter(request, manager, plan.Entry, plan.Layout),
+            Converter = new LocalizationConverter(request, manager, plan.Entry, plan.Layout, followIndex),
         };
         multiBinding.Bindings.Add(LocalizationSignal.Get(manager).CreateBinding());
         foreach (var child in plan.Children)
         {
             multiBinding.Bindings.Add(child);
+        }
+
+        if (followIndex >= 0)
+        {
+            var (element, version) = LiveTextSignal.CreateChildren();
+            multiBinding.Bindings.Add(element);
+            multiBinding.Bindings.Add(version);
         }
 
         return multiBinding;
@@ -174,29 +236,31 @@ internal static class AvaloniaLocalization
         return targetProperty is not IPropertyInfo property || property.Name == SourcePropertyName;
     }
 
-    private static bool IsBindingSlot(object targetObject)
+    private static bool IsBindingSlot(object targetObject, object? targetProperty)
     {
-        return targetObject is LocalizeExtension or PluralExtension or ArgExtension or List<object?> or MultiBinding;
+        // A MultiBinding takes bindings as its children only, not as its StringFormat, FallbackValue and other plain values.
+        return targetObject is LocalizeExtension or PluralExtension or ArgExtension or List<object?>
+            || (targetObject is MultiBinding && targetProperty is not IPropertyInfo { Name: not nameof(MultiBinding.Bindings) });
     }
 
     private static object CreateSource(ExtensionUsage usage, BindingBase binding, LocalizationRequest request, XamlArgumentPlan<BindingBase> plan, LocalizationManager manager, IServiceProvider serviceProvider)
     {
-        if (plan.HasBindings)
+        if (HasBoundValues(plan))
         {
             Trace.TraceWarning($"Sundew.GetText: {usage} is the Source of a Binding, which cannot take bound values; it shows the text without them (SGT3016).");
         }
 
         ILocalized live = plan.IsPlain(request)
             ? CreateText(request, manager)
-            : new ConstantTranslation(request, manager, plan.CreateConstantInput(), plan.Entry, AvaloniaUiThread.Instance);
+            : CreateConstantTranslation(plan, request, manager);
 
-        // Decision 20: the path is filled when it is left out, and the binding is one way, because a translation cannot be written back.
+        // The path is filled when it is left out, and the binding is one way, because a translation cannot be written back.
         switch (binding)
         {
             case CompiledBinding compiledBinding:
                 if (compiledBinding.Path is null || compiledBinding.Path.ToString().Length == 0)
                 {
-                    compiledBinding.Path = ValuePath;
+                    compiledBinding.Path = TextPath;
                 }
 
                 compiledBinding.Mode = GetSourceMode(usage, compiledBinding.Mode);
@@ -204,7 +268,7 @@ internal static class AvaloniaLocalization
             case ReflectionBinding reflectionBinding:
                 if (string.IsNullOrEmpty(reflectionBinding.Path))
                 {
-                    reflectionBinding.Path = nameof(ILocalized.Value);
+                    reflectionBinding.Path = ReflectionTextPath;
                 }
 
                 reflectionBinding.Mode = GetSourceMode(usage, reflectionBinding.Mode);
@@ -213,7 +277,7 @@ internal static class AvaloniaLocalization
 
         Track(live);
 
-        // An Avalonia binding holds its source weakly, so the root of the XAML keeps the translation alive (decision 20).
+        // An Avalonia binding holds its source weakly, so the root of the XAML keeps the translation alive.
         var roots = serviceProvider.GetService(typeof(IRootObjectProvider)) as IRootObjectProvider;
         var root = roots?.IntermediateRootObject ?? roots?.RootObject;
         if (root != null)

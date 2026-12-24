@@ -35,22 +35,22 @@ internal sealed class XamlExtractor
     private static readonly HashSet<string> LocalizeNames = new HashSet<string>(StringComparer.Ordinal) { "Localize", "LocalizeExtension" };
     private static readonly HashSet<string> PluralNames = new HashSet<string>(StringComparer.Ordinal) { "Plural", "PluralExtension" };
 
-    private readonly Func<string, string?> getNamespaceDomain;
+    private readonly Func<string, XamlPlatformKind, ExtensionOwner> findOwner;
     private readonly List<ExtractedText> texts;
     private readonly List<SgxDiagnostic> diagnostics;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="XamlExtractor"/> class.
     /// </summary>
-    /// <param name="getNamespaceDomain">
-    /// Gets the domain of a library's extension from its CLR namespace (the root namespace of an input project), <see langword="null"/> for
-    /// the project's own, or <see cref="string.Empty"/> for a namespace of no input project.
+    /// <param name="findOwner">
+    /// Finds the project a library's extension comes from (<see cref="ExtensionOwners.Find"/>), by the extension's XML namespace
+    /// (<c>clr-namespace:</c> or <c>using:</c>) and the platform of the file.
     /// </param>
     /// <param name="texts">The list the texts are added to.</param>
     /// <param name="diagnostics">The list the diagnostics are added to.</param>
-    public XamlExtractor(Func<string, string?> getNamespaceDomain, List<ExtractedText> texts, List<SgxDiagnostic> diagnostics)
+    public XamlExtractor(Func<string, XamlPlatformKind, ExtensionOwner> findOwner, List<ExtractedText> texts, List<SgxDiagnostic> diagnostics)
     {
-        this.getNamespaceDomain = getNamespaceDomain;
+        this.findOwner = findOwner;
         this.texts = texts;
         this.diagnostics = diagnostics;
     }
@@ -119,7 +119,7 @@ internal sealed class XamlExtractor
         }
         else
         {
-            this.ExtractXaml(path, text, platform == XamlPlatformKind.Avalonia ? XamlDialect.Avalonia : XamlDialect.Wpf, positions);
+            this.ExtractXaml(path, text, platform, positions);
         }
     }
 
@@ -134,8 +134,9 @@ internal sealed class XamlExtractor
         return dialect == XamlDialect.Wpf ? value?.Replace("\r", string.Empty, StringComparison.Ordinal) : value;
     }
 
-    private void ExtractXaml(string path, string text, XamlDialect dialect, ElementPositions positions)
+    private void ExtractXaml(string path, string text, XamlPlatformKind platform, ElementPositions positions)
     {
+        var dialect = platform == XamlPlatformKind.Avalonia ? XamlDialect.Avalonia : XamlDialect.Wpf;
         var model = XamlScan.Scan(path, text, dialect);
         foreach (var usage in model.Usages)
         {
@@ -145,7 +146,7 @@ internal sealed class XamlExtractor
                 continue;
             }
 
-            var domain = this.GetDomain(usage.Extension.XmlNamespace, usage.Domain, path, usage.Line, usage.Column);
+            var domain = this.GetDomain(usage.Extension.XmlNamespace, usage.Domain, platform, path, usage.Line, usage.Column);
             if (domain is null)
             {
                 continue;
@@ -191,7 +192,7 @@ internal sealed class XamlExtractor
                 }
 
                 var values = usage.Values;
-                var domain = this.GetDomain(usage.Extension.XmlNamespace, values?.Domain, path, usage.Line, usage.Column);
+                var domain = this.GetDomain(usage.Extension.XmlNamespace, values?.Domain, XamlPlatformKind.WinUI, path, usage.Line, usage.Column);
                 if (domain is null)
                 {
                     continue;
@@ -210,7 +211,8 @@ internal sealed class XamlExtractor
                 var isPlural = IsPlural(name);
                 if (values.Text is null)
                 {
-                    this.AddValueOnly(path, usage.Line, usage.Column, hasBoundValue, values.Context);
+                    // In a Setter the Value is on each styled element, such as the Value a Converter maps to the text to translate.
+                    this.AddValueOnly(path, usage.Line, usage.Column, hasBoundValue || usage.Kind == WinUIModel.UsageKind.SetterValue, values.Context);
                     continue;
                 }
 
@@ -226,7 +228,7 @@ internal sealed class XamlExtractor
         }
     }
 
-    private DomainChoice? GetDomain(string xmlNamespace, string? domain, string path, int line, int column)
+    private DomainChoice? GetDomain(string xmlNamespace, string? domain, XamlPlatformKind platform, string path, int line, int column)
     {
         if (XamlNamespaces.IsSundewGetText(xmlNamespace))
         {
@@ -239,16 +241,34 @@ internal sealed class XamlExtractor
             return null;
         }
 
-        // A library's own {l:Localize} (decision 25), generated into its root namespace: the domain of the project with that namespace.
-        // The run time looks its texts up in the library's domain, so a library that is not an input project (a package) cannot be filed.
-        var owner = domain ?? this.getNamespaceDomain(clrNamespace);
-        if (owner is { Length: 0 })
+        // A library's own {l:Localize}, generated into its root namespace: the domain of the project it comes from. The run
+        // time looks its texts up in the library's domain, so a library that is not an input project (a package) cannot be filed.
+        if (domain != null)
         {
-            this.Report(SgxDiagnostics.UnknownLibrary, path, line, column, "'" + clrNamespace + "' is the namespace of no input project, so the domain its extension looks texts up in is not known; it is skipped (pass the library's project too, or set Domain=)");
-            return null;
+            return new DomainChoice(domain);
         }
 
-        return new DomainChoice(owner);
+        var owner = this.findOwner(xmlNamespace, platform);
+        switch (owner.Kind)
+        {
+            case ExtensionOwnerKind.Own:
+                return new DomainChoice(null);
+            case ExtensionOwnerKind.Library:
+                return new DomainChoice(owner.Domain);
+            case ExtensionOwnerKind.Ambiguous:
+                var hint = platform == XamlPlatformKind.Avalonia
+                    ? "write xmlns:l=\"clr-namespace:" + clrNamespace + ";assembly=...\" with the library's assembly, or set Domain="
+                    : "reference only the library it comes from, or set Domain=";
+                this.Report(SgxDiagnostics.AmbiguousLibrary, path, line, column, "'" + clrNamespace + "' is the root namespace of several input projects that generate the extensions (" + string.Join(", ", owner.Candidates) + "), so the domain its extension looks texts up in is not known; it is skipped (" + hint + ")");
+                return null;
+            default:
+                var assembly = ExtensionOwners.GetAssembly(xmlNamespace);
+                var what = assembly is null
+                    ? "'" + clrNamespace + "' is the root namespace of no input project that generates the extensions"
+                    : "'" + assembly + "' is the assembly of no input project";
+                this.Report(SgxDiagnostics.UnknownLibrary, path, line, column, what + ", so the domain its extension looks texts up in is not known; it is skipped (pass the library's project too, or set Domain=)");
+                return null;
+        }
     }
 
     private void AddValueOnly(string path, int line, int column, bool hasValue, string? context)
@@ -261,7 +281,7 @@ internal sealed class XamlExtractor
 
         if (context != null)
         {
-            // Decision 22: an enum Value has its texts from [LocalizedEnum]; under another context sgx cannot see the enum type.
+            // An enum Value has its texts from [LocalizedEnum]; under another context sgx cannot see the enum type.
             this.EnumLookups.Add((context, path, line));
             this.Report(SgxDiagnostics.EnumContext, path, line, column, "a Value is looked up under the context '" + context + "'; the texts of every [LocalizedEnum] enum of the project are extracted under it");
         }
@@ -287,7 +307,7 @@ internal sealed class XamlExtractor
             // A Setter's text takes the values of each element its style applies to, which can be in any file: numbered holes are filled by
             // their sgt:Localizations.ArgumentN, so only named holes are reported, as the WinUI generator does (SGT3107).
             HoleSource.WinUISetter when !named => null,
-            HoleSource.WinUISetter => "'" + text + "' is in a Setter, whose text takes the values of each element the style applies to: named holes are filled only by an <sgt:Arg Name=\"...\"> on those elements; the run time formats it, so " + shows,
+            HoleSource.WinUISetter => "'" + text + "' is in a Setter, whose text takes the values of each element the style applies to: named holes are filled only by an <sgt:Arg Placeholder=\"...\"> on those elements; the run time formats it, so " + shows,
             HoleSource.WinUIElement => "'" + text + "' has holes but its element sets no sgt:Localizations arguments or Value; the run time formats it anyway, so " + shows,
             _ => "'" + text + "' has holes but no arguments or Value; the run time formats it anyway, so " + shows,
         };

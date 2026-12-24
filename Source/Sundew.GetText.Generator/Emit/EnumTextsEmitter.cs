@@ -12,7 +12,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Sundew.GetText.Generator.Model;
 
 /// <summary>
-/// Emits the registration of the [LocalizedEnum] enums of an assembly in <c>Sundew.GetText.EnumTexts</c> (decisions 1 and 22).
+/// Emits the registration of the [LocalizedEnum] enums of an assembly in <c>Sundew.GetText.EnumTexts</c>.
 /// </summary>
 internal static class EnumTextsEmitter
 {

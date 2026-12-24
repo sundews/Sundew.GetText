@@ -15,6 +15,10 @@ using System.Diagnostics;
 /// Collects the values of one usage into a <see cref="XamlArgumentPlan{TBinding}"/>: the rules shared by WPF and Avalonia. A platform reads
 /// its own kinds of values (<see cref="Read"/>, <see cref="ReadCount"/>).
 /// </summary>
+/// <remarks>
+/// As on WinUI, an argument without a name (a constant, a binding without a path, an indexer) has only its number: it fills a hole such as
+/// <c>{0}</c>, and never a named one, which stays visible as written (SGT3006).
+/// </remarks>
 /// <typeparam name="TBinding">The platform's binding type.</typeparam>
 internal abstract class XamlArgumentPlanBuilder<TBinding>
     where TBinding : class
@@ -80,7 +84,7 @@ internal abstract class XamlArgumentPlanBuilder<TBinding>
     /// Reads a value: a constant, or a binding added by <see cref="AddChild"/>.
     /// </summary>
     /// <param name="value">The value as XAML gave it.</param>
-    /// <param name="name">The argument name it gives (a binding path's last name, or sgt:Arg's Name), or <see langword="null"/>.</param>
+    /// <param name="name">The argument name it gives (a binding path's last name, or sgt:Arg's Placeholder), or <see langword="null"/>.</param>
     /// <returns>The source of the value.</returns>
     protected abstract XamlValueSource Read(object? value, out string? name);
 
@@ -129,17 +133,12 @@ internal abstract class XamlArgumentPlanBuilder<TBinding>
 
         var sources = new XamlValueSource[length];
         var names = new string?[length];
-        var claimed = new HashSet<string>(StringComparer.Ordinal);
         for (var index = 0; index < length; index++)
         {
             if (this.arguments.TryGetValue(index, out var argument))
             {
                 sources[index] = argument.Source;
                 names[index] = argument.Name;
-                if (argument.Name != null)
-                {
-                    claimed.Add(argument.Name);
-                }
             }
             else
             {
@@ -147,7 +146,6 @@ internal abstract class XamlArgumentPlanBuilder<TBinding>
             }
         }
 
-        this.NameUnnamed(names, claimed);
         var usage = this.Usage;
         var value = usage.Value is null ? null : this.Read(usage.Value, out _);
         XamlValueSource? count = null;
@@ -161,7 +159,7 @@ internal abstract class XamlArgumentPlanBuilder<TBinding>
             }
             else if (this.arguments.Count == 1)
             {
-                // A plural without a Count is counted by its only argument, as in '{Count} file' with {Binding Count}.
+                // A plural without a Count is counted by its only argument, as in '{Count} file' with {Binding Count}, also when it has no name.
                 foreach (var argument in this.arguments.Values)
                 {
                     count = argument.Source;
@@ -170,25 +168,5 @@ internal abstract class XamlArgumentPlanBuilder<TBinding>
         }
 
         return new XamlArgumentPlan<TBinding>(this.children, new XamlArgumentLayout(sources, value, count), new ArgumentNameEntry(names, boundCountName), countName, length != 0, value != null);
-    }
-
-    private void NameUnnamed(string?[] names, HashSet<string> claimed)
-    {
-        var usage = this.Usage;
-        if (string.IsNullOrEmpty(usage.Text))
-        {
-            return;
-        }
-
-        // An argument without a name fills the hole at its own position, unless another argument has that hole's name.
-        var holes = LocalizationManager.GetArgumentNames(usage.Text!, usage.IsPlural ? usage.PluralText ?? string.Empty : null);
-        for (var index = 0; index < names.Length && index < holes.Count; index++)
-        {
-            var hole = holes[index];
-            if (names[index] is null && this.arguments.ContainsKey(index) && hole.Length != 0 && !char.IsDigit(hole[0]) && claimed.Add(hole))
-            {
-                names[index] = hole;
-            }
-        }
     }
 }

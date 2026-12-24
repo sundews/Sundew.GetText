@@ -15,20 +15,26 @@ using Microsoft.CodeAnalysis.Diagnostics;
 /// The MSBuild properties the generator reads (Sundew.GetText's build/Sundew.GetText.props makes them compiler visible).
 /// </summary>
 /// <param name="RootNamespace">The RootNamespace property, unsanitized; empty when not set.</param>
+/// <param name="ProjectName">The MSBuildProjectName property, which tells WPF's temporary project (<c>&lt;Project&gt;_&lt;random&gt;_wpftmp</c>); empty when not visible.</param>
+/// <param name="TargetAssemblyProjectName">The _TargetAssemblyProjectName property, the real project name in WPF's temporary project; empty when not set.</param>
 /// <param name="Texts">SundewGetTextTexts.</param>
 /// <param name="GlobalUsing">SundewGetTextGlobalUsing.</param>
 /// <param name="EnumTexts">SundewGetTextEnumTexts.</param>
 /// <param name="PluralRules">SundewGetTextPluralRules.</param>
+/// <param name="ReferencedCatalogs">SundewGetTextReferencedCatalogs: whether the module initializer registers the catalogs of the referenced assemblies.</param>
 /// <param name="ModuleInitializerPolyfill">SundewGetTextModuleInitializerPolyfill.</param>
 /// <param name="CallerArgumentExpressionPolyfill">SundewGetTextCallerArgumentExpressionPolyfill.</param>
 /// <param name="PolySharpWillGenerateModuleInitializer">Whether PolySharp is referenced and will generate ModuleInitializerAttribute.</param>
 /// <param name="PolySharpWillGenerateCallerArgumentExpression">Whether PolySharp is referenced and will generate CallerArgumentExpressionAttribute.</param>
 internal sealed record GeneratorOptions(
     string RootNamespace,
+    string ProjectName,
+    string TargetAssemblyProjectName,
     bool Texts,
     bool GlobalUsing,
     bool EnumTexts,
     bool PluralRules,
+    bool ReferencedCatalogs,
     PolyfillMode ModuleInitializerPolyfill,
     PolyfillMode CallerArgumentExpressionPolyfill,
     bool PolySharpWillGenerateModuleInitializer,
@@ -51,10 +57,13 @@ internal sealed record GeneratorOptions(
     {
         return new GeneratorOptions(
             Get(options, "RootNamespace") ?? string.Empty,
+            Get(options, "MSBuildProjectName") ?? string.Empty,
+            Get(options, "_TargetAssemblyProjectName") ?? string.Empty,
             IsTrue(options, "SundewGetTextTexts"),
             IsTrue(options, "SundewGetTextGlobalUsing"),
             IsTrue(options, "SundewGetTextEnumTexts"),
             IsTrue(options, "SundewGetTextPluralRules"),
+            IsTrue(options, "SundewGetTextReferencedCatalogs"),
             GetPolyfillMode(Get(options, "SundewGetTextModuleInitializerPolyfill")),
             GetPolyfillMode(Get(options, "SundewGetTextCallerArgumentExpressionPolyfill")),
             PolySharpWillGenerate(options, ModuleInitializerAttributeName),

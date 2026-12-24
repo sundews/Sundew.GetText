@@ -1,0 +1,12 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Read by the trimmer and the NativeAOT compiler from the resource of this name: with the switch off, they leave out the code that is only reached
+  when it is on. FeatureSwitchDefinitionAttribute does the same, but only on .NET 9 and later.
+-->
+<linker>
+  <assembly fullname="Sundew.GetText">
+    <type fullname="Sundew.GetText.Internal.LiveCatalogs">
+      <method signature="System.Boolean get_IsSupported()" body="stub" value="false" feature="Sundew.GetText.LiveCatalogs" featurevalue="false" />
+    </type>
+  </assembly>
+</linker>

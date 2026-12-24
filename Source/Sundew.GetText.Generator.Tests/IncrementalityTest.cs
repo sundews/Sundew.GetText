@@ -15,7 +15,7 @@ using Sundew.GetText.Generator.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// The pipelines cache: their models hold no symbols, locations or compilations (design 3, review 15).
+/// The pipelines cache: their models hold no symbols, locations or compilations.
 /// </summary>
 public class IncrementalityTest
 {

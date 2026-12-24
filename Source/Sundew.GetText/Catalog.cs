@@ -16,6 +16,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.IO;
 
+using Sundew.GetText.Internal;
 using Sundew.GetText.Loaders;
 using Sundew.GetText.Plural;
 
@@ -112,7 +113,7 @@ public class Catalog : ICatalog
     /// Initializes a new instance of the <see cref="Catalog"/> class using the current UI culture info
     /// and loads data from specified stream using a new <see cref="MoLoader"/> instance.
     /// </summary>
-    /// <param name="moStream">Stream that contain binary data in the MO file format.</param>
+    /// <param name="moStream">Stream that contains binary data in the MO file format.</param>
     public Catalog(Stream moStream)
         : this(new MoLoader(moStream), CultureInfo.CurrentUICulture)
     {
@@ -122,7 +123,7 @@ public class Catalog : ICatalog
     /// Initializes a new instance of the <see cref="Catalog"/> class using given culture info
     /// and loads data from specified stream using a new <see cref="MoLoader"/> instance.
     /// </summary>
-    /// <param name="moStream">Stream that contain binary data in the MO file format.</param>
+    /// <param name="moStream">Stream that contains binary data in the MO file format.</param>
     /// <param name="cultureInfo">Culture info.</param>
     public Catalog(Stream moStream, CultureInfo cultureInfo)
         : this(new MoLoader(moStream), cultureInfo)
@@ -240,6 +241,12 @@ public class Catalog : ICatalog
     /// Returns the plural form for <paramref name="n"/> of the translation of <paramref name="text"/>, formatted with <paramref name="n"/>.
     /// Similar to <c>ngettext</c> function.
     /// </summary>
+    /// <remarks>
+    /// <c>{0}</c> in the text is <paramref name="n"/>. For a text with other arguments, pass them to
+    /// <see cref="GetPluralString(string, string, long, object[])"/>.
+    /// A translation that is not a valid composite format for one argument does not throw: the untranslated text is formatted instead, and
+    /// when that is not valid either, the translation is returned unformatted.
+    /// </remarks>
     /// <param name="text">Singular form of message to translate.</param>
     /// <param name="pluralText">Plural form of message to translate.</param>
     /// <param name="n">Value that determines the plural form.</param>
@@ -248,7 +255,7 @@ public class Catalog : ICatalog
     {
         CheckText(text);
         CheckPluralText(pluralText);
-        return string.Format(this.FormatProvider, this.GetPluralStringDefault(text, text, pluralText, n)!, n);
+        return this.FormatPlural(this.GetPluralStringDefault(text, text, pluralText, n)!, text, pluralText, n);
     }
 
     /// <summary>
@@ -263,15 +270,18 @@ public class Catalog : ICatalog
     public virtual string GetPluralString(LocalizeFormat text, LocalizeFormat pluralText, long n)
     {
         var format = text.Format;
-        return string.Format(this.FormatProvider, this.GetPluralStringDefault(format, format, pluralText.Format, n)!, n == 1 ? text.CopyArguments() : pluralText.CopyArguments());
+        return this.FormatPlural(this.GetPluralStringDefault(format, format, pluralText.Format, n)!, in text, in pluralText, n);
     }
 
     /// <summary>
     /// Returns the plural form for <paramref name="n"/> of the translation of <paramref name="text"/>, formatted with the arguments
-    /// of <paramref name="text"/> when <paramref name="n"/> is one and unformatted otherwise.
+    /// of <paramref name="text"/> when <paramref name="n"/> is one and with <paramref name="n"/> otherwise.
     /// Similar to <c>ngettext</c> function.
     /// </summary>
-    /// <remarks>Keeps a call with an interpolated singular and a constant plural compiling, as it did with the FormattableString overloads.</remarks>
+    /// <remarks>
+    /// Lets a call with an interpolated singular and a constant plural compile, as the FormattableString overloads of GetText.NET did.
+    /// <c>{0}</c> in the constant plural is <paramref name="n"/>, and a text that cannot be formatted with it does not throw.
+    /// </remarks>
     /// <param name="text">Interpolated singular form of message to translate.</param>
     /// <param name="pluralText">Plural form of message to translate.</param>
     /// <param name="n">Value that determines the plural form.</param>
@@ -283,10 +293,13 @@ public class Catalog : ICatalog
 
     /// <summary>
     /// Returns the plural form for <paramref name="n"/> of the translation of <paramref name="text"/>, formatted with the arguments
-    /// of <paramref name="pluralText"/> when <paramref name="n"/> is not one and unformatted otherwise.
+    /// of <paramref name="pluralText"/> when <paramref name="n"/> is not one and with <paramref name="n"/> otherwise.
     /// Similar to <c>ngettext</c> function.
     /// </summary>
-    /// <remarks>Keeps a call with a constant singular and an interpolated plural compiling, as it did with the FormattableString overloads.</remarks>
+    /// <remarks>
+    /// Lets a call with a constant singular and an interpolated plural compile, as the FormattableString overloads of GetText.NET did.
+    /// <c>{0}</c> in the constant singular is <paramref name="n"/>, and a text that cannot be formatted with it does not throw.
+    /// </remarks>
     /// <param name="text">Singular form of message to translate.</param>
     /// <param name="pluralText">Interpolated plural form of message to translate.</param>
     /// <param name="n">Value that determines the plural form.</param>
@@ -353,13 +366,20 @@ public class Catalog : ICatalog
     {
         CheckContext(context);
         CheckText(text);
-        return string.Format(this.CultureInfo, this.GetStringDefault(context + CONTEXTGLUE + text, text), args);
+        return string.Format(this.FormatProvider, this.GetStringDefault(context + CONTEXTGLUE + text, text), args);
     }
 
     /// <summary>
-    /// Returns the plural form for <paramref name="n"/> of the translation of <paramref name="text"/> using given <paramref name="context"/>.
+    /// Returns the plural form for <paramref name="n"/> of the translation of <paramref name="text"/> using given <paramref name="context"/>,
+    /// formatted with <paramref name="n"/>.
     /// Similar to <c>npgettext</c> function.
     /// </summary>
+    /// <remarks>
+    /// <c>{0}</c> in the text is <paramref name="n"/>. For a text with other arguments, pass them to
+    /// <see cref="GetParticularPluralString(string, string, string, long, object[])"/>.
+    /// A translation that is not a valid composite format for one argument does not throw: the untranslated text is formatted instead, and
+    /// when that is not valid either, the translation is returned unformatted.
+    /// </remarks>
     /// <param name="context">Context.</param>
     /// <param name="text">Singular form of message to translate.</param>
     /// <param name="pluralText">Plural form of message to translate.</param>
@@ -370,7 +390,7 @@ public class Catalog : ICatalog
         CheckContext(context);
         CheckText(text);
         CheckPluralText(pluralText);
-        return this.GetPluralStringDefault(context + CONTEXTGLUE + text, text, pluralText, n)!;
+        return this.FormatPlural(this.GetPluralStringDefault(context + CONTEXTGLUE + text, text, pluralText, n)!, text, pluralText, n);
     }
 
     /// <summary>
@@ -387,15 +407,18 @@ public class Catalog : ICatalog
     {
         CheckContext(context);
         var format = text.Format;
-        return string.Format(this.FormatProvider, this.GetPluralStringDefault(context + CONTEXTGLUE + format, format, pluralText.Format, n)!, n == 1 ? text.CopyArguments() : pluralText.CopyArguments());
+        return this.FormatPlural(this.GetPluralStringDefault(context + CONTEXTGLUE + format, format, pluralText.Format, n)!, in text, in pluralText, n);
     }
 
     /// <summary>
     /// Returns the plural form for <paramref name="n"/> of the translation of <paramref name="text"/> using given <paramref name="context"/>,
-    /// formatted with the arguments of <paramref name="text"/> when <paramref name="n"/> is one and unformatted otherwise.
+    /// formatted with the arguments of <paramref name="text"/> when <paramref name="n"/> is one and with <paramref name="n"/> otherwise.
     /// Similar to <c>npgettext</c> function.
     /// </summary>
-    /// <remarks>Keeps a call with an interpolated singular and a constant plural compiling, as it did with the FormattableString overloads.</remarks>
+    /// <remarks>
+    /// Lets a call with an interpolated singular and a constant plural compile, as the FormattableString overloads of GetText.NET did.
+    /// <c>{0}</c> in the constant plural is <paramref name="n"/>, and a text that cannot be formatted with it does not throw.
+    /// </remarks>
     /// <param name="context">Context.</param>
     /// <param name="text">Interpolated singular form of message to translate.</param>
     /// <param name="pluralText">Plural form of message to translate.</param>
@@ -408,10 +431,13 @@ public class Catalog : ICatalog
 
     /// <summary>
     /// Returns the plural form for <paramref name="n"/> of the translation of <paramref name="text"/> using given <paramref name="context"/>,
-    /// formatted with the arguments of <paramref name="pluralText"/> when <paramref name="n"/> is not one and unformatted otherwise.
+    /// formatted with the arguments of <paramref name="pluralText"/> when <paramref name="n"/> is not one and with <paramref name="n"/> otherwise.
     /// Similar to <c>npgettext</c> function.
     /// </summary>
-    /// <remarks>Keeps a call with a constant singular and an interpolated plural compiling, as it did with the FormattableString overloads.</remarks>
+    /// <remarks>
+    /// Lets a call with a constant singular and an interpolated plural compile, as the FormattableString overloads of GetText.NET did.
+    /// <c>{0}</c> in the constant singular is <paramref name="n"/>, and a text that cannot be formatted with it does not throw.
+    /// </remarks>
     /// <param name="context">Context.</param>
     /// <param name="text">Singular form of message to translate.</param>
     /// <param name="pluralText">Interpolated plural form of message to translate.</param>
@@ -441,7 +467,8 @@ public class Catalog : ICatalog
     }
 
     /// <summary>
-    /// Returns translated string for given <paramref name="messageId"/> or <paramref name="defaultMessage"/> on fail.
+    /// Returns translated string for given <paramref name="messageId"/> or <paramref name="defaultMessage"/> on fail, also when the
+    /// translation is empty.
     /// </summary>
     /// <param name="messageId">Message ID.</param>
     /// <param name="defaultMessage">Default message.</param>
@@ -451,7 +478,7 @@ public class Catalog : ICatalog
     {
         string[]? translations = this.TryGetTranslations(messageId);
 
-        if (translations == null || translations.Length == 0)
+        if (translations == null || translations.Length == 0 || string.IsNullOrEmpty(translations[0]))
         {
 #if DEBUG
             Trace.WriteLine($"Translation not found for message id \"{messageId}\".", "GetText");
@@ -464,7 +491,7 @@ public class Catalog : ICatalog
 
     /// <summary>
     /// Returns translated plural string for given <paramref name="messageId"/> or
-    /// <paramref name="defaultMessage"/> or <paramref name="defaultPluralMessage"/> on fail.
+    /// <paramref name="defaultMessage"/> or <paramref name="defaultPluralMessage"/> on fail, also when the plural form is empty; unformatted.
     /// </summary>
     /// <param name="messageId">Message ID.</param>
     /// <param name="defaultMessage">Default message singular form.</param>
@@ -480,7 +507,7 @@ public class Catalog : ICatalog
             throw new IndexOutOfRangeException($"Calculated plural form index ({pluralIndex}) is out of allowed range (0~{this.PluralRule.NumPlurals - 1}).");
         }
 
-        if (translations == null || translations.Length <= pluralIndex)
+        if (translations == null || translations.Length <= pluralIndex || string.IsNullOrEmpty(translations[pluralIndex]))
         {
 #if DEBUG
             Trace.WriteLine($"Translation not found (plural) for message id \"{messageId}\".", "GetText");
@@ -543,5 +570,18 @@ public class Catalog : ICatalog
         {
             throw new ArgumentNullException(nameof(context));
         }
+    }
+
+    private string FormatPlural(string translation, string text, string pluralText, long n)
+    {
+        return SafeFormat.Format(this.FormatProvider, translation, n == 1 ? text : pluralText, new object?[] { n });
+    }
+
+    private string FormatPlural(string translation, in LocalizeFormat text, in LocalizeFormat pluralText, long n)
+    {
+        var selected = n == 1 ? text : pluralText;
+        return selected.PlainText is { } plainText
+            ? SafeFormat.Format(this.FormatProvider, translation, plainText, new object?[] { n })
+            : string.Format(this.FormatProvider, translation, selected.CopyArguments());
     }
 }

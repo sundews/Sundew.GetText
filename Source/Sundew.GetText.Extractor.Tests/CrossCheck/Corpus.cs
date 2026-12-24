@@ -10,7 +10,7 @@ namespace Sundew.GetText.Extractor.Tests.CrossCheck;
 using System.Collections.Generic;
 
 /// <summary>
-/// The call shapes of the cross-check (spec 12.3): compiled with the generator and run, each call gives the key the run time looks up;
+/// The call shapes of the cross-check: compiled with the generator and run, each call gives the key the run time looks up;
 /// sgx extracts the same file (copied to the output folder) from syntax. Every call here must give the same key both ways.
 /// </summary>
 internal static class Corpus
@@ -71,5 +71,9 @@ internal static class Corpus
         yield return manager.ParticularFormat(Texts.Domain, "Menu", $"Particular {name}");
         yield return manager.Text(Localizable("Marked"));
         yield return manager.Text(Localizable("Short", "Marked in context"));
+        yield return LC(context: "Menu", "Named context");
+        yield return LN("Named one", pluralText: "Named many", count);
+        yield return manager.Text(domain: "Other", "Named domain");
+        yield return manager.Particular("Other", context: "Menu", "Named context in a domain");
     }
 }

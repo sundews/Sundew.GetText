@@ -14,7 +14,7 @@ using Sundew.GetText.Internal;
 using TUnit.Core;
 
 /// <summary>
-/// The catalog domain of Avalonia XAML (decision 25): Domain=, a library's own extension, the avares:// URI of the XAML file, the application.
+/// The catalog domain of Avalonia XAML: Domain=, a library's own extension, the avares:// URI of the XAML file, the application.
 /// </summary>
 [NotInParallel]
 public class DomainTest

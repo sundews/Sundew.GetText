@@ -30,8 +30,7 @@ public class MoFileParserTest
     {
         using (var stream = File.OpenRead(Path.Combine(this.localesDir, Path.Combine("ru_RU", "Test.mo"))))
         {
-            var parser = new MoFileParser();
-            var parsedFile = parser.Parse(stream);
+            var parsedFile = MoFileParser.Parse(stream);
             TestLoadedTranslation(parsedFile.Translations);
         }
     }
@@ -41,12 +40,12 @@ public class MoFileParserTest
     [Arguments(int.MaxValue)]
     public void Parse_When_TheStringCountDoesNotFitTheFile_Then_CatalogLoadingException(int stringCount)
     {
-        // Review wf8: the count was allocated unchecked, so a corrupt file threw OverflowException or OutOfMemoryException.
+        // The count used to be allocated unchecked, so a corrupt file threw OverflowException or OutOfMemoryException.
         var bytes = File.ReadAllBytes(Path.Combine(this.localesDir, Path.Combine("ru_RU", "Test.mo")));
         System.BitConverter.GetBytes(stringCount).CopyTo(bytes, 8);
         using var stream = new MemoryStream(bytes);
 
-        var act = () => new MoFileParser().Parse(stream);
+        var act = () => MoFileParser.Parse(stream);
 
         act.Should().Throw<CatalogLoadingException>();
     }
@@ -56,8 +55,7 @@ public class MoFileParserTest
     {
         using (var stream = File.OpenRead(Path.Combine(this.localesDir, Path.Combine("ru_RU", "Test_BigEndian.mo"))))
         {
-            var parser = new MoFileParser();
-            var parsedFile = parser.Parse(stream);
+            var parsedFile = MoFileParser.Parse(stream);
             TestLoadedTranslation(parsedFile.Translations);
         }
     }
@@ -67,19 +65,7 @@ public class MoFileParserTest
     {
         using (var stream = File.OpenRead(Path.Combine(this.localesDir, Path.Combine("ru_RU", "Test_KOI8-R.mo"))))
         {
-            var parser = new MoFileParser();
-            var parsedFile = parser.Parse(stream);
-            TestLoadedTranslation(parsedFile.Translations);
-        }
-    }
-
-    [Test]
-    public void TestManualEncoding()
-    {
-        using (var stream = File.OpenRead(Path.Combine(this.localesDir, Path.Combine("ru_RU", "Test_KOI8-R.mo"))))
-        {
-            var parser = new MoFileParser(Encoding.GetEncoding("KOI8-R"), false);
-            var parsedFile = parser.Parse(stream);
+            var parsedFile = MoFileParser.Parse(stream);
             TestLoadedTranslation(parsedFile.Translations);
         }
     }

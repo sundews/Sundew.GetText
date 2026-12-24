@@ -44,7 +44,19 @@ internal static class SgxRun
         return RunAsync(currentDirectory, new ProcessRunner(), Environment.GetEnvironmentVariable, arguments);
     }
 
-    private static async Task<SgxRunResult> RunAsync(string currentDirectory, IProcessRunner processRunner, Func<string, string?> getVariable, string[] arguments)
+    /// <summary>
+    /// Runs sgx with MSBuild evaluating the projects, as on the command line, through a process runner.
+    /// </summary>
+    /// <param name="currentDirectory">The current folder.</param>
+    /// <param name="processRunner">The process runner: a <see cref="ProcessRunner"/> to run dotnet msbuild.</param>
+    /// <param name="arguments">The arguments.</param>
+    /// <returns>The exit code and what sgx printed.</returns>
+    public static Task<SgxRunResult> WithEvaluationAsync(string currentDirectory, IProcessRunner processRunner, params string[] arguments)
+    {
+        return RunAsync(currentDirectory, processRunner, _ => null, arguments, true);
+    }
+
+    private static async Task<SgxRunResult> RunAsync(string currentDirectory, IProcessRunner processRunner, Func<string, string?> getVariable, string[] arguments, bool evaluateProjects = false)
     {
         var output = new StringWriter(new StringBuilder());
         var error = new StringWriter(new StringBuilder());
@@ -56,6 +68,7 @@ internal static class SgxRun
             GetUtcNow = () => Saturday,
             GetVariable = getVariable,
             ProcessRunner = processRunner,
+            EvaluateProjects = evaluateProjects,
         };
         var exitCode = await Program.RunAsync(arguments, environment);
         return new SgxRunResult(exitCode, output.ToString(), error.ToString());

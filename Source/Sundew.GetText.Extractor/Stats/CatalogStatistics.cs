@@ -14,7 +14,7 @@ using System.Text.RegularExpressions;
 using Sundew.GetText.Extractor.Po;
 
 /// <summary>
-/// The counts of a .po, from sgx's own reader (section 10).
+/// The counts of a .po, from sgx's own reader.
 /// </summary>
 /// <param name="Language">The <c>Language</c> header, or <see langword="null"/>.</param>
 /// <param name="PluralCount">The nplurals of the <c>Plural-Forms</c> header; 2, gettext's default, when it has none.</param>

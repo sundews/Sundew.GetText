@@ -14,7 +14,7 @@ using Sundew.GetText.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// Enum texts registered by the generator (decision 22, design 5.9).
+/// Enum texts registered by the generator.
 /// </summary>
 [NotInParallel("CatalogRefresh")]
 public class LocalizedEnumTest
@@ -27,14 +27,14 @@ public class LocalizedEnumTest
         var status = manager.EnumText(Status.Idle);
         var changes = new List<string?>();
         status.PropertyChanged += (_, e) => changes.Add(e.PropertyName);
-        status.Value.Should().Be("Ledig");
+        status.Text.Should().Be("Ledig");
 
         status.Member = Status.InProgress;
 
-        status.Value.Should().Be("I gang");
-        changes.Should().Equal(nameof(LocalizedEnum<Status>.Member), nameof(LocalizedEnum<Status>.Value));
+        status.Text.Should().Be("I gang");
+        changes.Should().Equal(nameof(LocalizedEnum<Status>.Member), nameof(LocalizedEnum<Status>.Text));
         manager.Culture = Cultures.French;
-        status.Value.Should().Be("En cours");
+        status.Text.Should().Be("En cours");
     }
 
     [Test]
@@ -45,9 +45,9 @@ public class LocalizedEnumTest
 
         var text = L($"Status: {status}");
 
-        text.Value.Should().Be("Tilstand: I gang");
+        text.Text.Should().Be("Tilstand: I gang");
         LocalizationManager.Current.Culture = Cultures.French;
-        text.Value.Should().Be("Statut : En cours");
+        text.Text.Should().Be("Statut : En cours");
     }
 
     [Test]
@@ -56,9 +56,9 @@ public class LocalizedEnumTest
         LocalizationManager.Current.Culture = Cultures.Danish;
         var day = DayOfWeek.Monday;
 
-        L($"Hello {day}").Value.Should().Be("Hej Monday");
+        L($"Hello {day}").Text.Should().Be("Hej Monday");
         LocalizationManager.Current.GetEnumString(day).Should().Be("Monday");
-        LocalizationManager.Current.EnumText(day).Value.Should().Be("Monday");
+        LocalizationManager.Current.EnumText(day).Text.Should().Be("Monday");
     }
 
     [Test]
@@ -69,7 +69,7 @@ public class LocalizedEnumTest
 
         manager.GetEnumString(Status.InProgress).Should().Be("I gang");
         manager.GetEnumString(Status.InProgress, "StatusShort").Should().Be("Igang");
-        manager.EnumText(Status.InProgress, "StatusShort").Value.Should().Be("Igang");
+        manager.EnumText(Status.InProgress, "StatusShort").Text.Should().Be("Igang");
         manager.EnumText(Status.InProgress, "StatusShort").Context.Should().Be("StatusShort");
     }
 
@@ -94,6 +94,6 @@ public class LocalizedEnumTest
 
         manager.GetEnumString(Status.Idle).Should().Be("Inactif");
         EnumTexts.TryGet(Status.Idle, out var text).Should().BeTrue();
-        text.Text.Should().Be("Idle");
+        text.Id.Should().Be("Idle");
     }
 }

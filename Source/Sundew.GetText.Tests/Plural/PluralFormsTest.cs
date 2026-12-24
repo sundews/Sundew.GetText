@@ -13,7 +13,7 @@ using Sundew.GetText.Plural;
 using TUnit.Core;
 
 /// <summary>
-/// <see cref="PluralForms"/>: the parsed Plural-Forms header, with the data of <see cref="AstPluralRuleGeneratorTest"/>.
+/// <see cref="PluralForms"/>: the parsed Plural-Forms header.
 /// </summary>
 public class PluralFormsTest
 {

@@ -16,7 +16,7 @@ using TUnit.Core;
 #pragma warning disable SGT0008
 
 /// <summary>
-/// A lookup falls back from fr-CA to fr to the msgid; formatting uses the manager's culture (design 5.3, plan: fallback).
+/// A lookup falls back from fr-CA to fr to the msgid; formatting uses the manager's culture.
 /// </summary>
 public class FallbackTest
 {
@@ -24,10 +24,10 @@ public class FallbackTest
     public void L_When_TheRegionalCultureHasNoCatalog_Then_TheNeutralCatalogIsUsed()
     {
         LocalizationManager.Current.Culture = Cultures.CanadianFrench;
-        L("Open").Value.Should().Be("Ouvrir");
+        L("Open").Text.Should().Be("Ouvrir");
 
         LocalizationManager.Current.Culture = Cultures.AustrianGerman;
-        L("Open").Value.Should().Be("Öffnen");
+        L("Open").Text.Should().Be("Öffnen");
     }
 
     [Test]
@@ -35,8 +35,8 @@ public class FallbackTest
     {
         LocalizationManager.Current.Culture = Cultures.Japanese;
 
-        L("Open").Value.Should().Be("Open");
-        LC("Menu", "Open").Value.Should().Be("Open");
+        L("Open").Text.Should().Be("Open");
+        LC("Menu", "Open").Text.Should().Be("Open");
     }
 
     [Test]
@@ -44,8 +44,8 @@ public class FallbackTest
     {
         LocalizationManager.Current.Culture = CultureInfo.InvariantCulture;
 
-        L("Open").Value.Should().Be("Open");
-        L($"Balance: {1234.5:N2}").Value.Should().Be("Balance: 1,234.50");
+        L("Open").Text.Should().Be("Open");
+        L($"Balance: {1234.5:N2}").Text.Should().Be("Balance: 1,234.50");
     }
 
     [Test]
@@ -60,7 +60,7 @@ public class FallbackTest
 
         var balance = L($"Balance: {1234.5:N2}");
 
-        balance.Value.Should().Be(string.Format(culture, expectedFormat, 1234.5));
+        balance.Text.Should().Be(string.Format(culture, expectedFormat, 1234.5));
     }
 
     [Test]
@@ -68,7 +68,7 @@ public class FallbackTest
     {
         LocalizationManager.Current.Culture = Cultures.Danish;
 
-        L($"Balance: {1234.5:N2}").Value.Should().Be("Saldo: 1.234,50");
+        L($"Balance: {1234.5:N2}").Text.Should().Be("Saldo: 1.234,50");
     }
 
     [Test]
@@ -79,7 +79,7 @@ public class FallbackTest
     {
         LocalizationManager.Current.Culture = Cultures.Danish;
 
-        LN($"{count} apple", $"{count} apples", count).Value.Should().Be(expected);
+        LN($"{count} apple", $"{count} apples", count).Text.Should().Be(expected);
     }
 
     [Test]
@@ -87,7 +87,7 @@ public class FallbackTest
     {
         var manager = new LocalizationManager(Cultures.Danish);
 
-        manager.Plural("Test.Unregistered", "{0} file", "{0} files", 1).Value.Should().Be("1 file");
-        manager.Plural("Test.Unregistered", "{0} file", "{0} files", 7).Value.Should().Be("7 files");
+        manager.Plural("Test.Unregistered", "{0} file", "{0} files", 1).Text.Should().Be("1 file");
+        manager.Plural("Test.Unregistered", "{0} file", "{0} files", 7).Text.Should().Be("7 files");
     }
 }

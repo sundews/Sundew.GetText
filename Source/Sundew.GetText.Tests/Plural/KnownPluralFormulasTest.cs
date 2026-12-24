@@ -11,18 +11,16 @@ using System.Collections.Generic;
 using System.Linq;
 using AwesomeAssertions;
 using Sundew.GetText.Plural;
-using Sundew.GetText.Plural.Ast;
 using Sundew.GetText.Plural.Formulas;
 using TUnit.Core;
 
 /// <summary>
-/// The built-in methods for the standard gettext formulas (decision 14), checked against GNU gettext's semantics.
+/// The built-in methods for the standard gettext formulas, checked against GNU gettext's semantics.
 /// </summary>
 /// <remarks>
 /// The expected values come from CPython 3.12's <c>gettext.c2py</c>, which evaluates a formula with C precedence, with <c>(n+9)</c> wrapped
-/// to 64 bits so that the counts near 2^64 follow C's <c>unsigned long</c>. The negative counts are the unsigned values of their bits (decision 21).
-/// A scratch run compared every method, the closure compiler, the tree interpreter and the matching <see cref="DefaultPluralRuleGenerator"/>
-/// rules with the same oracle for every count from 0 to 10,000.
+/// to 64 bits so that the counts near 2^64 follow C's <c>unsigned long</c>. The negative counts are the unsigned values of their bits.
+/// A scratch run compared every method and the closure compiler with the same oracle for every count from 0 to 10,000.
 /// </remarks>
 public class KnownPluralFormulasTest
 {
@@ -79,7 +77,6 @@ public class KnownPluralFormulasTest
                 ("built-in", new PluralRule(100, evaluate!)),
                 ("PluralRules", PluralRules.FromFormula(100, formula)),
                 ("closure", new PluralRule(100, PluralFormulaCompiler.Compile(PluralFormulaParser.Parse(formula)))),
-                ("tree interpreter", new AstPluralRule(100, new AstTokenParser().Parse(formula))),
             };
 
             for (var i = 0; i < OracleCounts.Length; i++)

@@ -23,7 +23,7 @@ internal sealed record GettextTools(string Folder, string ExecutableSuffix)
     public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(120);
 
     /// <summary>
-    /// Gets the environment variables of a tool run: <c>LC_ALL=C</c>, and <c>LANGUAGE</c> removed (UNCONFIRMED: the plan has not agreed it).
+    /// Gets the environment variables of a tool run: <c>LC_ALL=C</c>, and <c>LANGUAGE</c> removed.
     /// </summary>
     public static IReadOnlyDictionary<string, string?> Environment { get; } = new Dictionary<string, string?>
     {

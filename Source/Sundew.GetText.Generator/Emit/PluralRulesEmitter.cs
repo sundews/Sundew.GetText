@@ -14,7 +14,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Sundew.GetText.Generator.Model;
 
 /// <summary>
-/// Emits one C# method per plural formula of the project's .po files that is not built in, and their registration (decision 14).
+/// Emits one C# method per plural formula of the project's .po files that is not built in, and their registration.
 /// </summary>
 internal static class PluralRulesEmitter
 {

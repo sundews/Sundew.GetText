@@ -20,7 +20,7 @@ using Sundew.GetText.Extractor.Po;
 using Sundew.GetText.Extractor.Stats;
 
 /// <summary>
-/// Runs <c>sgx stats</c> (section 10): counts per .po from sgx's reader; with a template (<c>--pot</c>, a .pot input, or the domain .pot
+/// Runs <c>sgx stats</c>: counts per .po from sgx's reader; with a template (<c>--pot</c>, a .pot input, or the domain .pot
 /// of a project input) a .po that is out of step fails (exit 1); <c>--check</c> also runs <c>msgfmt -c</c> on every .po.
 /// </summary>
 internal static class StatsCommand

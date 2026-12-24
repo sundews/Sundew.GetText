@@ -48,8 +48,8 @@ internal sealed class NamedFormat
     public string? PluralMsgId { get; }
 
     /// <summary>
-    /// Gets the msgid the catalogs are searched for: a named msgid without its alignments and formats, which stay in code (rule 2 of the
-    /// named placeholders), so <c>{Price:N2} each</c> finds the entry <c>{Price} each</c> that C# and the extractor give; else the msgid.
+    /// Gets the msgid the catalogs are searched for: a named msgid without its alignments and formats, which stay in code (a msgid never
+    /// has them), so <c>{Price:N2} each</c> finds the entry <c>{Price} each</c> that C# and the extractor give; else the msgid.
     /// </summary>
     public string LookupMsgId { get; }
 

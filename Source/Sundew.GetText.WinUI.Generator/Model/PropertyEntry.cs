@@ -10,7 +10,7 @@ namespace Sundew.GetText.WinUI.Generator.Model;
 using System;
 
 /// <summary>
-/// An entry of the property table (decision 18): a dependency property getter, or a CLR setter for a property that is not one (decision 19).
+/// An entry of the property table: a dependency property getter, or a CLR setter for a property that is not one.
 /// </summary>
 /// <param name="KeyType">The fully qualified type the run time reports as the declaring type.</param>
 /// <param name="PropertyName">The property name.</param>

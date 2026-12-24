@@ -12,7 +12,7 @@ using Sundew.GetText.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// Live translations convert to their current value (decision 2: a live object with an implicit conversion to string).
+/// Live translations convert to their current value (a live object with an implicit conversion to string).
 /// </summary>
 public class ConversionTest
 {

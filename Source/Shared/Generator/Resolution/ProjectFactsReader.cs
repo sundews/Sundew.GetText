@@ -21,10 +21,10 @@ internal static class ProjectFactsReader
     /// <summary>The metadata name of LocalizeExtension.</summary>
     public const string LocalizeExtensionName = "Sundew.GetText.LocalizeExtension";
 
-    /// <summary>The name of the generated per-library Localize (decision 25).</summary>
+    /// <summary>The name of the generated per-library Localize.</summary>
     public const string LocalizeName = "Localize";
 
-    /// <summary>The name of the generated per-library Plural (decision 25).</summary>
+    /// <summary>The name of the generated per-library Plural.</summary>
     public const string PluralName = "Plural";
 
     private const string LocalizationDomainAttributeName = "Sundew.GetText.LocalizationDomainAttribute";
@@ -40,7 +40,7 @@ internal static class ProjectFactsReader
     public static XamlProjectFacts Read(Compilation compilation, XamlGeneratorOptions options, CancellationToken cancellationToken)
     {
         var assemblyName = compilation.AssemblyName ?? string.Empty;
-        var @namespace = IdentifierSanitizer.SanitizeNamespace(options.RootNamespace.Length != 0 ? options.RootNamespace : assemblyName);
+        var @namespace = ProjectNamespace.Get(options.RootNamespace, options.ProjectName, options.TargetAssemblyProjectName, assemblyName);
         var domain = assemblyName;
         foreach (var attribute in compilation.Assembly.GetAttributes())
         {

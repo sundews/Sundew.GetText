@@ -18,7 +18,7 @@ using Sundew.GetText.Plural.Formulas;
 /// Default plural rule generator: a plural rule per language, for catalogs without a Plural-Forms header.
 /// </summary>
 /// <remarks>
-/// Every rule evaluates the count as unsigned, as gettext does (decision 21).
+/// Every rule evaluates the count as unsigned, as gettext does.
 /// </remarks>
 public class DefaultPluralRuleGenerator : IPluralRuleGenerator
 {
@@ -28,9 +28,10 @@ public class DefaultPluralRuleGenerator : IPluralRuleGenerator
     /// Creates a plural rule for given culture.
     /// </summary>
     /// <remarks>
-    /// <para>Default formulas created using information from http://cldr.unicode.org/.</para>
+    /// <para>Most rules are the formulas that catalogs of the language commonly have in their Plural-Forms header; the others were created using
+    /// information from http://cldr.unicode.org/.</para>
     /// <para>The language is the culture's <see cref="CultureInfo.TwoLetterISOLanguageName"/>, or the first part of its name when that is
-    /// "iv" or empty, as for a culture created under InvariantGlobalization.</para>
+    /// "iv" or empty, as for a culture created under InvariantGlobalization. The country matters only for Portuguese: pt-BR has a rule of its own.</para>
     /// </remarks>
     /// <param name="cultureInfo">The culture to create the plural rule for.</param>
     /// <returns>The plural rule.</returns>
@@ -46,24 +47,25 @@ public class DefaultPluralRuleGenerator : IPluralRuleGenerator
         Trace.WriteLine($"Creating a built-in plural rule for langcode \"{langCode}\" for locale \"{cultureInfo.Name}\".", "GetText");
 #endif
 
+        // Brazil counts as French does (0 is singular), unlike the other countries that speak Portuguese.
+        if (langCode == "pt" && IsBrazilian(cultureInfo.Name))
+        {
+            return new PluralRule(2, KnownPluralFormulas.French);
+        }
+
         switch (langCode)
         {
-            case "az":
             case "bm":
             case "bo":
             case "dz":
-            case "fa":
             case "id":
             case "ig":
             case "ii":
-            case "hu":
             case "ja":
             case "jv":
-            case "ka":
             case "kde":
             case "kea":
             case "km":
-            case "kn":
             case "ko":
             case "lo":
             case "ms":
@@ -73,7 +75,6 @@ public class DefaultPluralRuleGenerator : IPluralRuleGenerator
             case "sg":
             case "th":
             case "to":
-            case "tr":
             case "vi":
             case "wo":
             case "yo":
@@ -81,10 +82,11 @@ public class DefaultPluralRuleGenerator : IPluralRuleGenerator
                 return new PluralRule(1, KnownPluralFormulas.OneForm);
 
             case "ar":
-                return new PluralRule(6, Arabic);
+                return new PluralRule(6, KnownPluralFormulas.Arabic);
 
             case "asa":
             case "af":
+            case "az":
             case "bem":
             case "bez":
             case "bg":
@@ -113,9 +115,10 @@ public class DefaultPluralRuleGenerator : IPluralRuleGenerator
             case "ha":
             case "haw":
             case "he":
-            case "is":
+            case "hu":
             case "it":
             case "jmc":
+            case "ka":
             case "kaj":
             case "kcg":
             case "kk":
@@ -164,6 +167,7 @@ public class DefaultPluralRuleGenerator : IPluralRuleGenerator
             case "tig":
             case "tk":
             case "tn":
+            case "tr":
             case "ts":
             case "ur":
             case "wae":
@@ -177,12 +181,14 @@ public class DefaultPluralRuleGenerator : IPluralRuleGenerator
             case "ak":
             case "am":
             case "bh":
+            case "fa":
             case "fil":
             case "ff":
             case "fr":
             case "guw":
             case "hi":
             case "kab":
+            case "kn":
             case "ln":
             case "mg":
             case "nso":
@@ -191,8 +197,12 @@ public class DefaultPluralRuleGenerator : IPluralRuleGenerator
                 return new PluralRule(2, KnownPluralFormulas.French);
 
             case "lv":
-                return new PluralRule(3, Latvian);
+                return new PluralRule(3, KnownPluralFormulas.Latvian);
 
+            case "is":
+                return new PluralRule(2, KnownPluralFormulas.Icelandic);
+
+            case "ga":
             case "iu":
             case "kw":
             case "naq":
@@ -203,9 +213,6 @@ public class DefaultPluralRuleGenerator : IPluralRuleGenerator
             case "smn":
             case "sms":
                 return new PluralRule(3, OneTwoOther);
-
-            case "ga":
-                return new PluralRule(5, KnownPluralFormulas.Irish);
 
             case "ro":
             case "mo":
@@ -240,7 +247,7 @@ public class DefaultPluralRuleGenerator : IPluralRuleGenerator
                 return new PluralRule(2, Macedonian);
 
             case "cy":
-                return new PluralRule(6, Welsh);
+                return new PluralRule(4, KnownPluralFormulas.Welsh);
 
             case "lag":
             case "ksh":
@@ -276,20 +283,20 @@ public class DefaultPluralRuleGenerator : IPluralRuleGenerator
         return (separator < 0 ? name : name.Substring(0, separator)).ToLowerInvariant();
     }
 
-    // The rules below differ from the gettext formulas of KnownPluralFormulas (or have none there); they are kept as GetText.NET had them,
-    // now evaluated on unsigned values.
-    private static int Arabic(long number)
+    private static bool IsBrazilian(string cultureName)
     {
-        ulong n = unchecked((ulong)number);
-        return n == 0UL ? 0 : n == 1UL ? 1 : n == 2UL ? 2 : n >= 3UL && n <= 10UL ? 3 : n >= 11UL && n <= 99UL ? 4 : 5;
+        foreach (string part in cultureName.Split(NameSeparators))
+        {
+            if (string.Equals(part, "BR", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
-    private static int Latvian(long number)
-    {
-        ulong n = unchecked((ulong)number);
-        return n == 0UL ? 0 : n % 10UL == 1UL && n % 100UL != 11UL ? 1 : 2;
-    }
-
+    // The rules below have no formula in KnownPluralFormulas; they are kept as GetText.NET had them, now evaluated on unsigned values.
     private static int OneTwoOther(long number)
     {
         ulong n = unchecked((ulong)number);
@@ -300,12 +307,6 @@ public class DefaultPluralRuleGenerator : IPluralRuleGenerator
     {
         ulong n = unchecked((ulong)number);
         return n % 10UL == 1UL && n != 11UL ? 0 : 1;
-    }
-
-    private static int Welsh(long number)
-    {
-        ulong n = unchecked((ulong)number);
-        return n == 0UL ? 0 : n == 1UL ? 1 : n == 2UL ? 2 : n == 3UL ? 3 : n == 6UL ? 4 : 5;
     }
 
     private static int ZeroOneOther(long number)

@@ -12,40 +12,40 @@ using Sundew.GetText.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// A broken translation never makes a live value throw (design 5.8).
+/// A broken translation never makes a live value throw.
 /// </summary>
 public class SafeFormatTest
 {
     [Test]
-    public void Value_When_TheTranslationHasABrokenPlaceholder_Then_TheMsgidIsFormattedInstead()
+    public void Text_When_TheTranslationHasABrokenPlaceholder_Then_TheMsgidIsFormattedInstead()
     {
         LocalizationManager.Current.Culture = Cultures.Danish;
         var name = "x";
 
         var text = L($"Broken {name}");
 
-        text.Value.Should().Be("Broken x");
+        text.Text.Should().Be("Broken x");
         LocalizationManager.Current.GetString(Texts.Domain, $"Broken {name}").Should().Be("Broken x");
     }
 
     [Test]
-    public void Value_When_TheTranslationAndTheMsgidAreBroken_Then_TheTranslationIsReturnedUnformattedWithoutThrowing()
+    public void Text_When_TheTranslationAndTheMsgidAreBroken_Then_TheTranslationIsReturnedUnformattedWithoutThrowing()
     {
         var manager = LocalizationManager.Current;
         manager.Culture = Cultures.Danish;
         var bad = manager.Format(Texts.Domain, null, "Bad {1}", 1);
         bad[0] = "x";
 
-        var act = () => bad.Value;
+        var act = () => bad.Text;
 
         act.Should().NotThrow().Which.Should().Be("Dårlig {1}");
     }
 
     [Test]
-    public void Value_When_TheTextIsNotFormatted_Then_BracesAreShownAsTheyAre()
+    public void Text_When_TheTextIsNotFormatted_Then_BracesAreShownAsTheyAre()
     {
         LocalizationManager.Current.Culture = Cultures.Danish;
 
-        L("Use {x}").Value.Should().Be("Use {x}");
+        L("Use {x}").Text.Should().Be("Use {x}");
     }
 }

@@ -52,7 +52,7 @@ public class RunTimeNamedFormatTest
         var Done = done;
         var Total = total;
 #pragma warning restore SA1312, IDE1006
-        Texts.For(manager).L($"{Done} of {Total} files").Value.Should().Be(formatted);
+        Texts.For(manager).L($"{Done} of {Total} files").Text.Should().Be(formatted);
     }
 
     [Test]
@@ -83,7 +83,7 @@ public class RunTimeNamedFormatTest
         var Name = "Te";
         var Price = 1234.5;
 #pragma warning restore SA1312, IDE1006
-        Texts.For(manager).L($"{Name} costs {Price:N2}").Value.Should().Be(formatted);
+        Texts.For(manager).L($"{Name} costs {Price:N2}").Text.Should().Be(formatted);
     }
 
     [Test]
@@ -97,7 +97,7 @@ public class RunTimeNamedFormatTest
     [Test]
     public void GetFormattedString_When_OnlyTheCatalogKeepsTheFormat_Then_TheEntryIsNotUsed()
     {
-        // Rule 2 of the named placeholders: format specs and alignment stay in code, so a msgid never has them.
+        // Format specs and alignment stay in code, so a msgid never has them.
         var manager = CreateManager(Cultures.Danish, T("{Price:N2} each", "{Price} pr. stk."));
 
         manager.GetFormattedString(Texts.Domain, null, "{Price:N2} each", new object?[] { 2.5 }).Should().Be("2,50 each");
@@ -146,7 +146,7 @@ public class RunTimeNamedFormatTest
         {
             manager.Culture = cultures[i % cultures.Length];
             manager.GetFormattedString(Texts.Domain, null, "Item {Name} (switching)", new object?[] { Name }).Should().Be("Item Bob (switching)");
-            Texts.For(manager).L($"Item {Name} (switching)").Value.Should().Be("Item Bob (switching)");
+            Texts.For(manager).L($"Item {Name} (switching)").Text.Should().Be("Item Bob (switching)");
         }
 
         trace.Messages.Should().HaveCount(8);

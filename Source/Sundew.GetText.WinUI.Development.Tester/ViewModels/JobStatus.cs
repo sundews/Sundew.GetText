@@ -8,7 +8,7 @@
 namespace Sundew.GetText.WinUI.Development.Tester.ViewModels;
 
 /// <summary>
-/// An enum whose texts the core generator registers (decision 22); the context is the type name.
+/// An enum whose texts the core generator registers; the context is the type name.
 /// </summary>
 [LocalizedEnum]
 public enum JobStatus

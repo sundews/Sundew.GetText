@@ -15,7 +15,7 @@ using Microsoft.UI.Xaml;
 using Sundew.GetText.Internal;
 
 /// <summary>
-/// The properties {sgt:Localize} and {sgt:Plural} keep live (decision 18), registered by the module initializers the Sundew.GetText.WinUI
+/// The properties {sgt:Localize} and {sgt:Plural} keep live, registered by the module initializers the Sundew.GetText.WinUI
 /// generator emits from each project's XAML; not meant to be called by hand.
 /// </summary>
 /// <remarks>
@@ -63,7 +63,7 @@ public static class LocalizableProperties
     }
 
     /// <summary>
-    /// Registers a property that is not a dependency property, such as Run.Text (decision 19).
+    /// Registers a property that is not a dependency property, such as Run.Text, through a setter.
     /// </summary>
     /// <param name="source">The registering assembly.</param>
     /// <param name="declaringType">The type WinUI reports as the property's declaring type.</param>

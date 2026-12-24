@@ -17,7 +17,7 @@ using Sundew.GetText.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// Catalog registrations (design 5.2). Every test uses a domain of its own, so parallel tests cannot see its registrations. Changing the
+/// Catalog registrations. Every test uses a domain of its own, so parallel tests cannot see its registrations. Changing the
 /// registrations of a domain that has been looked up refreshes the listened-to texts of every manager, hence the key.
 /// </summary>
 [NotInParallel("CatalogRefresh")]
@@ -74,9 +74,9 @@ public class RegistrationTest
         var domain = CreateDomain();
         var manager = new LocalizationManager(Cultures.Danish);
         var text = manager.Text(domain, "Open");
-        text.Value.Should().Be("Open");
+        text.Text.Should().Be("Open");
         var values = new List<string>();
-        text.PropertyChanged += (_, _) => values.Add(text.Value);
+        text.PropertyChanged += (_, _) => values.Add(text.Text);
         var listener = Listener.Attach(manager);
 
         using var registration = LocalizationManager.RegisterCatalogs(domain, new DictionaryCatalogSource().Add("da", "Open", "Åbn"));
@@ -92,7 +92,7 @@ public class RegistrationTest
         var unseenDomain = CreateDomain();
         var manager = new LocalizationManager(Cultures.Danish);
         var text = manager.Text(seenDomain, "Open");
-        text.Value.Should().Be("Open");
+        text.Text.Should().Be("Open");
         var notifications = 0;
         text.PropertyChanged += (_, _) => notifications++;
         var listener = Listener.Attach(manager);
@@ -113,7 +113,7 @@ public class RegistrationTest
         using var registration = LocalizationManager.RegisterCatalogs(domain, source);
 
         manager.GetString(domain, "Open").Should().Be("Open");
-        manager.Text(domain, "Open").Value.Should().Be("Open");
+        manager.Text(domain, "Open").Text.Should().Be("Open");
     }
 
     [Test]
@@ -124,13 +124,13 @@ public class RegistrationTest
         var source = new DictionaryCatalogSource { Failure = new IOException("unreadable") };
         using var registration = LocalizationManager.RegisterCatalogs(domain, source);
 
-        manager.Plural(domain, "{0} file", "{0} files", 2).Value.Should().Be("2 files");
+        manager.Plural(domain, "{0} file", "{0} files", 2).Text.Should().Be("2 files");
     }
 
     [Test]
     public void RegisterCatalogs_When_TheSourceThrowsAnUnforeseenException_Then_TheMsgidIsReturned()
     {
-        // Review wf8: only a list of exception types counted as a failed load, so a custom source that threw anything else broke every lookup.
+        // Only a list of exception types used to count as a failed load, so a custom source that threw anything else broke every lookup.
         var domain = CreateDomain();
         var manager = new LocalizationManager(Cultures.Danish);
         var source = new DictionaryCatalogSource { Failure = new InvalidOperationException("custom source") }.Add("da", "Open", "Åbn");
@@ -138,8 +138,8 @@ public class RegistrationTest
         var preview = new LocalizationManager(Cultures.Danish, new Dictionary<string, ICatalogSource> { [domain] = source });
 
         manager.GetString(domain, "Open").Should().Be("Open");
-        manager.Text(domain, "Open").Value.Should().Be("Open");
-        preview.Text(domain, "Open").Value.Should().Be("Open");
+        manager.Text(domain, "Open").Text.Should().Be("Open");
+        preview.Text(domain, "Open").Text.Should().Be("Open");
     }
 
     [Test]

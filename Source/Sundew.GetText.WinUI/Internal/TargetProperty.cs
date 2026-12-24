@@ -11,8 +11,8 @@ using System;
 using Microsoft.UI.Xaml;
 
 /// <summary>
-/// How a translation is written to its target: a dependency property (SetValue), or for a property that is not one, such as Run.Text
-/// (decision 19), a generated setter.
+/// How a translation is written to its target: a dependency property (SetValue), or for a property that is not one, such as Run.Text,
+/// a generated setter.
 /// </summary>
 internal sealed class TargetProperty
 {

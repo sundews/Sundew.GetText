@@ -14,11 +14,15 @@
         <TextBlock Text="{sgt:Localize '{}{Done} of {Total} files', {Binding Done}, {Binding Total}}" />
         <TextBlock Text="{sgt:Plural '{}{0} file', '{}{0} files', Count={Binding FileCount}}" />
         <TextBlock Text="{sgt:Localize Value={Binding Status}}" />
+        <TextBlock Text="{sgt:Localize Value={Binding Status}, Converter={StaticResource StatusToText}}" />
         <TextBlock Text="{sgt:Localize 'Balance: {0:N2}', Argument0={Binding Balance}}" />
         <TextBlock Text="{Binding Source={sgt:Localize Open}}" />
         <TextBlock Style="{StaticResource SetterStyle}" />
         <TextBlock>
             <Run Text="{sgt:Localize 'Signed in as'}" />
         </TextBlock>
+        <!-- FL: followed live texts of the shared view model, which outlives the control. -->
+        <TextBlock Text="{sgt:Localize Value={Binding SignedIn}}" />
+        <TextBlock Text="{sgt:Localize Value={Binding Job}, Converter={StaticResource JobProgress}}" />
     </StackPanel>
 </UserControl>

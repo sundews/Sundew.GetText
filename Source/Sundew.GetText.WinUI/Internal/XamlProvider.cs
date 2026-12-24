@@ -17,11 +17,11 @@ using WinRT;
 
 /// <summary>
 /// What {sgt:Localize} and {sgt:Plural} return from ProvideValue on WinUI: the current translation, with the target property kept live
-/// through the generated property table (decision 18), a Setter redirect, a binding source or a XamlReader fallback (decision 20).
+/// through the generated property table, a Setter redirect, a binding source or a XamlReader fallback.
 /// </summary>
 internal static class XamlProvider
 {
-    private const string ValuePath = "Value";
+    private const string TextPath = "Text";
 
     /// <summary>
     /// Provides the value of an extension.
@@ -131,12 +131,17 @@ internal static class XamlProvider
         {
             if (string.IsNullOrEmpty(binding.Path?.Path))
             {
-                binding.Path = new PropertyPath(ValuePath);
+                binding.Path = new PropertyPath(TextPath);
             }
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            Trace.TraceWarning($"Sundew.GetText: filling the empty Path of the binding of {request} threw {exception.GetType().Name}; write Path=Value.");
+            Trace.TraceWarning($"Sundew.GetText: filling the empty Path of the binding of {request} threw {exception.GetType().Name}; write Path=Text.");
+        }
+
+        if (request.Conversion != null)
+        {
+            Trace.TraceWarning($"Sundew.GetText: {request} is the Source of a Binding, which gets no Value of its element, so its Converter is never called (SGT3020).");
         }
 
         var file = Identify(request, serviceProvider, binding, xamlAssemblyName);
@@ -184,7 +189,7 @@ internal static class XamlProvider
 
     private static Binding Bind(BindableLocalizedText source)
     {
-        return new Binding { Source = source, Path = new PropertyPath(ValuePath), Mode = BindingMode.OneWay };
+        return new Binding { Source = source, Path = new PropertyPath(TextPath), Mode = BindingMode.OneWay };
     }
 
     private static bool IsFrameworkType(Type? type)

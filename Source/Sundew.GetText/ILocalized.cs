@@ -11,12 +11,15 @@ using System;
 using System.ComponentModel;
 
 /// <summary>
-/// A live translation: its <see cref="Value"/> follows the culture of the <see cref="LocalizationManager"/> it was created with.
+/// A live translation: its <see cref="Text"/> follows the culture of the <see cref="LocalizationManager"/> it was created with.
 /// </summary>
 /// <remarks>
-/// <see cref="INotifyPropertyChanged.PropertyChanged"/> is raised for <see cref="Value"/> on every language change, on the
+/// <see cref="INotifyPropertyChanged.PropertyChanged"/> is raised for <see cref="Text"/> on every language change, on the
 /// <see cref="System.Threading.SynchronizationContext"/> captured when the translation was created (or when it was first listened to).
-/// As an <see cref="IObservable{T}"/> it pushes the current value when subscribed and again after every change.
+/// It is also raised for <see cref="Text"/> when an input of the translation changes, such as a value, a count or an enum member, on the
+/// thread that changed it; the event for the input itself comes first. {sgt:Localize} follows a live text it shows by this event: it
+/// translates again only for <see cref="Text"/> (or an empty name), never for the name of an input.
+/// As an <see cref="IObservable{T}"/> it pushes the current <see cref="Text"/> when subscribed and again after every change.
 /// A translation subscribes to the manager only while something listens, and only weakly, so it lives exactly as long as whoever holds it.
 /// </remarks>
 public interface ILocalized : INotifyPropertyChanged, IObservable<string>
@@ -29,5 +32,5 @@ public interface ILocalized : INotifyPropertyChanged, IObservable<string>
     /// <summary>
     /// Gets the current translation.
     /// </summary>
-    string Value { get; }
+    string Text { get; }
 }

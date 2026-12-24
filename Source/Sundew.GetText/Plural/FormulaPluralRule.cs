@@ -46,7 +46,7 @@ internal sealed class FormulaPluralRule : IPluralRule
     /// <summary>
     /// Evaluates a count and returns the plural form index.
     /// </summary>
-    /// <param name="number">The count; evaluated as unsigned (decision 21).</param>
+    /// <param name="number">The count; evaluated as unsigned, as in gettext.</param>
     /// <returns>The plural form index, or -1 when the value of the formula does not fit an <see cref="int"/>.</returns>
     public int Evaluate(long number) => this.evaluate(number);
 

@@ -87,7 +87,7 @@ internal static class CatalogBuilder
     }
 
     /// <summary>
-    /// Gets the format flag of an entry (section 4.3): none when no call site formats it or its braces are malformed; csharp-format for a
+    /// Gets the format flag of an entry: none when no call site formats it or its braces are malformed; csharp-format for a
     /// numbered text whose holes carry an alignment or format; else python-brace-format when it has holes.
     /// </summary>
     /// <param name="id">The msgid.</param>

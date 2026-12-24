@@ -18,7 +18,11 @@ msgstr ""
 msgid "Dictionary tip"
 msgstr ""
 
-#: ../App.xaml:17
+#: ../Converters/StatusToTextConverter.cs:26
+msgid "Finished"
+msgstr "Abgeschlossen"
+
+#: ../App.xaml:23
 msgid "From App"
 msgstr ""
 
@@ -89,12 +93,13 @@ msgstr ""
 #: ../Pages/TextsPage.xaml:36 ../Pages/ValuesPage.xaml:14
 #: ../Pages/ValuesPage.xaml:102 ../Pages/ValuesPage.xaml:106
 #: ../Pages/ValuesPage.xaml:113 ../Pages/ValuesPage.xaml:124
-#: ../Pages/ValuesPage.xaml:141
+#: ../Pages/ValuesPage.xaml:141 ../ViewModels/MainViewModel.cs:121
 #, python-brace-format
 msgid "Signed in as {0}"
 msgstr ""
 
-#: ../Pages/ValuesPage.xaml:20
+#: ../Pages/ValuesPage.xaml:20 ../Pages/ValuesPage.xaml:153
+#: ../Pages/ValuesPage.xaml:190
 #, python-brace-format
 msgid "Status: {0}"
 msgstr ""
@@ -112,13 +117,26 @@ msgstr ""
 msgid "Total: {0:N2}"
 msgstr ""
 
+#: ../Pages/ValuesPage.xaml:155
+#, python-brace-format
+msgid "Total: {0}"
+msgstr ""
+
 #: ../Pages/TextsPage.xaml:18
 msgid "Type to search"
 msgstr ""
 
+#: ../Converters/StatusToTextConverter.cs:28
+msgid "Unknown"
+msgstr "Unbekannt"
+
 #: ../Pages/TemplatesPage.xaml:72
 msgid "Unnamed"
 msgstr ""
+
+#: ../Converters/StatusToTextConverter.cs:27
+msgid "Waiting"
+msgstr "Wartet"
 
 #: ../MainWindow.xaml:12
 msgid "Window title"
@@ -132,7 +150,8 @@ msgstr ""
 #: ../Pages/ValuesPage.xaml:66 ../Pages/ValuesPage.xaml:72
 #: ../Pages/ValuesPage.xaml:80 ../Pages/ValuesPage.xaml:87
 #: ../Pages/ValuesPage.xaml:95 ../Pages/ValuesPage.xaml:121
-#: ../Pages/ValuesPage.xaml:134
+#: ../Pages/ValuesPage.xaml:134 ../ViewModels/LiveJob.cs:29
+#: ../ViewModels/MainViewModel.cs:89
 #, python-brace-format
 msgid "{0} file"
 msgid_plural "{0} files"
@@ -147,9 +166,9 @@ msgid_plural "{Done} of {Total} files"
 msgstr[0] "{Done} von {Total} Dateien"
 msgstr[1] "{Done} von {Total} Dateien"
 
-#: ../App.xaml:20 ../Dictionaries/ClassDictionary.xaml:9
-#: ../Dictionaries/SourceDictionary.xaml:12 ../Leak/LeakControl.xaml:13
-#: ../Leak/LeakControl.xaml:16 ../MainWindow.xaml:15
+#: ../App.xaml:26 ../Dictionaries/ClassDictionary.xaml:9
+#: ../Dictionaries/SourceDictionary.xaml:12 ../Leak/LeakControl.xaml:14
+#: ../Leak/LeakControl.xaml:17 ../MainWindow.xaml:15
 #: ../Pages/RecyclePage.xaml:11 ../Pages/TemplatesPage.xaml:62
 #: ../Pages/TemplatesPage.xaml:74 ../Pages/ValuesPage.xaml:24
 #: ../Pages/ValuesPage.xaml:32 ../Pages/ValuesPage.xaml:38
@@ -202,6 +221,11 @@ msgctxt "Menu"
 msgid "Open"
 msgstr ""
 
+#: ../Converters/StatusToTextConverter.cs:24
+msgctxt "Short"
+msgid "Busy"
+msgstr "Beschäftigt"
+
 #: ../ViewModels/JobStatus.cs:23
 msgctxt "Short"
 msgid "Finished"
@@ -216,3 +240,8 @@ msgstr ""
 msgctxt "Short"
 msgid "Waiting"
 msgstr ""
+
+#: ../Converters/StatusToTextConverter.cs:25
+msgctxt "Status"
+msgid "Working…"
+msgstr "In Arbeit…"

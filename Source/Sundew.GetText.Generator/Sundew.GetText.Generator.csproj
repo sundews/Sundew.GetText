@@ -23,7 +23,7 @@
     <!-- The plural formula parser, normalizer and the built-in formula table are shared with the core, so build time and run time agree. -->
     <Compile Include="..\Sundew.GetText\Plural\Formulas\*.cs" Link="Plural\Formulas\%(Filename)%(Extension)" />
     <Compile Include="..\Sundew.GetText\Internal\FormatPlaceholders.cs" Link="Analysis\FormatPlaceholders.cs" />
-    <!-- Decision 3: the rule that decides which holes of a plural hold its count, so SGT0004 accepts exactly what the runtime finds. -->
+    <!-- The rule that decides which holes of a plural hold its count, so SGT0004 accepts exactly what the runtime finds. -->
     <Compile Include="..\Sundew.GetText\Internal\ExpressionText.cs" Link="Analysis\ExpressionText.cs" />
     <!-- The named msgid rule of the C# shorthand and the msgstr scanner, so the generator and the extractor name holes as the runtime does. -->
     <Compile Include="..\Sundew.GetText\Internal\HoleNames.cs" Link="Analysis\HoleNames.cs" />

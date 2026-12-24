@@ -1,8 +1,8 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    The Avalonia tester (phase 3, spec section 9): published with NativeAOT and run, it switches the language live (en, da, de and back)
-    and prints PASS or FAIL per check for every Avalonia case the plan names, then TOTAL and DONE, to stdout and to results.txt next to the
+    The Avalonia tester: published with NativeAOT and run, it switches the language live (en, da, de and back)
+    and prints PASS or FAIL per check for every Avalonia case, then TOTAL and DONE, to stdout and to results.txt next to the
     exe, and exits with 0 only when all pass (pass keep-open to stay open; a watchdog exits with 2 after 60 s). Check M1 fails when it
     runs with the JIT, unless allow-jit is passed. Run it from Source with:
       dotnet publish Sundew.GetText.Avalonia.Development.Tester/Sundew.GetText.Avalonia.Development.Tester.csproj -c Release -f net10.0 -p:SppDisable=true -p:GeneratePackageOnBuild=false -o <folder>

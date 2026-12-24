@@ -16,8 +16,8 @@ using Sundew.GetText.WinUI.Generator.Resolution;
 using Sundew.GetText.WinUI.Generator.Xaml;
 
 /// <summary>
-/// Generates, in every project that references Sundew.GetText.WinUI, the table of the properties {sgt:Localize} and {sgt:Plural} keep live
-/// (decision 18), the argument names of each XAML file (route 1), a library's own {l:Localize} and {l:Plural} (decision 25) and an
+/// Generates, in every project that references Sundew.GetText.WinUI, the table of the properties {sgt:Localize} and {sgt:Plural} keep live,
+/// the argument names of each XAML file, a library's own {l:Localize} and {l:Plural} and an
 /// application's domain, and checks the XAML.
 /// </summary>
 /// <remarks>

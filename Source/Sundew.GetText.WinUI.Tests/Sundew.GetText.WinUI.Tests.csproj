@@ -14,8 +14,16 @@
     <Compile Include="..\Shared\Xaml\ArgumentInput.cs" Link="Linked\ArgumentInput.cs" />
     <Compile Include="..\Shared\Xaml\ArgumentNameEntry.cs" Link="Linked\ArgumentNameEntry.cs" />
     <Compile Include="..\Shared\Xaml\CountConverter.cs" Link="Linked\CountConverter.cs" />
+    <Compile Include="..\Shared\Xaml\IUiThread.cs" Link="Linked\IUiThread.cs" />
+    <Compile Include="..\Shared\Xaml\LiveTextCollector.cs" Link="Linked\LiveTextCollector.cs" />
+    <Compile Include="..\Shared\Xaml\LiveTextFollower.cs" Link="Linked\LiveTextFollower.cs" />
+    <Compile Include="..\Shared\Xaml\LiveTextFollowerSet.cs" Link="Linked\LiveTextFollowerSet.cs" />
     <Compile Include="..\Shared\Xaml\LocalizationRequest.cs" Link="Linked\LocalizationRequest.cs" />
+    <Compile Include="..\Shared\Xaml\XamlValueConversion.cs" Link="Linked\XamlValueConversion.cs" />
+    <Compile Include="..\Sundew.GetText.Tests\Infrastructure\DictionaryCatalogSource.cs" Link="Infrastructure\DictionaryCatalogSource.cs" />
+    <Compile Include="..\Sundew.GetText.Tests\Infrastructure\TraceRecorder.cs" Link="Infrastructure\TraceRecorder.cs" />
     <Compile Include="..\Sundew.GetText.WinUI\Internal\NameTable.cs" Link="Linked\NameTable.cs" />
+    <Compile Include="..\Sundew.GetText.WinUI\Internal\SetterSlotKey.cs" Link="Linked\SetterSlotKey.cs" />
     <Compile Include="..\Sundew.GetText.WinUI\Internal\TypeMemberTable{T}.cs" Link="Linked\TypeMemberTable{T}.cs" />
   </ItemGroup>
 

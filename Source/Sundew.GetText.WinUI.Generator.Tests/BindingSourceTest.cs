@@ -53,8 +53,8 @@ public class BindingSourceTest
     [Arguments("""<TextBlock Text="{Binding Source={sgt:Plural Text='One file', PluralText='Many files'}}" />""", "'One file'/'Many files' gets no count:", "its NullText, whatever the count")]
     [Arguments("""<TextBlock Text="{Binding Source={sgt:Localize Text='Signed in as {0}'}}" sgt:Localizations.Argument0="{x:Bind ViewModel.UserName}" />""", "'Signed in as {0}' gets no arguments", "{0} shows empty;")]
     [Arguments("""<TextBlock Text="{Binding Source={sgt:Localize Text='{}{0} of {1} files'}}" sgt:Localizations.Argument0="{x:Bind ViewModel.Done}" sgt:Localizations.Argument1="{x:Bind ViewModel.Total}" />""", "'{0} of {1} files' gets no arguments", "{0}, {1} show empty;")]
-    [Arguments("""<TextBlock Text="{Binding Source={sgt:Localize Text='\{Done} of {Total} files'}, Path=Value}" sgt:Localizations.Argument0="{x:Bind ViewModel.Done}" sgt:Localizations.Argument1="{x:Bind ViewModel.Total}" />""", "'{Done} of {Total} files' gets no arguments", "{Done}, {Total} show as written;")]
-    [Arguments("""<TextBlock Text="{Binding Source={sgt:Localize Text='Hello {Name}', Context=Greeting}}"><sgt:Localizations.Arguments><sgt:Arg Name="Name" Value="{x:Bind ViewModel.UserName}" /></sgt:Localizations.Arguments></TextBlock>""", "'Hello {Name}' (Context 'Greeting') gets no arguments", "{Name} shows as written;")]
+    [Arguments("""<TextBlock Text="{Binding Source={sgt:Localize Text='\{Done} of {Total} files'}, Path=Text}" sgt:Localizations.Argument0="{x:Bind ViewModel.Done}" sgt:Localizations.Argument1="{x:Bind ViewModel.Total}" />""", "'{Done} of {Total} files' gets no arguments", "{Done}, {Total} show as written;")]
+    [Arguments("""<TextBlock Text="{Binding Source={sgt:Localize Text='Hello {Name}', Context=Greeting}}"><sgt:Localizations.Arguments><sgt:Arg Placeholder="Name" Value="{x:Bind ViewModel.UserName}" /></sgt:Localizations.Arguments></TextBlock>""", "'Hello {Name}' (Context 'Greeting') gets no arguments", "{Name} shows as written;")]
     [Arguments("""<TextBlock Text="{Binding Source={sgt:Localize}}" sgt:Localizations.Value="{x:Bind ViewModel.Status}" />""", "{Binding Source={Localize ...}} without a Text gets no Value", "and it shows nothing;")]
     [Arguments("""<TextBlock Text="{Binding Source={sgt:Localize Context=Short}}" sgt:Localizations.Value="{x:Bind ViewModel.Status}" />""", "without a Text gets no Value", "and it shows nothing;")]
     public void Run_When_ATranslationSourceNeedsValuesOfTheElement_Then_SGT3016SaysWhatItGetsNone(string element, string expectedStart, string expectedConsequence)
@@ -70,11 +70,11 @@ public class BindingSourceTest
     [Test]
     public void TryParse_When_ANestedExtensionHasQuotedEscapesCommasAndBraces_Then_TheNestedValueKeepsThemForItsOwnParse()
     {
-        var parsed = MarkupExtensionSyntax.TryParse("{Binding Source={sgt:Plural Text='\\{0} file, or {1}', PluralText=\"\\{0} files}\"}, Path=Value}", out var outer, out var error);
+        var parsed = MarkupExtensionSyntax.TryParse("{Binding Source={sgt:Plural Text='\\{0} file, or {1}', PluralText=\"\\{0} files}\"}, Path=Text}", out var outer, out var error);
 
         parsed.Should().BeTrue(error);
         outer!.Get("Source").Should().Be("{sgt:Plural Text='\\{0} file, or {1}', PluralText=\"\\{0} files}\"}");
-        outer.Get("Path").Should().Be("Value");
+        outer.Get("Path").Should().Be("Text");
         MarkupExtensionSyntax.TryParse(outer.Get("Source")!, out var inner, out error).Should().BeTrue(error);
         inner!.Get("Text").Should().Be("{0} file, or {1}");
         inner.Get("PluralText").Should().Be("{0} files}");
@@ -95,7 +95,7 @@ public class BindingSourceTest
         var project = new WinUITestProject().AddPage("Main", """
             <StackPanel>
                 <TextBlock Text="{Binding Source={sgt:Localize Text='Open file'}}" />
-                <TextBlock Text="{Binding Source={sgt:Localize Text=Save}, Path=Value}" sgt:Localizations.Argument0="{x:Bind ViewModel.UserName}" />
+                <TextBlock Text="{Binding Source={sgt:Localize Text=Save}, Path=Text}" sgt:Localizations.Argument0="{x:Bind ViewModel.UserName}" />
                 <TextBlock Text="{Binding Source={sgt:Localize Text='Open', Context=Menu, Domain=Other}}" />
             </StackPanel>
             """);
@@ -262,7 +262,7 @@ public class BindingSourceTest
 
     [Test]
     [Arguments("{Binding Source={sgt:Localize Text=Rock 'n roll}}", "{sgt:Localize Text=Rock 'n roll}", "Rock 'n roll")]
-    [Arguments("{Binding Source={sgt:Localize Text=Don't stop, Context=Song}, Path=Value}", "{sgt:Localize Text=Don't stop, Context=Song}", "Don't stop")]
+    [Arguments("{Binding Source={sgt:Localize Text=Don't stop, Context=Song}, Path=Text}", "{sgt:Localize Text=Don't stop, Context=Song}", "Don't stop")]
     [Arguments("{Binding Source={sgt:Localize Text = 'a, {b}'}}", "{sgt:Localize Text = 'a, {b}'}", "a, {b}")]
     public void TryParse_When_ANestedValueHasAnApostropheInAWord_Then_ItIsNotAQuote(string value, string expectedSource, string expectedText)
     {
@@ -276,10 +276,10 @@ public class BindingSourceTest
     [Test]
     public void TryParse_When_ANestedExtensionHasAQuotedPositionalValue_Then_ItIsCopiedAsWritten()
     {
-        MarkupExtensionSyntax.TryParse("{Binding Source={x:Foo 'a, {b}'}, Path=Value}", out var outer, out var error).Should().BeTrue(error);
+        MarkupExtensionSyntax.TryParse("{Binding Source={x:Foo 'a, {b}'}, Path=Text}", out var outer, out var error).Should().BeTrue(error);
 
         outer!.Get("Source").Should().Be("{x:Foo 'a, {b}'}");
-        outer.Get("Path").Should().Be("Value");
+        outer.Get("Path").Should().Be("Text");
     }
 
     private static string FindSourceFolder()

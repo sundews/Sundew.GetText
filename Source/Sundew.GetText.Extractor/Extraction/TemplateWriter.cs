@@ -93,7 +93,7 @@ internal static class TemplateWriter
         var file = build(creationDate);
         if (existing is null && file.Entries.Count == 0)
         {
-            // A .pot with no entries is written only when one existed before (U26).
+            // A .pot with no entries is written only when one existed before.
             return null;
         }
 

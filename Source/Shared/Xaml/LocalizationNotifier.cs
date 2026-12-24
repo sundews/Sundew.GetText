@@ -18,7 +18,7 @@ using Sundew.Base.Notifications;
 /// posted, at most one post pending however often the language changes on other threads.
 /// </summary>
 /// <remarks>
-/// The manager holds the subscription weakly (decision 9), so the notifier lives only as long as the bindings that use it.
+/// The manager holds the subscription weakly, so the notifier lives only as long as the bindings that use it.
 /// </remarks>
 internal abstract class LocalizationNotifier : INotifyPropertyChanged, INotificationOwner
 {

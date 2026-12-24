@@ -13,7 +13,7 @@ using Sundew.GetText.WinUI.Generator.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// The property table (decision 18): which property each usage sets, resolved against the compilation.
+/// The property table: which property each usage sets, resolved against the compilation.
 /// </summary>
 public class PropertyTableTest
 {

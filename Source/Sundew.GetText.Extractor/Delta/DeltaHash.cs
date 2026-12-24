@@ -14,7 +14,7 @@ using System.Text;
 using Sundew.GetText.Extractor.Po;
 
 /// <summary>
-/// The base hash of an entry (UNCONFIRMED U36): the state a translator starts from, so import can tell whether the source or the target
+/// The base hash of an entry: the state a translator starts from, so import can tell whether the source or the target
 /// changed since export. SHA-256 of the UTF-8 of msgctxt, msgid, msgid_plural, every msgstr, the fuzzy flag and the previous fields,
 /// joined with U+0000 (U+0001 for a missing field); lowercase hex, the first 16 characters. References and comments are not hashed, so
 /// moving code is not a change.

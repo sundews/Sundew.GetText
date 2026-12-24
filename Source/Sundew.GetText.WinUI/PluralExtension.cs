@@ -12,7 +12,8 @@ using Microsoft.UI.Xaml.Markup;
 using Sundew.GetText.Internal;
 
 /// <summary>
-/// Translates a plural in XAML and keeps the target property live:
+/// Translates a plural in XAML in the language of <see cref="LocalizationManager.Current"/> when the XAML is loaded, and keeps the target
+/// property live:
 /// <c>{sgt:Plural Text='One file', PluralText='{FileCount} files'}</c> with
 /// <c>sgt:Localizations.Count="{x:Bind ViewModel.FileCount, Mode=OneWay}"</c>.
 /// </summary>

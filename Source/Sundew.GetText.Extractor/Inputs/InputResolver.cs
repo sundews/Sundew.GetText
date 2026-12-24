@@ -13,6 +13,7 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using Sundew.GetText.Extractor.Extraction;
 
 /// <summary>
 /// Turns the positional inputs of a verb into projects and catalog files: solutions (.slnx, .sln), projects, folders, .pot and .po files.
@@ -35,16 +36,17 @@ internal static class InputResolver
     public static ResolvedInputs Resolve(IReadOnlyList<string> inputs, IReadOnlyList<string> projectFilters, SgxEnvironment environment)
     {
         var resolved = new ResolvedInputs();
-        var projectPaths = new List<(string Path, bool IsExplicit)>();
+        var projectPaths = new List<(string Path, bool IsExplicit, string? Solution)>();
         var list = inputs.Count == 0 ? new[] { "." } : inputs;
         foreach (var input in list)
         {
             var path = environment.GetFullPath(input);
             if (System.IO.Directory.Exists(path))
             {
-                foreach (var project in ResolveFolder(path))
+                var (solution, projects) = ResolveFolder(path);
+                foreach (var project in projects)
                 {
-                    projectPaths.Add((project, false));
+                    projectPaths.Add((project, false, solution));
                 }
 
                 continue;
@@ -58,13 +60,13 @@ internal static class InputResolver
             switch (Path.GetExtension(path).ToLowerInvariant())
             {
                 case ".slnx":
-                    projectPaths.AddRange(ReadSlnx(path).Select(x => (x, false)));
+                    projectPaths.AddRange(ReadSlnx(path).Select(x => (x, false, (string?)path)));
                     break;
                 case ".sln":
-                    projectPaths.AddRange(ReadSln(path).Select(x => (x, false)));
+                    projectPaths.AddRange(ReadSln(path).Select(x => (x, false, (string?)path)));
                     break;
                 case ".csproj":
-                    projectPaths.Add((path, true));
+                    projectPaths.Add((path, true, null));
                     break;
                 case ".pot":
                     resolved.Templates.Add(path);
@@ -78,7 +80,8 @@ internal static class InputResolver
         }
 
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (projectPath, isExplicit) in projectPaths)
+        var distinct = new List<(string Path, bool IsExplicit, string? Solution)>();
+        foreach (var (projectPath, isExplicit, solution) in projectPaths)
         {
             if (!seen.Add(projectPath))
             {
@@ -90,11 +93,24 @@ internal static class InputResolver
                 throw new FileNotFoundException("The project " + projectPath + " does not exist.", projectPath);
             }
 
-            var project = ProjectFile.Read(projectPath);
+            distinct.Add((projectPath, isExplicit, solution));
+        }
+
+        var evaluated = environment.EvaluateProjects ? Evaluate(distinct, projectFilters, environment) : new Dictionary<string, (ProjectFile Project, string? Problem)>();
+        foreach (var (projectPath, isExplicit, _) in distinct)
+        {
+            var (project, problem) = evaluated.TryGetValue(projectPath, out var result) ? result : (ProjectFile.Read(projectPath), null);
+
+            // Said only of a project sgx would use, as the .csproj alone shows it.
+            if (problem != null && (isExplicit || project.IsInScope) && !project.NoWarn.Contains(SgxDiagnostics.NotEvaluated))
+            {
+                resolved.Diagnostics.Add(SgxDiagnostics.Create(SgxDiagnostics.NotEvaluated, projectPath, 1, 1, "MSBuild could not evaluate the project (" + problem + "), so sgx read the .csproj alone: values from Directory.Build.props, imports and properties are not seen"));
+            }
+
             resolved.AllProjects.Add(project);
             if (isExplicit || (project.IsInScope && Matches(project, projectFilters)))
             {
-                // A project named as an input is always in scope (3.3), even one that sets SundewGetTextExtract to false.
+                // A project named as an input is always in scope, even one that sets SundewGetTextExtract to false.
                 if (isExplicit && project.ExtractDisabled)
                 {
                     resolved.AddNote("Note: " + project.Path + " has SundewGetTextExtract=false; it is used because it was named as an input.", true);
@@ -150,30 +166,64 @@ internal static class InputResolver
         return filters.Count == 0 || filters.Any(x => MatchesGlob(project.Name, x));
     }
 
-    private static IEnumerable<string> ResolveFolder(string folder)
+    private static Dictionary<string, (ProjectFile Project, string? Problem)> Evaluate(IReadOnlyList<(string Path, bool IsExplicit, string? Solution)> projects, IReadOnlyList<string> projectFilters, SgxEnvironment environment)
+    {
+        // The projects --project selects, those named as inputs, and the projects they reference, round by round; the others are read as
+        // XML, as nothing is extracted from them. The name of a project is that of its file, so the filter needs no evaluation.
+        var byPath = projects.ToDictionary(x => x.Path, StringComparer.OrdinalIgnoreCase);
+        var evaluated = new Dictionary<string, (ProjectFile Project, string? Problem)>(StringComparer.OrdinalIgnoreCase);
+        var next = projects
+            .Where(x => x.IsExplicit || projectFilters.Count == 0 || projectFilters.Any(glob => MatchesGlob(Path.GetFileNameWithoutExtension(x.Path), glob)))
+            .Select(x => (x.Path, x.Solution))
+            .ToList();
+        while (next.Count != 0)
+        {
+            var results = ProjectEvaluator.EvaluateAsync(next, environment).GetAwaiter().GetResult();
+            var references = new List<(string Path, string? Solution)>();
+            foreach (var (path, _) in next)
+            {
+                var result = results[path];
+                var project = ProjectFile.Read(path, result.Evaluation);
+                evaluated[path] = (project, result.Problem);
+                foreach (var reference in project.ProjectReferences)
+                {
+                    if (byPath.TryGetValue(reference, out var referenced) && !evaluated.ContainsKey(reference) && !references.Any(x => string.Equals(x.Path, reference, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        references.Add((referenced.Path, referenced.Solution));
+                    }
+                }
+            }
+
+            next = references;
+        }
+
+        return evaluated;
+    }
+
+    private static (string? Solution, IEnumerable<string> Projects) ResolveFolder(string folder)
     {
         var solutions = System.IO.Directory.GetFiles(folder, "*.slnx");
         if (solutions.Length == 1)
         {
-            return ReadSlnx(solutions[0]);
+            return (solutions[0], ReadSlnx(solutions[0]));
         }
 
         var legacy = System.IO.Directory.GetFiles(folder, "*.sln");
         if (solutions.Length == 0 && legacy.Length == 1)
         {
-            return ReadSln(legacy[0]);
+            return (legacy[0], ReadSln(legacy[0]));
         }
 
         var projects = System.IO.Directory.GetFiles(folder, "*.csproj");
         if (projects.Length == 1)
         {
-            return projects;
+            return (null, projects);
         }
 
         var found = new List<string>();
         FindProjects(folder, found);
         found.Sort(StringComparer.Ordinal);
-        return found;
+        return (null, found);
     }
 
     private static void FindProjects(string folder, List<string> found)

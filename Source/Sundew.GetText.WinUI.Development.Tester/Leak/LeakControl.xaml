@@ -7,7 +7,8 @@
             <Setter Property="Text" Value="{sgt:Localize Text='Open file'}" />
         </Style>
     </UserControl.Resources>
-    <!-- G1: live targets with x:Bind arguments, attached and in the element form, and a Setter redirect. -->
+    <!-- G1: live targets with x:Bind arguments, attached and in the element form, a Setter redirect, a converted Value, and two that follow
+         live texts of the shared view model (FL), which outlives the control. -->
     <StackPanel>
         <TextBlock x:Name="LeakText"
                    Text="{sgt:Localize Text='\{Done} of {Total} files'}"
@@ -15,10 +16,13 @@
                    sgt:Localizations.Argument1="{x:Bind ViewModel.Total, Mode=OneWay}" />
         <TextBlock x:Name="LeakElementForm" Text="{sgt:Localize Text='\{Done} of {Total} files'}">
             <sgt:Localizations.Arguments>
-                <sgt:Arg Name="Done" Value="{x:Bind ViewModel.Done, Mode=OneWay}" />
-                <sgt:Arg Name="Total" Value="{x:Bind ViewModel.Total, Mode=OneWay}" />
+                <sgt:Arg Placeholder="Done" Value="{x:Bind ViewModel.Done, Mode=OneWay}" />
+                <sgt:Arg Placeholder="Total" Value="{x:Bind ViewModel.Total, Mode=OneWay}" />
             </sgt:Localizations.Arguments>
         </TextBlock>
         <TextBlock x:Name="LeakStyled" Style="{StaticResource LeakStyle}" />
+        <TextBlock x:Name="LeakConverted" Text="{sgt:Localize Converter={StaticResource StatusToText}}" sgt:Localizations.Value="{x:Bind ViewModel.Status, Mode=OneWay}" />
+        <TextBlock x:Name="LeakLiveValue" Text="{sgt:Localize}" sgt:Localizations.Value="{x:Bind ViewModel.SignedIn, Mode=OneWay}" />
+        <TextBlock x:Name="LeakLiveConverted" Text="{sgt:Localize Converter={StaticResource JobProgress}}" sgt:Localizations.Value="{x:Bind ViewModel.ActiveJob, Mode=OneWay}" />
     </StackPanel>
 </UserControl>

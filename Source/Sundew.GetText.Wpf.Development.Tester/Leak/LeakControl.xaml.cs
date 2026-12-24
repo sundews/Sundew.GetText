@@ -12,6 +12,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Documents;
+using Sundew.GetText.Internal;
 using Sundew.GetText.Wpf.Development.Tester.Testing;
 
 /// <summary>
@@ -19,6 +20,11 @@ using Sundew.GetText.Wpf.Development.Tester.Testing;
 /// </summary>
 public partial class LeakControl : UserControl
 {
+    /// <summary>
+    /// The number of live objects (Binding sources and MultiBinding converters) one control creates.
+    /// </summary>
+    public const int LiveObjectCount = 12;
+
     public LeakControl()
     {
         this.InitializeComponent();
@@ -47,6 +53,24 @@ public partial class LeakControl : UserControl
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Counts the elements that follow a live text.
+    /// </summary>
+    /// <returns>The number of elements.</returns>
+    internal int CountFollowingElements()
+    {
+        var count = 0;
+        foreach (var block in VisualTree.Descendants<TextBlock>(this))
+        {
+            if (LiveTextSignal.GetSet(block) is { Count: > 0 })
+            {
+                count++;
+            }
+        }
+
+        return count;
     }
 
     private static object? GetLiveObject(DependencyObject target, DependencyProperty property)

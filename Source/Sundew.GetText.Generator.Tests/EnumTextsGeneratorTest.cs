@@ -16,7 +16,7 @@ using Sundew.GetText.Generator.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// The texts of [LocalizedEnum] enums, registered in EnumTexts (decisions 1 and 22, design 3.5).
+/// The texts of [LocalizedEnum] enums, registered in EnumTexts.
 /// </summary>
 public class EnumTextsGeneratorTest
 {
@@ -100,7 +100,7 @@ public class EnumTextsGeneratorTest
     [Test]
     public void Generate_When_MembersAreObsolete_Then_TheArmsDoNotNameThemAndTheyAreStillTranslated()
     {
-        // Review wf8: naming an [Obsolete] member in a switch arm gave CS0618, or CS0619 with error: true, in the consumer's build.
+        // Naming an [Obsolete] member in a switch arm gives CS0618, or CS0619 with error: true, in the consumer's build.
         var project = new TestProject("""
             namespace Probe;
 

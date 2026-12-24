@@ -22,6 +22,8 @@ public sealed partial class MainViewModel : Observable
     private JobStatus status = JobStatus.InProgress;
     private Shade shade = Shade.Dark;
     private int? nullableCount;
+    private LocalizedFormat signedIn = CreateSignedIn("alice");
+    private LiveJob activeJob = new LiveJob(2);
 
     public static MainViewModel Shared { get; } = new MainViewModel();
 
@@ -81,6 +83,46 @@ public sealed partial class MainViewModel : Observable
         set => this.Set(ref this.shade, value);
     }
 
+    /// <summary>
+    /// Gets a live text that is bound as a Value (W1, W3): its count changes with the values.
+    /// </summary>
+    public LocalizedPlural Progress { get; } = LN("{0} file", "{0} files", 2);
+
+    /// <summary>
+    /// Gets a job whose live progress a converter returns (W2).
+    /// </summary>
+    public LiveJob Job { get; } = new LiveJob();
+
+    /// <summary>
+    /// Gets or sets a live text that is bound as a Value (FL): its value changes by index, and the checks replace it.
+    /// </summary>
+    public LocalizedFormat SignedIn
+    {
+        get => this.signedIn;
+        set => this.Set(ref this.signedIn, value);
+    }
+
+    /// <summary>
+    /// Gets or sets a job whose live progress a converter returns (FL); the checks replace it.
+    /// </summary>
+    public LiveJob ActiveJob
+    {
+        get => this.activeJob;
+        set => this.Set(ref this.activeJob, value);
+    }
+
+    /// <summary>
+    /// Creates a live 'Signed in as {0}' for a user.
+    /// </summary>
+    /// <param name="user">The user.</param>
+    /// <returns>The live text.</returns>
+    public static LocalizedFormat CreateSignedIn(string user)
+    {
+        var signedIn = LocalizationManager.Current.Format(Domain, "Signed in as {0}");
+        signedIn[0] = user;
+        return signedIn;
+    }
+
     public void ChangeValues()
     {
         this.Done = 4;
@@ -91,5 +133,9 @@ public sealed partial class MainViewModel : Observable
         this.Price = 99.5m;
         this.Status = JobStatus.Waiting;
         this.Shade = Shade.Light;
+        this.Progress.Count = 5;
+        this.Job.Progress.Count = 5;
+        this.SignedIn[0] = "bob";
+        this.ActiveJob.Progress.Count = 5;
     }
 }

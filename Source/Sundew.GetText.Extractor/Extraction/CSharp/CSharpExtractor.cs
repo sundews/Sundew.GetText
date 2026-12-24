@@ -150,19 +150,21 @@ internal sealed class CSharpExtractor
 
     private static Dictionary<string, ExpressionSyntax>? Bind(SeparatedSyntaxList<ArgumentSyntax> arguments, string[] parameters, int minimum, bool hasParams)
     {
+        // A positional argument is its parameter's by its index, also after named ones: C# allows it there only when the named ones before it
+        // are in their own positions.
         var bound = new Dictionary<string, ExpressionSyntax>(StringComparer.Ordinal);
-        var position = 0;
-        foreach (var argument in arguments)
+        for (var index = 0; index < arguments.Count; index++)
         {
+            var argument = arguments[index];
             if (argument.NameColon != null)
             {
                 bound[argument.NameColon.Name.Identifier.ValueText] = argument.Expression;
                 continue;
             }
 
-            if (position < parameters.Length)
+            if (index < parameters.Length)
             {
-                bound[parameters[position++]] = argument.Expression;
+                bound[parameters[index]] = argument.Expression;
                 continue;
             }
 
@@ -172,30 +174,69 @@ internal sealed class CSharpExtractor
             }
 
             bound[Arguments] = argument.Expression;
-            position++;
         }
 
         return arguments.Count >= minimum ? bound : null;
     }
 
-    private static Dictionary<string, ExpressionSyntax> BindAlias(IReadOnlyList<(string? Name, ExpressionSyntax Expression)> arguments, string[] parameters, IReadOnlyList<string>? declaredNames)
+    private static Dictionary<string, ExpressionSyntax> BindShape(IReadOnlyList<(string? Name, ExpressionSyntax Expression)> arguments, string[] parameters)
     {
-        // By position, and by name: the shape's names, or the declaration's names mapped to the shape by position. Arguments after the
-        // shape's (params arguments, an optional caller expression) are not texts.
+        // A call to a method known only by its shape (the shorthand itself, or an alias declared elsewhere). A name of the shape gives that
+        // parameter. Up to the last positional argument, every argument is in its own position, so the others get the shape's parameter there,
+        // also one with a name the shape does not have. When the names contradict the shape's positions, the method orders its parameters
+        // differently: then only a single positional argument for a single parameter left can be told.
         var bound = new Dictionary<string, ExpressionSyntax>(StringComparer.Ordinal);
-        var position = 0;
-        foreach (var (name, expression) in arguments)
+        var lastPositional = arguments.Count - 1;
+        while (lastPositional >= 0 && arguments[lastPositional].Name != null)
         {
+            lastPositional--;
+        }
+
+        var isShapeOrder = true;
+        for (var index = 0; index < arguments.Count; index++)
+        {
+            var (name, expression) = arguments[index];
+            var named = name is null ? -1 : IndexOf(parameters, name);
+            if (named >= 0)
+            {
+                bound[parameters[named]] = expression;
+                isShapeOrder &= index < lastPositional ? named == index : named > lastPositional;
+            }
+        }
+
+        if (isShapeOrder)
+        {
+            for (var index = 0; index <= lastPositional && index < parameters.Length; index++)
+            {
+                bound.TryAdd(parameters[index], arguments[index].Expression);
+            }
+
+            return bound;
+        }
+
+        var free = parameters.Where(x => !bound.ContainsKey(x)).ToList();
+        var positional = arguments.Where(x => x.Name is null).ToList();
+        if (free.Count == 1 && positional.Count == 1)
+        {
+            bound[free[0]] = positional[0].Expression;
+        }
+
+        return bound;
+    }
+
+    private static Dictionary<string, ExpressionSyntax> BindDeclared(IReadOnlyList<(string? Name, ExpressionSyntax Expression)> arguments, string[] parameters, IReadOnlyList<string> declaredNames)
+    {
+        // By position (an argument's index, as in Bind), and by name: the declaration's names mapped to the shape by position. Arguments after the shape's (params arguments, an optional caller expression) are not texts.
+        var bound = new Dictionary<string, ExpressionSyntax>(StringComparer.Ordinal);
+        for (var position = 0; position < arguments.Count; position++)
+        {
+            var (name, expression) = arguments[position];
             if (name != null)
             {
-                var index = declaredNames is null ? -1 : IndexOf(declaredNames, name);
+                var index = IndexOf(declaredNames, name);
                 if (index >= 0 && index < parameters.Length)
                 {
                     bound[parameters[index]] = expression;
-                }
-                else if (Array.IndexOf(parameters, name) >= 0)
-                {
-                    bound[name] = expression;
                 }
 
                 continue;
@@ -205,16 +246,78 @@ internal sealed class CSharpExtractor
             {
                 bound[parameters[position]] = expression;
             }
-
-            position++;
         }
 
         return bound;
     }
 
+    private static bool Fits(SeparatedSyntaxList<ArgumentSyntax> arguments, string[] parameters, bool hasParams)
+    {
+        // Whether C# allows the call for these parameters: every parameter is given, none twice, each name is a parameter's, and a named
+        // argument before a positional one is in its own position.
+        var given = new HashSet<string>(StringComparer.Ordinal);
+        var lastPositional = arguments.LastIndexOf(x => x.NameColon is null);
+        for (var index = 0; index < arguments.Count; index++)
+        {
+            var name = arguments[index].NameColon?.Name.Identifier.ValueText;
+            var parameter = name is null ? Math.Min(index, parameters.Length) : name == Arguments ? parameters.Length : IndexOf(parameters, name);
+            if (parameter < 0 || (parameter == parameters.Length && !hasParams) || (index < lastPositional && parameter != Math.Min(index, parameters.Length)))
+            {
+                return false;
+            }
+
+            if (parameter < parameters.Length && !given.Add(parameters[parameter]))
+            {
+                return false;
+            }
+        }
+
+        return given.Count == parameters.Length;
+    }
+
+    private static bool IsManagerForm(SeparatedSyntaxList<ArgumentSyntax> arguments, string[] managerParameters, string[] catalogParameters)
+    {
+        // LocalizationManager.GetString(domain, text) and ICatalog.GetString(text, params args) look alike: the manager form when the domain
+        // is named, or when the call fits the manager form and not the catalog form, or fits both and its first argument is not a string (a
+        // domain is written as Texts.Domain or a constant), else the catalog form, whose domain is the project's.
+        return arguments.Any(x => x.NameColon?.Name.Identifier.ValueText == Domain)
+            || (Fits(arguments, managerParameters, false) && (!Fits(arguments, catalogParameters, true) || !IsLiteralLike(arguments[0].Expression)));
+    }
+
+    private static (AliasKind Kind, string[] ManagerParameters, string[]? CatalogParameters)? GetManagerShape(string name)
+    {
+        return name switch
+        {
+            "Text" => (AliasKind.L, new[] { Domain, Text }, null),
+            "Particular" => (AliasKind.LC, new[] { Domain, Context, Text }, null),
+            "Plural" => (AliasKind.LN, new[] { Domain, Text, PluralText, Count }, null),
+            "ParticularPlural" => (AliasKind.LNC, new[] { Domain, Context, Text, PluralText, Count }, null),
+            "GetString" => (AliasKind.L, new[] { Domain, Text }, new[] { Text }),
+            "GetParticularString" => (AliasKind.LC, new[] { Domain, Context, Text }, new[] { Context, Text }),
+            "GetPluralString" => (AliasKind.LN, new[] { Domain, Text, PluralText, Count }, new[] { Text, PluralText, "n" }),
+            "GetParticularPluralString" => (AliasKind.LNC, new[] { Domain, Context, Text, PluralText, Count }, new[] { Context, Text, PluralText, "n" }),
+            _ => null,
+        };
+    }
+
     private static List<(string? Name, ExpressionSyntax Expression)> GetArguments(SeparatedSyntaxList<ArgumentSyntax> arguments)
     {
         return arguments.Select(x => (x.NameColon?.Name.Identifier.ValueText, x.Expression)).ToList();
+    }
+
+    private static void SetManagerBody(AliasDeclaration declaration, InvocationExpressionSyntax invocation, string name)
+    {
+        // A wrapper of a manager method, such as (text, context) => manager.Particular(Texts.Domain, context, text): the call tells the roles,
+        // unless it gives a parameter as the domain, which is how a catalog method with params arguments, GetString(text, args), reads too.
+        var arguments = invocation.ArgumentList.Arguments;
+        if (GetManagerShape(name) is { } shape
+            && (shape.CatalogParameters is null || IsManagerForm(arguments, shape.ManagerParameters, shape.CatalogParameters))
+            && Bind(arguments, shape.ManagerParameters, shape.ManagerParameters.Length, false) is { } bound
+            && bound.Remove(Domain, out var domain)
+            && !(Unwrap(domain) is IdentifierNameSyntax identifier && declaration.Parameters.Any(x => x.Identifier.ValueText == identifier.Identifier.ValueText)))
+        {
+            declaration.SetBody(shape.Kind, bound);
+        }
     }
 
     private static string GetRoleText(string role)
@@ -375,16 +478,10 @@ internal sealed class CSharpExtractor
                 this.AddManagerText(Bind(arguments, new[] { Domain, Context, "format" }, 3, false), true);
                 break;
             case "GetString":
-                this.AddGet(invocation, new[] { Domain, Text }, new[] { Text }, false);
-                break;
             case "GetParticularString":
-                this.AddGet(invocation, new[] { Domain, Context, Text }, new[] { Context, Text }, false);
-                break;
             case "GetPluralString":
-                this.AddGet(invocation, new[] { Domain, Text, PluralText, Count }, new[] { Text, PluralText, "n" }, true);
-                break;
             case "GetParticularPluralString":
-                this.AddGet(invocation, new[] { Domain, Context, Text, PluralText, Count }, new[] { Context, Text, PluralText, "n" }, true);
+                this.AddGet(invocation, GetManagerShape(name)!.Value);
                 break;
             case "GetFormattedString":
                 this.AddRunTimeFormat(Bind(arguments, new[] { Domain, Context, Format, FormatArguments }, 4, false), Format, null);
@@ -422,7 +519,7 @@ internal sealed class CSharpExtractor
                 this.Report(SgxDiagnostics.AliasByName, invocation, "the alias '" + name + "' has no declaration in this project that calls L, LC, LN, LNC or another alias, so its calls are read by name alone, whatever their receiver, into this project's domain; a wrapper declared in a referenced project looks its texts up in that project's domain");
             }
 
-            bound = BindAlias(GetArguments(invocation.ArgumentList.Arguments), shape, null);
+            bound = BindShape(GetArguments(invocation.ArgumentList.Arguments), shape);
         }
         else
         {
@@ -467,7 +564,7 @@ internal sealed class CSharpExtractor
             }
             else
             {
-                bound = BindAlias(arguments, shape, declaration.Parameters.Select(x => x.Identifier.ValueText).ToList());
+                bound = BindDeclared(arguments, shape, declaration.Parameters.Select(x => x.Identifier.ValueText).ToList());
             }
 
             takesStrings = fitting.All(x => x.Declaration.TakesStrings(shape));
@@ -490,7 +587,14 @@ internal sealed class CSharpExtractor
             }
         }
 
-        var missing = !bound.ContainsKey(Text) ? Text : kind is AliasKind.LN or AliasKind.LNC && !bound.ContainsKey(PluralText) ? PluralText : null;
+        var required = kind switch
+        {
+            AliasKind.L => new[] { Text },
+            AliasKind.LC => declarations.Count == 0 ? new[] { Text, Context } : new[] { Text },
+            AliasKind.LN => new[] { Text, PluralText },
+            _ => declarations.Count == 0 ? new[] { Text, PluralText, Context } : new[] { Text, PluralText },
+        };
+        var missing = required.FirstOrDefault(x => !bound.ContainsKey(x));
         if (missing != null)
         {
             this.Report(SgxDiagnostics.InvalidUsage, invocation, "this call to the alias '" + name + "' (As=\"" + kind + "\": " + string.Join(", ", shape) + ") gives no " + GetRoleText(missing) + "; nothing is extracted");
@@ -516,7 +620,9 @@ internal sealed class CSharpExtractor
             return declarations;
         }
 
+        // Added before it is filled, so aliases that call each other end.
         declarations = new List<AliasDeclaration>();
+        this.aliasDeclarations.Add(name, declarations);
         foreach (var node in this.project.Trees.SelectMany(x => x.GetRoot().DescendantNodes()).Where(x => GetFunctionName(x) == name))
         {
             var calls = node.DescendantNodes().OfType<InvocationExpressionSyntax>()
@@ -533,14 +639,35 @@ internal sealed class CSharpExtractor
             if (inner.Invocation != null)
             {
                 var innerKind = this.aliases.TryGetValue(inner.Name!, out var aliasKind) ? aliasKind : Enum.Parse<AliasKind>(inner.Name!);
-                declaration.SetBody(innerKind, BindAlias(GetArguments(inner.Invocation.ArgumentList.Arguments), Aliases.GetParameters(innerKind), null));
+                declaration.SetBody(innerKind, this.BindInner(inner.Invocation, inner.Name!, innerKind));
+            }
+            else
+            {
+                SetManagerBody(declaration, calls[0].Invocation, calls[0].Name!);
             }
 
             declarations.Add(declaration);
         }
 
-        this.aliasDeclarations.Add(name, declarations);
         return declarations;
+    }
+
+    private Dictionary<string, ExpressionSyntax> BindInner(InvocationExpressionSyntax invocation, string name, AliasKind kind)
+    {
+        // The call in a wrapper's body: another alias of the project is read by its own declaration, whose parameters may be in any order.
+        if (this.aliases.ContainsKey(name))
+        {
+            GetMethodName(invocation.Expression, out var receiver);
+            foreach (var declaration in this.GetAliasDeclarations(name))
+            {
+                if (declaration.BodyKind == kind && declaration.TryGetArguments(invocation, receiver, out var arguments))
+                {
+                    return declaration.BindByRoles(arguments);
+                }
+            }
+        }
+
+        return BindShape(GetArguments(invocation.ArgumentList.Arguments), Aliases.GetParameters(kind));
     }
 
     private HashSet<string>? GetPassThroughParameters(InvocationExpressionSyntax invocation)
@@ -597,7 +724,7 @@ internal sealed class CSharpExtractor
 
         var name = GetFunctionName(function);
         var kind = Enum.Parse<AliasKind>(this.hintKind);
-        foreach (var (role, value) in BindAlias(GetArguments(this.currentInvocation.ArgumentList.Arguments), Aliases.GetParameters(kind), null))
+        foreach (var (role, value) in BindShape(GetArguments(this.currentInvocation.ArgumentList.Arguments), Aliases.GetParameters(kind)))
         {
             if (role != Count && !(Unwrap(value) is IdentifierNameSyntax passed && parameters.Contains(passed.Identifier.ValueText)))
             {
@@ -615,7 +742,8 @@ internal sealed class CSharpExtractor
             && creation.Type is IdentifierNameSyntax { Identifier.ValueText: "DomainTexts" } or QualifiedNameSyntax { Right.Identifier.ValueText: "DomainTexts" }
             && creation.ArgumentList?.Arguments.Count == 2)
         {
-            return this.ResolveDomain(creation.ArgumentList.Arguments[1].Expression);
+            var arguments = creation.ArgumentList.Arguments;
+            return this.ResolveDomain((arguments.FirstOrDefault(x => x.NameColon?.Name.Identifier.ValueText == Domain) ?? arguments[1]).Expression);
         }
 
         return null;
@@ -785,15 +913,13 @@ internal sealed class CSharpExtractor
         return this.Analyze(argument)?.Constant;
     }
 
-    private void AddGet(InvocationExpressionSyntax invocation, string[] managerParameters, string[] catalogParameters, bool isPlural)
+    private void AddGet(InvocationExpressionSyntax invocation, (AliasKind Kind, string[] ManagerParameters, string[]? CatalogParameters) shape)
     {
-        // LocalizationManager.GetString(domain, text) and ICatalog.GetString(text, params args) look alike: the manager form when the domain
-        // is named, or when the call has the manager's argument count and its first argument is not a string (a domain is written as
-        // Texts.Domain or a constant), else the catalog form, whose domain is the project's.
         var arguments = invocation.ArgumentList.Arguments;
-        var namesDomain = arguments.Any(x => x.NameColon?.Name.Identifier.ValueText == Domain);
-        var isManager = namesDomain || (arguments.Count == managerParameters.Length && arguments[0].NameColon is null && !IsLiteralLike(arguments[0].Expression));
-        if (isManager)
+        var managerParameters = shape.ManagerParameters;
+        var catalogParameters = shape.CatalogParameters!;
+        var isPlural = shape.Kind is AliasKind.LN or AliasKind.LNC;
+        if (IsManagerForm(arguments, managerParameters, catalogParameters))
         {
             var bound = Bind(arguments, managerParameters, managerParameters.Length, false);
             if (isPlural)
@@ -808,7 +934,7 @@ internal sealed class CSharpExtractor
             return;
         }
 
-        if (arguments.Count == managerParameters.Length && arguments.Take(managerParameters.Length - (isPlural ? 1 : 0)).All(x => IsLiteralLike(x.Expression)))
+        if (Fits(arguments, managerParameters, false) && arguments.Take(managerParameters.Length - (isPlural ? 1 : 0)).All(x => IsLiteralLike(x.Expression)))
         {
             this.Report(SgxDiagnostics.Assumed, arguments[0].Expression, "the call is read as the catalog form (" + string.Join(", ", catalogParameters) + ", args); write Texts.Domain or a constant for the domain of the manager form");
         }
@@ -990,7 +1116,7 @@ internal sealed class CSharpExtractor
             this.ContainingType = node.Ancestors().OfType<BaseTypeDeclarationSyntax>().FirstOrDefault()?.Identifier.ValueText ?? string.Empty;
             this.IsExtension = this.Parameters.Count > 0 && this.Parameters[0].Modifiers.Any(x => x.IsKind(SyntaxKind.ThisKeyword));
             var hasParams = this.Parameters.Count > 0 && this.Parameters[^1].Modifiers.Any(x => x.IsKind(SyntaxKind.ParamsKeyword));
-            this.Minimum = this.Parameters.Count(x => x.Default is null && !x.Modifiers.Any(y => y.IsKind(SyntaxKind.ParamsKeyword)));
+            this.Minimum = this.Parameters.Count(x => !IsOptional(x));
             this.Maximum = hasParams ? int.MaxValue : this.Parameters.Count;
             this.Display = (this.ContainingType.Length > 0 ? this.ContainingType + "." : string.Empty) + name + "(" + string.Join(", ", this.Parameters.Select(x => (x.Type + " " + x.Identifier.ValueText).Trim())) + ")";
         }
@@ -1048,21 +1174,38 @@ internal sealed class CSharpExtractor
                 arguments.Insert(0, (null, receiver));
             }
 
+            if (arguments.Count < this.Minimum || arguments.Count > this.Maximum)
+            {
+                return false;
+            }
+
+            // Every name is a parameter's, no parameter is given twice, and every one without a default is given.
             var names = this.Parameters.Select(x => x.Identifier.ValueText).ToList();
-            return arguments.Count >= this.Minimum && arguments.Count <= this.Maximum && arguments.All(x => x.Name is null || names.Contains(x.Name));
+            var given = arguments.Where((x, i) => x.Name != null || i < names.Count).Select((x, i) => x.Name ?? names[i]).ToList();
+            return given.All(names.Contains) && given.Distinct(StringComparer.Ordinal).Count() == given.Count
+                && this.Parameters.All(x => IsOptional(x) || given.Contains(x.Identifier.ValueText));
         }
 
         public Dictionary<string, ExpressionSyntax> BindByRoles(List<(string? Name, ExpressionSyntax Expression)> arguments)
         {
-            // Each argument to its parameter (by position or name), and each parameter to the role its body gives it.
+            // Each argument to its parameter (by its index, as in Bind, or name), and each parameter to the role its body gives it.
             var bound = new Dictionary<string, ExpressionSyntax>(StringComparer.Ordinal);
-            var position = 0;
-            foreach (var (name, expression) in arguments)
+            for (var position = 0; position < arguments.Count; position++)
             {
-                var parameter = name != null ? name : position < this.Parameters.Count ? this.Parameters[position++].Identifier.ValueText : null;
+                var (name, expression) = arguments[position];
+                var parameter = name ?? (position < this.Parameters.Count ? this.Parameters[position].Identifier.ValueText : null);
                 if (parameter != null && this.roles.TryGetValue(parameter, out var role))
                 {
                     bound[role] = expression;
+                }
+            }
+
+            // A context that is not given is its parameter's default.
+            foreach (var parameter in this.Parameters)
+            {
+                if (parameter.Default is { } defaultValue && this.roles.TryGetValue(parameter.Identifier.ValueText, out var role) && role == Context)
+                {
+                    bound.TryAdd(role, defaultValue.Value);
                 }
             }
 
@@ -1076,6 +1219,11 @@ internal sealed class CSharpExtractor
                 ? this.Parameters.Where(x => this.roles.TryGetValue(x.Identifier.ValueText, out var role) && role is Text or PluralText).ToList()
                 : shape.Select((x, i) => (Role: x, Index: i)).Where(x => x.Role is Text or PluralText && x.Index < this.Parameters.Count).Select(x => this.Parameters[x.Index]).ToList();
             return textParameters.Count > 0 && textParameters.All(x => IsStringTypeSyntax(x.Type));
+        }
+
+        private static bool IsOptional(ParameterSyntax parameter)
+        {
+            return parameter.Default != null || parameter.Modifiers.Any(x => x.IsKind(SyntaxKind.ParamsKeyword));
         }
     }
 }

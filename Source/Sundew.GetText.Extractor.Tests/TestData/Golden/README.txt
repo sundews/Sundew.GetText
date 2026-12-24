@@ -1,6 +1,6 @@
 Golden PO files for sgx's PO writer.
 
-w1 to w9 are the probes of the phase 5 spec (section 0, findings F1 to F8), run with Gettext.Tools 1.0.0 from the NuGet package folder
+w1 to w9 are probes of how GNU gettext merges and lays out PO files, run with Gettext.Tools 1.0.0 from the NuGet package folder
 (msgmerge and msgcat report "GNU gettext-tools 1.0") with LC_ALL=C:
 
 - w1: msgmerge t.pot into da.po (m1.po; m1-locale.po without LC_ALL=C, identical bytes), merged again (m2.po), msgcat of m1.po (c1.po).

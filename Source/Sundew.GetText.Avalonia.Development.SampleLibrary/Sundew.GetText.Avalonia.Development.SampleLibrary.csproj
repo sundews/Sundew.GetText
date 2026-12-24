@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    An Avalonia library localized on its own (decision 25), used by Sundew.GetText.Avalonia.Development.Tester: its XAML writes
+    An Avalonia library localized on its own, used by Sundew.GetText.Avalonia.Development.Tester: its XAML writes
     {l:Localize} and {l:Plural} with xmlns:l="using:Sundew.GetText.Avalonia.Development.SampleLibrary", the extensions the Avalonia generator
     emits into this root namespace, so its texts come from this library's catalogs. It holds the cases only a library has: a UserControl,
     a templated control whose ControlTheme is in a ResourceDictionary the app merges, a ControlTheme with a setter and a Styles file the app

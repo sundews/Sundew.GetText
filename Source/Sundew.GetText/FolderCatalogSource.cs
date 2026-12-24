@@ -15,13 +15,15 @@ using Sundew.GetText.Internal;
 using Sundew.GetText.Loaders;
 
 /// <summary>
-/// Loads MO files from a folder with one subfolder per culture: <c>&lt;folder&gt;/&lt;culture&gt;/&lt;domain&gt;.mo</c>, or the GNU layout
-/// <c>&lt;folder&gt;/&lt;culture&gt;/LC_MESSAGES/&lt;domain&gt;.mo</c>. A culture folder may be spelled fr-CA or fr_CA, in any case.
+/// Loads PO and MO files from a folder with one subfolder per culture: <c>&lt;folder&gt;/&lt;culture&gt;/&lt;domain&gt;.mo</c>, or the GNU layout
+/// <c>&lt;folder&gt;/&lt;culture&gt;/LC_MESSAGES/&lt;domain&gt;.mo</c>, and the same with <c>.po</c>. A culture folder may be spelled fr-CA or fr_CA, in any case.
 /// </summary>
+/// <remarks>
+/// Where a .po lies beside its .mo, the .po is loaded: it is the source, so the .mo is the same or older. The files are not watched, so a language
+/// added while the application runs is found after the registrations of the domain changed or the application was started again.
+/// </remarks>
 public sealed class FolderCatalogSource : ICatalogSource
 {
-    private const string MoFileExtension = ".mo";
-    private const string MessagesFolder = "LC_MESSAGES";
     private static readonly StringComparer PathComparer = RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
     /// <summary>
@@ -70,8 +72,19 @@ public sealed class FolderCatalogSource : ICatalogSource
             return null;
         }
 
-        using var stream = File.OpenRead(path);
-        return new Catalog(new MoLoader(stream), CatalogCulture.Get(cultureName));
+        ILoader loader = CatalogResources.IsPo(path) ? new PoLoader(path) : new MoLoader(path);
+        return new Catalog(loader, CatalogCulture.Get(cultureName));
+    }
+
+    /// <inheritdoc/>
+    public IReadOnlyCollection<string> GetCultureNames(string domain)
+    {
+        if (domain is null)
+        {
+            throw new ArgumentNullException(nameof(domain));
+        }
+
+        return this.FindCultureNames(domain, out _);
     }
 
     /// <summary>
@@ -99,14 +112,20 @@ public sealed class FolderCatalogSource : ICatalogSource
         return $"FolderCatalogSource({this.Folder})";
     }
 
-    private static IEnumerable<string> GetSpellings(string cultureName)
+    /// <summary>
+    /// Gets how the catalogs of a domain are used: compiled, or as .po files when there is one.
+    /// </summary>
+    /// <param name="domain">The domain.</param>
+    /// <returns>The mode.</returns>
+    internal CatalogMode GetMode(string domain)
     {
-        yield return cultureName;
-        var underscored = cultureName.Replace('-', '_');
-        if (!string.Equals(underscored, cultureName, StringComparison.Ordinal))
-        {
-            yield return underscored;
-        }
+        this.FindCultureNames(domain, out var hasPo);
+        return hasPo ? CatalogMode.Po : CatalogMode.Compiled;
+    }
+
+    private static string? FindCatalog(string folder, string domain)
+    {
+        return FindEntry(folder, domain + CatalogResources.PoExtension, false) ?? FindEntry(folder, domain + CatalogResources.MoExtension, false);
     }
 
     private static string? FindEntry(string folder, string name, bool directory)
@@ -134,10 +153,44 @@ public sealed class FolderCatalogSource : ICatalogSource
         return null;
     }
 
+    private static string? FindCatalogOfCulture(string cultureFolder, string domain)
+    {
+        var file = FindCatalog(cultureFolder, domain);
+        if (file != null)
+        {
+            return file;
+        }
+
+        var messagesFolder = FindEntry(cultureFolder, CatalogResources.MessagesFolder, true);
+        return messagesFolder is null ? null : FindCatalog(messagesFolder, domain);
+    }
+
+    private IReadOnlyCollection<string> FindCultureNames(string domain, out bool hasPo)
+    {
+        var cultureNames = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        hasPo = false;
+        if (!Directory.Exists(this.Folder))
+        {
+            return cultureNames;
+        }
+
+        foreach (var cultureFolder in Directory.EnumerateDirectories(this.Folder))
+        {
+            var cultureName = KnownCultures.GetName(Path.GetFileName(cultureFolder));
+            var file = cultureName is null ? null : FindCatalogOfCulture(cultureFolder, domain);
+            if (file != null)
+            {
+                cultureNames.Add(cultureName!);
+                hasPo |= CatalogResources.IsPo(file);
+            }
+        }
+
+        return cultureNames;
+    }
+
     private string? FindFile(string domain, string cultureName)
     {
-        var fileName = domain + MoFileExtension;
-        foreach (var spelling in GetSpellings(cultureName))
+        foreach (var spelling in CatalogResources.GetSpellings(cultureName))
         {
             var cultureFolder = FindEntry(this.Folder, spelling, true);
             if (cultureFolder is null)
@@ -145,14 +198,7 @@ public sealed class FolderCatalogSource : ICatalogSource
                 continue;
             }
 
-            var file = FindEntry(cultureFolder, fileName, false);
-            if (file != null)
-            {
-                return file;
-            }
-
-            var messagesFolder = FindEntry(cultureFolder, MessagesFolder, true);
-            file = messagesFolder is null ? null : FindEntry(messagesFolder, fileName, false);
+            var file = FindCatalogOfCulture(cultureFolder, domain);
             if (file != null)
             {
                 return file;

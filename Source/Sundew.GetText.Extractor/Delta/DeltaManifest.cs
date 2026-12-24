@@ -17,7 +17,7 @@ using System.Text.Json;
 using Sundew.GetText.Extractor.Po;
 
 /// <summary>
-/// The manifest next to a delta (<c>da.delta.json</c>) [plan]: the .po it was cut from and, per exported entry, the base hash and the
+/// The manifest next to a delta (<c>da.delta.json</c>): the .po it was cut from and, per exported entry, the base hash and the
 /// state the translator got. Import works from it when a translation tool strips the <c>#. sgx-base</c> comments.
 /// </summary>
 /// <param name="Po">The .po the delta was exported from, relative to the manifest, with <c>/</c>.</param>

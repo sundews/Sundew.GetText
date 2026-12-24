@@ -16,12 +16,13 @@ using Sundew.GetText.Xaml.Generator.Model;
 
 /// <summary>
 /// Checks one {sgt:Localize} or {sgt:Plural} usage: its markup (SGT3008), its formats (SGT3014, SGT3015), its count (SGT3011), the names of
-/// its arguments against the names of its text (SGT3002 to SGT3006) and, on WPF, values the extension cannot take (SGT3201, SGT3202).
+/// its arguments against the names of its text (SGT3002 to SGT3006), its numbered holes (SGT3025), its Converter and
+/// ConverterParameter (SGT3019 to SGT3022), a target that is translated once (SGT3023) and, on WPF, values the extension cannot take (SGT3201, SGT3202).
 /// </summary>
 /// <remarks>
 /// On WPF and Avalonia the arguments belong to the extension, so every check is about one usage. An argument's name is the one the run time
-/// reads from the binding object: the last segment of its path, or the Name of an sgt:Arg; an argument without one fills the hole at its own
-/// position.
+/// reads from the binding object: the last segment of its path, or the Placeholder of an sgt:Arg. Every argument also fills the hole with
+/// its number, unless an sgt:Arg is named by that number; an argument without a name fills only that one.
 /// </remarks>
 internal static class XamlChecks
 {
@@ -44,6 +45,7 @@ internal static class XamlChecks
             return;
         }
 
+        CheckConverter(filePath, usage, kind, dialect, diagnostics);
         if (dialect == XamlDialect.Wpf)
         {
             CheckWpfValues(filePath, usage, diagnostics);
@@ -85,6 +87,125 @@ internal static class XamlChecks
         {
             CheckNames(filePath, text, dialect, diagnostics);
         }
+
+        if (text.Layout is NamedLayout.Named or NamedLayout.Numbered)
+        {
+            CheckNumbers(filePath, text, diagnostics);
+        }
+    }
+
+    /// <summary>
+    /// Reports a usage whose text is translated once, because its target cannot be bound (SGT3023).
+    /// </summary>
+    /// <param name="filePath">The XAML file.</param>
+    /// <param name="usage">The usage.</param>
+    /// <param name="target">The target.</param>
+    /// <param name="dialect">The dialect.</param>
+    /// <param name="diagnostics">The diagnostics to add to.</param>
+    public static void CheckOnceTarget(string filePath, XamlUsage usage, OnceTarget target, XamlDialect dialect, List<DiagnosticInfo> diagnostics)
+    {
+        if (usage.Error != null || (string.IsNullOrEmpty(usage.Text) && usage.Value is null))
+        {
+            return;
+        }
+
+        var reason = target.IsTriggerValue ? "the value of a trigger or a Condition" : dialect == XamlDialect.Wpf ? "not a dependency property" : "not an Avalonia property";
+        diagnostics.Add(DiagnosticInfo.At(Diagnostics.TranslatedOnce, filePath, usage.Line, usage.Column, usage.Extension.Name, target.Name, reason));
+    }
+
+    private static void CheckConverter(string filePath, XamlUsage usage, ExtensionKind kind, XamlDialect dialect, List<DiagnosticInfo> diagnostics)
+    {
+        var extension = "{" + usage.Extension.Name + "}";
+        if (kind == ExtensionKind.Plural)
+        {
+            var advice = "Count={Binding ..., Converter=...}";
+            if (usage.Converter != null)
+            {
+                diagnostics.Add(DiagnosticInfo.At(Diagnostics.ConverterOnPlural, filePath, usage.Line, usage.Column, extension, "Converter", advice));
+            }
+
+            if (usage.ConverterParameter != null)
+            {
+                diagnostics.Add(DiagnosticInfo.At(Diagnostics.ConverterOnPlural, filePath, usage.Line, usage.Column, extension, "ConverterParameter", advice));
+            }
+
+            return;
+        }
+
+        if (usage.Converter is { } converter)
+        {
+            if (GetUnusedValue(usage) is { } unused)
+            {
+                diagnostics.Add(DiagnosticInfo.At(Diagnostics.ConverterWithoutValue, filePath, usage.Line, usage.Column, extension, unused.Reason, unused.Advice));
+            }
+
+            if (GetNotAnObjectReason(converter, dialect, isConverter: true) is { } reason)
+            {
+                diagnostics.Add(DiagnosticInfo.At(Diagnostics.ConverterNotAnObject, filePath, usage.Line, usage.Column, "Converter", converter.Raw, extension, reason));
+            }
+        }
+        else if (usage.ConverterParameter != null)
+        {
+            diagnostics.Add(DiagnosticInfo.At(Diagnostics.ConverterParameterWithoutConverter, filePath, usage.Line, usage.Column, extension));
+        }
+
+        if (usage.ConverterParameter is { } parameter && GetNotAnObjectReason(parameter, dialect, isConverter: false) is { } parameterReason)
+        {
+            diagnostics.Add(DiagnosticInfo.At(Diagnostics.ConverterNotAnObject, filePath, usage.Line, usage.Column, "ConverterParameter", parameter.Raw, extension, parameterReason));
+        }
+    }
+
+    private static (string Reason, string Advice)? GetUnusedValue(XamlUsage usage)
+    {
+        if (usage.Value is null)
+        {
+            // The Source of a binding binds nothing of its own (SGT3016), so only a constant Value reaches the converter there.
+            return ("no Value", usage.Context == XamlUsageContext.BindingSource ? "set a constant Value, such as Value=Done, as a binding's Source binds nothing" : "set Value={Binding ...}");
+        }
+
+        if (string.IsNullOrEmpty(usage.Text))
+        {
+            return null;
+        }
+
+        // The run time converts the Value only where {0} takes it (LocalizationRequest): a numbered text with a hole, or a named one with {0},
+        // when no argument 0 is set. A misplaced text is reported by the format checks.
+        var names = new List<string>();
+        var layout = NamedHoles.GetArgumentNames(usage.Text!, null, names);
+        if (layout is not (NamedLayout.Numbered or NamedLayout.Named))
+        {
+            return null;
+        }
+
+        if (layout == NamedLayout.Numbered ? names.Count == 0 : !names.Any(x => IsNumber(x, 0)))
+        {
+            return ("its text '" + usage.Text + "' has no {0} that shows the Value", "add {0} to the text, or remove the text to show the Value alone");
+        }
+
+        return usage.Arguments.Any(x => x.Index == 0) ? ("argument 0 fills {0} instead of the Value", "remove argument 0, or the Value and the Converter") : null;
+    }
+
+    private static string? GetNotAnObjectReason(XamlValue value, XamlDialect dialect, bool isConverter)
+    {
+        // WPF throws a XamlParseException when it loads a binding or a dynamic resource on a property of a markup extension that is not a
+        // BindingBase, such as the Converter and ConverterParameter.
+        const string FailsOnWpf = ", which WPF can only set on a dependency property, so the XAML fails when it loads";
+        if (IsAnyBinding(value))
+        {
+            return dialect == XamlDialect.Wpf ? "a binding" + FailsOnWpf : "a binding, which is not bound here";
+        }
+
+        if (value.IsDynamicResource && dialect == XamlDialect.Wpf)
+        {
+            return "a dynamic resource" + FailsOnWpf;
+        }
+
+        return isConverter && value.Kind == XamlValueKind.Literal ? "a text, which is not a converter" : null;
+    }
+
+    private static bool IsAnyBinding(XamlValue value)
+    {
+        return value.IsBinding || value.Kind is XamlValueKind.MultiBinding or XamlValueKind.PriorityBinding;
     }
 
     private static void CheckWpfValues(string filePath, XamlUsage usage, List<DiagnosticInfo> diagnostics)
@@ -144,7 +265,7 @@ internal static class XamlChecks
 
     private static void CheckSource(string filePath, XamlUsage usage, XamlDialect dialect, List<DiagnosticInfo> diagnostics)
     {
-        // Decision 20: a binding's Source is one live translation, formatted with the usage's constants; nothing binds its own bindings.
+        // A binding's Source is one live translation, formatted with the usage's constants; nothing binds its own bindings.
         var name = usage.Extension.Name;
         foreach (var argument in usage.Arguments)
         {
@@ -221,23 +342,24 @@ internal static class XamlChecks
 
     private static void CheckNames(string filePath, TextUsage text, XamlDialect dialect, List<DiagnosticInfo> diagnostics)
     {
-        var holes = text.Names.Where(x => !IsNumber(x)).Distinct(StringComparer.Ordinal).ToList();
-        var holeList = holes.Count == 0 ? "no names" : string.Join(", ", holes.Select(x => "{" + x + "}"));
-        var unnamed = 0;
+        var holes = text.Names.Where(x => !NamedHoles.TryParseIndex(x, out _)).ToList();
+        var holeList = string.Join(", ", text.Names.Select(x => "{" + x + "}"));
+        var mayBeNamed = text.Usage.Count is { HasUnknownName: true };
         var seen = new Dictionary<string, XamlArgument>(StringComparer.Ordinal);
         foreach (var argument in text.Usage.Arguments.OrderBy(x => x.Index))
         {
             var value = argument.Value;
             if (value.Name is null)
             {
-                unnamed++;
+                var number = argument.Index.ToString(CultureInfo.InvariantCulture);
+                mayBeNamed |= value.HasUnknownName || !FillsByNumber(text, argument);
                 if (dialect == XamlDialect.Wpf && value.Kind is XamlValueKind.MultiBinding or XamlValueKind.PriorityBinding)
                 {
-                    diagnostics.Add(DiagnosticInfo.At(Diagnostics.MultiBindingWithoutName, filePath, argument.Line, argument.Column, argument.What, text.Where, value.Kind.ToString()));
+                    diagnostics.Add(DiagnosticInfo.At(Diagnostics.MultiBindingWithoutName, filePath, argument.Line, argument.Column, argument.What, text.Where, value.Kind.ToString(), number));
                 }
                 else
                 {
-                    diagnostics.Add(DiagnosticInfo.At(Diagnostics.ArgumentWithoutName, filePath, argument.Line, argument.Column, argument.What, text.Where, value.NameError ?? "no name"));
+                    diagnostics.Add(DiagnosticInfo.At(Diagnostics.ArgumentWithoutName, filePath, argument.Line, argument.Column, argument.What, text.Where, value.NameError ?? "no name", DescribeWithoutName(value, number)));
                 }
 
                 continue;
@@ -251,19 +373,23 @@ internal static class XamlChecks
             }
 
             seen[value.Name] = argument;
-            if (!holes.Contains(value.Name))
+
+            // A binding's name is only what its path ends in, so one that fills the hole with its number is right; a written name that the text
+            // does not have is a typo or stale.
+            if (!text.Names.Contains(value.Name) && (value.IsExplicitName || !FillsByNumber(text, argument)))
             {
                 diagnostics.Add(DiagnosticInfo.At(Diagnostics.ArgumentNotInText, filePath, argument.Line, argument.Column, argument.What, value.Name, text.Where, holeList));
             }
         }
 
-        if (unnamed != 0)
+        if (mayBeNamed)
         {
-            // An argument without a name fills the hole at its position, and SGT3006 already says how to name it.
+            // An argument without a name (SGT3006) that fills no numbered hole is most likely the one a named hole misses, and SGT3006 already
+            // says what to do. A Placeholder that is not a text may be any name.
             return;
         }
 
-        var countName = text.Usage.Count is { IsBinding: true } count ? count.Name : null;
+        var countName = GetCountName(text);
         foreach (var hole in holes)
         {
             if (!seen.ContainsKey(hole) && !string.Equals(hole, countName, StringComparison.Ordinal))
@@ -273,8 +399,88 @@ internal static class XamlChecks
         }
     }
 
-    private static bool IsNumber(string name)
+    /// <summary>
+    /// Checks that each numbered hole has an argument of its own (SGT3025). At run time it takes the argument with its number, whatever that
+    /// argument is called, so a hole shows nothing without one, and the value of another hole when the argument fills that one by name.
+    /// </summary>
+    private static void CheckNumbers(string filePath, TextUsage text, List<DiagnosticInfo> diagnostics)
     {
-        return name.Length != 0 && name.All(x => x >= '0' && x <= '9');
+        var usage = text.Usage;
+        var arguments = usage.Arguments;
+        if (arguments.Any(x => x.Value.HasUnknownName) || arguments.GroupBy(x => x.Index).Any(x => x.Count() > 1))
+        {
+            // An argument named at run time may fill any hole, and an argument set twice is an error of its own (SGT3008).
+            return;
+        }
+
+        // A plural without arguments is formatted with its count, so {0} is the count, but only when the text has numbered holes only.
+        var isFormattedWithCount = text.Kind == ExtensionKind.Plural && arguments.Count == 0 && text.Layout == NamedLayout.Numbered;
+        foreach (var hole in text.Names)
+        {
+            if (!NamedHoles.TryParseIndex(hole, out var number)
+                || arguments.Any(x => x.Value.Name == hole)
+                || (number == 0 && (usage.Value != null || isFormattedWithCount) && arguments.All(x => x.Index != 0)))
+            {
+                continue;
+            }
+
+            string problem;
+            if (arguments.FirstOrDefault(x => x.Index == number) is not { } argument)
+            {
+                problem = isFormattedWithCount ? "has no argument, so the text is shown as written" : "has no argument, so it shows nothing";
+            }
+            else if (argument.Value.Name is { } name && text.Names.Contains(name))
+            {
+                problem = "shows " + argument.What + ", which {" + name + "} shows too";
+            }
+            else
+            {
+                continue;
+            }
+
+            diagnostics.Add(DiagnosticInfo.At(Diagnostics.NumberWithoutArgument, filePath, usage.Line, usage.Column, hole, text.Where, problem, GetNumberAdvice(text)));
+        }
+    }
+
+    private static string GetNumberAdvice(TextUsage text)
+    {
+        if (text.Kind != ExtensionKind.Plural || text.Usage.Count is not { } count || IsArgumentName(count))
+        {
+            return "add an argument with its number, or name it";
+        }
+
+        return "the count is {0} only in a plural without arguments and names, so "
+            + (GetCountName(text) is { } name ? "write {" + name + "} for it" : "write {Count} for it, with Count={sgt:Arg Count, ...}")
+            + ", and name the other holes";
+    }
+
+    private static bool IsArgumentName(XamlValue count)
+    {
+        return count.Kind == XamlValueKind.Literal && BindingPathName.IsIdentifier(count.Raw.Trim());
+    }
+
+    private static string? GetCountName(TextUsage text)
+    {
+        return text.Usage.Count is { } count && (count.IsBinding || count.Kind == XamlValueKind.Arg) ? count.Name : null;
+    }
+
+    private static string DescribeWithoutName(XamlValue value, string number)
+    {
+        return value.HasUnknownName
+            ? "the build cannot check which hole it fills; write the name as a text, as in {sgt:Arg Placeholder, ...}"
+            : "it fills only the hole {" + number + "}, and a named hole without its argument stays visible, so name it with {sgt:Arg Placeholder, ...}";
+    }
+
+    /// <summary>
+    /// Determines whether an argument fills the hole with its number, which an sgt:Arg named by that number takes from it.
+    /// </summary>
+    private static bool FillsByNumber(TextUsage text, XamlArgument argument)
+    {
+        return text.Names.Any(x => IsNumber(x, argument.Index) && text.Usage.Arguments.All(y => y.Value.Name != x));
+    }
+
+    private static bool IsNumber(string name, int number)
+    {
+        return NamedHoles.TryParseIndex(name, out var index) && index == number;
     }
 }

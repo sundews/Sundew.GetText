@@ -17,8 +17,8 @@ using Sundew.GetText.Generator.Model;
 /// <param name="ReportDiagnostics">Whether the diagnostics are reported (not in WPF's temporary pass).</param>
 /// <param name="Files">The number of XAML files.</param>
 /// <param name="Usages">The number of {sgt:Localize} and {sgt:Plural} usages.</param>
-/// <param name="EmitLocalize">Whether the library's own Localize is emitted (decision 25).</param>
-/// <param name="EmitPlural">Whether the library's own Plural is emitted (decision 25).</param>
+/// <param name="EmitLocalize">Whether the library's own Localize is emitted.</param>
+/// <param name="EmitPlural">Whether the library's own Plural is emitted.</param>
 /// <param name="EmitApplicationDomain">Whether the application's domain is set by a module initializer.</param>
 internal sealed record XamlGenerationResult(
     XamlProjectFacts Facts,

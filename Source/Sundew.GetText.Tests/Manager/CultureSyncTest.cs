@@ -13,7 +13,7 @@ using Sundew.GetText.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// <see cref="LocalizationManager.SynchronizeUICulture"/> (decision 3): off by default; on, it sets the UI cultures, which are process-wide state.
+/// <see cref="LocalizationManager.SynchronizeUICulture"/> is off by default; on, it sets the UI cultures, which are process-wide state.
 /// </summary>
 [NotInParallel("ProcessWideState")]
 public class CultureSyncTest

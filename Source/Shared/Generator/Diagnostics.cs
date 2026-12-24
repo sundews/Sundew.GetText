@@ -38,7 +38,7 @@ internal static class Diagnostics
         Category,
         DiagnosticSeverity.Error,
         isEnabledByDefault: true,
-        description: "A named hole is filled by the argument with its name: the last segment of a binding path, or the Name of an sgt:Arg. Without one, the hole shows raw.");
+        description: "A named hole is filled by the argument with its name: the last segment of a binding path, or the Placeholder of an sgt:Arg. Without one, the hole shows raw.");
 
     /// <summary>SGT3003: an argument's name is not in the text.</summary>
     public static readonly DiagnosticDescriptor ArgumentNotInText = new DiagnosticDescriptor(
@@ -54,7 +54,7 @@ internal static class Diagnostics
     public static readonly DiagnosticDescriptor SameDerivedName = new DiagnosticDescriptor(
         "SGT3004",
         "Two arguments derive the same name",
-        "{0} and {1} both derive the name '{2}' in {3}; name one with {{sgt:Arg Name, {{Binding ...}}}}",
+        "{0} and {1} both derive the name '{2}' in {3}; name one with {{sgt:Arg Placeholder, {{Binding ...}}}}",
         Category,
         DiagnosticSeverity.Error,
         isEnabledByDefault: true,
@@ -73,11 +73,11 @@ internal static class Diagnostics
     public static readonly DiagnosticDescriptor ArgumentWithoutName = new DiagnosticDescriptor(
         "SGT3006",
         "Argument has no name",
-        "No name for {0} in {1}: {2}; it fills the hole at its position, and translators see the name of that hole, so name it with {{sgt:Arg Name, ...}}",
+        "No name for {0} in {1}: {2}; {3}",
         Category,
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true,
-        description: "The name of an argument is the last segment of its binding path. A binding without a path, an ElementName binding without a path, an indexer, a function call, a negation, a literal and x:Static give none; the argument then fills the hole at its own position.");
+        description: "The name of an argument is the last segment of its binding path. A binding without a path, an ElementName binding without a path, an indexer, a function call, a negation, a literal and x:Static give none. Such an argument has only its number: it fills {0}, {1} and so on, where translators see a number instead of a name, and never a named hole. An sgt:Arg whose Placeholder is a markup extension is named at run time only, so the build cannot check it.");
 
     /// <summary>SGT3008: a markup extension could not be parsed.</summary>
     public static readonly DiagnosticDescriptor InvalidMarkup = new DiagnosticDescriptor(
@@ -88,7 +88,7 @@ internal static class Diagnostics
         DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
-    /// <summary>SGT3010: {sgt:Localize} in library XAML (decision 25).</summary>
+    /// <summary>SGT3010: {sgt:Localize} in library XAML.</summary>
     public static readonly DiagnosticDescriptor ApplicationExtensionInLibrary = new DiagnosticDescriptor(
         "SGT3010",
         "Application extension in library XAML",
@@ -96,7 +96,7 @@ internal static class Diagnostics
         Category,
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true,
-        description: "Each library with XAML gets a generated Localize and Plural in its root namespace that translate in the library's own catalog domain (decision 25).");
+        description: "Each library with XAML gets a generated Localize and Plural in its root namespace that translate in the library's own catalog domain.");
 
     /// <summary>SGT3011: a plural has no count.</summary>
     public static readonly DiagnosticDescriptor PluralWithoutCount = new DiagnosticDescriptor(
@@ -112,7 +112,7 @@ internal static class Diagnostics
     public static readonly DiagnosticDescriptor ExtensionNameTaken = new DiagnosticDescriptor(
         "SGT3013",
         "Generated extension name taken",
-        "'{0}' already exists, so no per-library {{l:{1}}} is generated; library XAML must set Domain= (decision 25)",
+        "'{0}' already exists, so no per-library {{l:{1}}} is generated; library XAML must set Domain=",
         Category,
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true);
@@ -151,11 +151,11 @@ internal static class Diagnostics
     public static readonly DiagnosticDescriptor MultiBindingWithoutName = new DiagnosticDescriptor(
         "SGT3202",
         "MultiBinding argument has no name",
-        "No name for {0} in {1}: a {2} has no path; it fills the hole at its position, so name it with {{sgt:Arg Name, ...}} or <sgt:Arg Name=\"...\">",
+        "No name for {0} in {1}: a {2} has no path; it fills only the hole {{{3}}}, and a named hole without its argument stays visible, so name it with <sgt:Arg Placeholder=\"...\">",
         Category,
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true,
-        description: "The name of an argument is the last segment of its binding path; a MultiBinding or PriorityBinding has none.");
+        description: "The name of an argument is the last segment of its binding path; a MultiBinding or PriorityBinding has none. Such an argument has only its number: it fills {0}, {1} and so on, and never a named hole.");
 
     /// <summary>SGT3301: a ReflectionBinding value in a NativeAOT project.</summary>
     public static readonly DiagnosticDescriptor ReflectionBindingUnderAot = new DiagnosticDescriptor(
@@ -171,11 +171,11 @@ internal static class Diagnostics
     public static readonly DiagnosticDescriptor PathOnLocalizedSource = new DiagnosticDescriptor(
         "SGT3302",
         "Binding path on a translation source",
-        "The compiled binding with Source={{{0} ...}} names a path, which Avalonia resolves against System.Object and fails to compile; leave the path out (the extension binds Value), or add DataType=core:ILocalized with xmlns:core=\"using:Sundew.GetText\"",
+        "The compiled binding with Source={{{0} ...}} names a path, which Avalonia resolves against System.Object and fails to compile; leave the path out (the extension binds Text), or add DataType=core:ILocalized with xmlns:core=\"using:Sundew.GetText\"",
         Category,
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true,
-        description: "Decision 20: {Binding Source={sgt:Localize ...}} without a path binds the live translation's Value. A compiled binding resolves a written path against the extension's return type, which is object. The sgt namespace maps only the extensions' assembly, so the core's ILocalized, which every translation the extension returns implements, needs a prefix of its own.");
+        description: "{Binding Source={sgt:Localize ...}} without a path binds the live translation's Text. A compiled binding resolves a written path against the extension's return type, which is object. The sgt namespace maps only the extensions' assembly, so the core's ILocalized, which every translation the extension returns implements, needs a prefix of its own.");
 
     /// <summary>SGT3016: a bound value on an sgt:Localize that is the Source of a binding.</summary>
     public static readonly DiagnosticDescriptor BoundValueOnLocalizedSource = new DiagnosticDescriptor(
@@ -185,7 +185,7 @@ internal static class Diagnostics
         Category,
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true,
-        description: "Decision 20: {Binding Source={sgt:Localize ...}} gives the binding a live translation. Constant arguments, a constant Value and a constant Count are formatted into it and follow the language; a bound one is not, because nothing binds it.");
+        description: "{Binding Source={sgt:Localize ...}} gives the binding a live translation. Constant arguments, a constant Value and a constant Count are formatted into it and follow the language; a bound one is not, because nothing binds it.");
 
     /// <summary>SGT3017: a translation source in a binding that writes back.</summary>
     public static readonly DiagnosticDescriptor WritingBindingOnLocalizedSource = new DiagnosticDescriptor(
@@ -195,7 +195,7 @@ internal static class Diagnostics
         Category,
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true,
-        description: "Decision 20: a translation is read only, so a binding with Source={sgt:Localize ...} is one way. The extension makes a Default mode OneWay, and also a TwoWay or OneWayToSource mode written before Source; a mode written after Source is set when the extension has run.");
+        description: "A translation is read only, so a binding with Source={sgt:Localize ...} is one way. The extension makes a Default mode OneWay, and also a TwoWay or OneWayToSource mode written before Source; a mode written after Source is set when the extension has run.");
 
     /// <summary>SGT3018: a plural's NullText has braces, which it shows as written.</summary>
     public static readonly DiagnosticDescriptor BracesInNullText = new DiagnosticDescriptor(
@@ -207,11 +207,82 @@ internal static class Diagnostics
         isEnabledByDefault: true,
         description: "A plural shows its NullText while its count is not set, not bound yet, null or not a whole number. The NullText is looked up as a plain msgid with the plural's Domain and Context and is not formatted, so a hole such as {0} or {Count} would show raw and {{ would show doubled.");
 
+    /// <summary>SGT3019: a Converter or ConverterParameter on a plural.</summary>
+    public static readonly DiagnosticDescriptor ConverterOnPlural = new DiagnosticDescriptor(
+        "SGT3019",
+        "Converter on a plural",
+        "{0} takes no {1}: a plural is counted by a number, so convert the count in its binding instead ({2})",
+        Category,
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true,
+        description: "Only {sgt:Localize} has a Converter, which maps its Value to the text to translate. A plural has no Value, and its count must be a whole number, so a converter for the count belongs in the binding of the count. The plural's texts are still extracted.");
+
+    /// <summary>SGT3020: a Converter that is never called, because there is no Value or the text does not show it.</summary>
+    public static readonly DiagnosticDescriptor ConverterWithoutValue = new DiagnosticDescriptor(
+        "SGT3020",
+        "Converter that is never called",
+        "{0} has a Converter, but {1}, so the converter is never called; {2}",
+        Category,
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true,
+        description: "The Converter of {sgt:Localize} maps its Value to the text to translate, and it is called only while the Value is set and shown: when the extension has no text, or when {0} of its text takes the Value because no argument 0 is set. Otherwise the extension shows its text, or nothing, as if it had no converter.");
+
+    /// <summary>SGT3021: a ConverterParameter without a Converter.</summary>
+    public static readonly DiagnosticDescriptor ConverterParameterWithoutConverter = new DiagnosticDescriptor(
+        "SGT3021",
+        "ConverterParameter without a Converter",
+        "{0} has a ConverterParameter but no Converter, so the parameter is ignored",
+        Category,
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true,
+        description: "The ConverterParameter of {sgt:Localize} is passed to its Converter, so without a Converter nothing reads it.");
+
+    /// <summary>SGT3022: a Converter or ConverterParameter that is not an object the extension can use.</summary>
+    public static readonly DiagnosticDescriptor ConverterNotAnObject = new DiagnosticDescriptor(
+        "SGT3022",
+        "Converter that is not a converter object",
+        "{0}={1} of {2} is {3}; write {{StaticResource ...}} or {{x:Static ...}}",
+        Category,
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true,
+        description: "The Converter and ConverterParameter of {sgt:Localize} are plain properties of the extension, not bound like its Value: a binding there is not evaluated, and a text is not a converter. On WPF a binding or a {DynamicResource} there makes the XAML fail when it loads. A converter is a resource or a static object, which the extension calls with its Value.");
+
+    /// <summary>SGT3023: a target that cannot be bound, so its text is translated once.</summary>
+    public static readonly DiagnosticDescriptor TranslatedOnce = new DiagnosticDescriptor(
+        "SGT3023",
+        "Text does not follow the language",
+        "{{{0}}} on {1} is translated once, when the XAML is loaded, and does not follow a change of the language: {1} is {2}, so it cannot be bound",
+        Category,
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true,
+        description: "A translation follows the language through a binding, so its target must be a property that can be bound: a dependency property on WPF, an AvaloniaProperty on Avalonia. The FallbackValue, TargetNullValue, StringFormat and ConverterParameter of a binding, and the Value of a WPF trigger or Condition, are not. Set a property that can be bound, declare the property of your own control as one, or compare a trigger with a value that is not translated. Suppress the warning where once is enough.");
+
+    /// <summary>SGT3024: a numbered hole of a named text that is not at its own number.</summary>
+    public static readonly DiagnosticDescriptor MisplacedNumber = new DiagnosticDescriptor(
+        "SGT3024",
+        "Numbered hole out of place in a named text",
+        "{0} is shown as written, with its holes unfilled: {{{1}}} is hole {2} of the text, counted from 0; name it, or give it that number for an argument without a name",
+        Category,
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true,
+        description: "A text may mix numbered and named holes only when each number is the hole's place among the different holes, counted from 0, those of a plural's PluralText first: '{0} by {Author}' is filled, '{Title} by {0}' is not, because its arguments would be ambiguous. Name every hole instead, and name an argument without a name with sgt:Arg.");
+
+    /// <summary>SGT3025: a numbered hole without an argument of its own.</summary>
+    public static readonly DiagnosticDescriptor NumberWithoutArgument = new DiagnosticDescriptor(
+        "SGT3025",
+        "Numbered hole without an argument of its own",
+        "{{{0}}} in {1} {2}; {3}",
+        Category,
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true,
+        description: "A numbered hole takes the argument with its number, counted from 0, or the Value for {0}. Without one it shows nothing, and when that argument also has the name of another hole, both show the same value. The count of a plural is {0} only when the plural has no arguments and no named holes; otherwise name its hole.");
+
     private static readonly Dictionary<string, DiagnosticDescriptor> ById = new[]
     {
         InvalidXaml, NameWithoutArgument, ArgumentNotInText, SameDerivedName, SameName, ArgumentWithoutName, InvalidMarkup, ApplicationExtensionInLibrary,
         PluralWithoutCount, ExtensionNameTaken, DifferentFormats, PythonFormat, StaticOnBindingProperty, MultiBindingWithoutName, ReflectionBindingUnderAot,
-        PathOnLocalizedSource, BoundValueOnLocalizedSource, WritingBindingOnLocalizedSource, BracesInNullText,
+        PathOnLocalizedSource, BoundValueOnLocalizedSource, WritingBindingOnLocalizedSource, BracesInNullText, ConverterOnPlural, ConverterWithoutValue,
+        ConverterParameterWithoutConverter, ConverterNotAnObject, TranslatedOnce, MisplacedNumber, NumberWithoutArgument,
     }.ToDictionary(x => x.Id);
 
     /// <summary>

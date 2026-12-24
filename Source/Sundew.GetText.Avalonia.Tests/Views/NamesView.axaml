@@ -1,0 +1,38 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sgt="https://github.com/sundews/Sundew.GetText"
+             xmlns:core="using:Sundew.GetText"
+             xmlns:local="using:Sundew.GetText.Avalonia.Tests.Infrastructure"
+             x:Class="Sundew.GetText.Avalonia.Tests.Views.NamesView"
+             x:DataType="local:ViewModel">
+  <!-- The names that compiled bindings give their arguments. Paths that end in an indexer or an attached property are not here: the build
+       reports them as arguments without a name, and Avalonia compiles them to a property (Item, Tip) that the run time cannot tell apart. -->
+  <StackPanel>
+    <TextBox Name="Box" />
+    <TextBlock Name="OfTask" Text="{sgt:Localize '{}Reading {Title}', {Binding Title^}}" />
+    <TextBlock Name="OfObservable" Text="{sgt:Localize '{}{Progress} percent read', {Binding Progress^}}" />
+    <TextBlock Name="AfterTask" Text="{sgt:Localize '{}{Total} pages in all', {Binding Later^.Total}}" />
+    <TextBlock Name="Counted" Text="{sgt:Plural '{}{Progress} page read', '{}{Progress} pages read', Count={Binding Progress^}}" />
+    <TextBlock Name="CountedByArg" Text="{sgt:Plural '{}{Pages} page to go', '{}{Pages} pages to go', Count={sgt:Arg Pages, {Binding Progress^}}}" />
+    <TextBlock Name="OfLiveText" Text="{sgt:Localize '{}{Text} is open', {Binding Text, Source={sgt:Localize Carol}, DataType=core:ILocalized}}" />
+    <StackPanel Name="Probes">
+      <local:PathProbe Binding="{Binding Done}" Written="Done" />
+      <local:PathProbe Binding="{Binding Sub.Total}" Written="Sub.Total" />
+      <local:PathProbe Binding="{Binding Title^}" Written="Title^" />
+      <local:PathProbe Binding="{Binding Progress^}" Written="Progress^" />
+      <local:PathProbe Binding="{Binding Later^.Total}" Written="Later^.Total" />
+      <local:PathProbe Binding="{Binding Later^.Later^.Done}" Written="Later^.Later^.Done" />
+      <local:PathProbe Binding="{Binding Pages^}" Written="Pages^" />
+      <local:PathProbe Binding="{Binding Pages^.Count}" Written="Pages^.Count" />
+      <local:PathProbe Binding="{Binding !IsDone}" Written="!IsDone" />
+      <local:PathProbe Binding="{Binding !!IsDone}" Written="!!IsDone" />
+      <local:PathProbe Binding="{Binding !Later^.IsDone}" Written="!Later^.IsDone" />
+      <local:PathProbe Binding="{Binding Rows[0].Name}" Written="Rows[0].Name" />
+      <local:PathProbe Binding="{Binding #Box.Text}" Written="#Box.Text" />
+      <local:PathProbe Binding="{Binding $parent[UserControl].Tag}" Written="$parent[UserControl].Tag" />
+      <local:PathProbe Binding="{Binding $self.Tag}" Written="$self.Tag" />
+      <local:PathProbe Binding="{Binding ((local:ViewModel)Sub).Done}" Written="((local:ViewModel)Sub).Done" />
+      <local:PathProbe Binding="{Binding .}" Written="." />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

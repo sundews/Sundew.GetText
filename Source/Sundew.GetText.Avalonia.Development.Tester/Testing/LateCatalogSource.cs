@@ -8,6 +8,7 @@
 namespace Sundew.GetText.Avalonia.Development.Tester.Testing;
 
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 
 /// <summary>
@@ -29,4 +30,6 @@ public sealed class LateCatalogSource : ICatalogSource
         catalog.Translations.Add("{UserName} is late", new[] { "{UserName} er sent på den" });
         return catalog;
     }
+
+    public IReadOnlyCollection<string> GetCultureNames(string domain) => new[] { "da" };
 }

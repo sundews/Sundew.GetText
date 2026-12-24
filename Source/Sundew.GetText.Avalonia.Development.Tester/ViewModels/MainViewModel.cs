@@ -28,9 +28,17 @@ public sealed class MainViewModel : Observable, ILibraryModel, IRawModel
     private bool isBusy = true;
     private int? nullableCount;
     private DateTime date = FirstDate;
+    private LocalizedFormat signedIn;
+    private LiveJob job;
+
+    public MainViewModel()
+    {
+        this.signedIn = this.FirstSignedIn;
+        this.job = this.FirstJob;
+    }
 
     /// <summary>
-    /// Gets the first value of <see cref="Date"/>, which F8 formats ({1:d}); a Saturday, as dates in this repository are.
+    /// Gets the first value of <see cref="Date"/>, which F8 formats ({1:d}).
     /// </summary>
     public static DateTime FirstDate { get; } = new DateTime(2000, 1, 1);
 
@@ -102,9 +110,43 @@ public sealed class MainViewModel : Observable, ILibraryModel, IRawModel
         set => this.Set(ref this.date, value);
     }
 
+    /// <summary>
+    /// Gets or sets a live text that is bound as a Value (FL): its value changes by index.
+    /// </summary>
+    public LocalizedFormat SignedIn
+    {
+        get => this.signedIn;
+        set => this.Set(ref this.signedIn, value);
+    }
+
+    /// <summary>
+    /// Gets or sets a job whose live progress a converter returns (FL).
+    /// </summary>
+    public LiveJob Job
+    {
+        get => this.job;
+        set => this.Set(ref this.job, value);
+    }
+
     public SubModel Sub { get; } = new SubModel();
 
     public ObservableCollection<Row> Rows { get; } = new ObservableCollection<Row> { new Row("Alpha"), new Row("Beta") };
+
+    private LocalizedFormat FirstSignedIn { get; } = CreateSignedIn("Carol");
+
+    private LiveJob FirstJob { get; } = new LiveJob(2);
+
+    /// <summary>
+    /// Creates a live 'Signed in as {0}' for a user.
+    /// </summary>
+    /// <param name="user">The user.</param>
+    /// <returns>The live text.</returns>
+    public static LocalizedFormat CreateSignedIn(string user)
+    {
+        var signedIn = LocalizationManager.Current.Format(Domain, "Signed in as {0}");
+        signedIn[0] = user;
+        return signedIn;
+    }
 
     public void ChangeValues()
     {
@@ -119,6 +161,8 @@ public sealed class MainViewModel : Observable, ILibraryModel, IRawModel
         this.IsBusy = false;
         this.Date = FirstDate.AddDays(7);
         this.Rows.Add(new Row("Gamma"));
+        this.SignedIn[0] = "Dave";
+        this.Job.Progress.Count = 5;
     }
 
     public void Reset()
@@ -138,5 +182,10 @@ public sealed class MainViewModel : Observable, ILibraryModel, IRawModel
         {
             this.Rows.RemoveAt(this.Rows.Count - 1);
         }
+
+        this.SignedIn = this.FirstSignedIn;
+        this.FirstSignedIn[0] = "Carol";
+        this.Job = this.FirstJob;
+        this.FirstJob.Progress.Count = 2;
     }
 }

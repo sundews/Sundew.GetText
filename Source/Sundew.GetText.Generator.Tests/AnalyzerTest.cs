@@ -18,8 +18,8 @@ using Sundew.GetText.Generator.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// The analyzer rules SGT0001 to SGT0011 (design 4): one or more positive and negative cases per rule; SGT0004, SGT0005, SGT0008 and
-/// SGT0009 read the compiler's texts and apply the runtime's msgid rule (decision 3, named msgids).
+/// The analyzer rules SGT0001 to SGT0011: one or more positive and negative cases per rule; SGT0004, SGT0005, SGT0008 and
+/// SGT0009 read the compiler's texts and apply the runtime's msgid rule.
 /// </summary>
 public class AnalyzerTest
 {
@@ -253,7 +253,7 @@ public class AnalyzerTest
     [Arguments("long n", "dynamic d = 9; return LN($\"{this.n} file\", $\"{d,5:N0} {this.n} files\", n);", "SGT0004", "'n' is written like the hole {this.n} but refers to another value (the parameter 'n', not the field 'Holder.n')")]
     public async Task Analyze_When_HolesJoinedByNameBindDifferentValues_Then_TheyAreReported(string parameters, string body, string id, string expectedPart)
     {
-        // The user's decisions C and D: the runtime joins holes, and the count, by name; the analyzer checks that they bind the same value.
+        // The runtime joins holes, and the count, by name; the analyzer checks that they bind the same value.
         var diagnostics = await AnalyzeAsync(MemberTemplate.Replace("PARAMETERS", parameters).Replace("BODY", body));
 
         diagnostics.Select(x => x.Id).Should().Equal(id);
@@ -351,7 +351,7 @@ public class AnalyzerTest
     [Arguments("return manager.ParticularPlural(\"Domain\", \"Disk\", \"One file\", \"{0} files\", n);", "")]
     public async Task Analyze_When_TheCountTextIsWritten_Then_Sgt0011(string body, string expected)
     {
-        // The user's decision of 2026-12-15: the count text is the compiler's; writing it, null included, is wrong use.
+        // The count text is the compiler's; writing it, null included, is wrong use.
         var diagnostics = await AnalyzeAsync(Template.Replace("BODY", body));
 
         diagnostics.Select(x => x.Id).Should().Equal(expected.Length == 0 ? [] : expected.Split(','));

@@ -15,8 +15,8 @@ using System.Windows.Markup;
 using Sundew.GetText.Internal;
 
 /// <summary>
-/// {sgt:Plural}: a text and its plural, chosen by a count in the language of <see cref="LocalizationManager.Default"/>, which follows a
-/// language change live.
+/// {sgt:Plural}: a text and its plural, chosen by a count in the language of <see cref="LocalizationManager.Current"/> when the XAML is
+/// loaded, which follows a language change live.
 /// </summary>
 /// <remarks>
 /// The count is <see cref="Count"/>: a binding, a number, or the name of an argument (<c>Count=Total</c>). A plural without one is counted
@@ -24,11 +24,13 @@ using Sundew.GetText.Internal;
 /// bound yet, null or not a whole number, the plural shows nothing, as a binding to null does, or its <see cref="NullText"/>.
 /// </remarks>
 [ContentProperty(nameof(Arguments))]
-[MarkupExtensionReturnType(typeof(object))]
 public class PluralExtension : MarkupExtension
 {
     private readonly object?[] positional;
     private readonly BindingBase?[] properties = new BindingBase?[ArgumentInput.ArgumentCount];
+
+    // No MarkupExtensionReturnType: the result depends on the target. The Visual Studio XAML editor reports object as an error in the
+    // content of sgt:Localize and sgt:Plural, and BindingBase as one on a property such as TextBlock.Text.
 
     /// <summary>
     /// Initializes a new instance of the <see cref="PluralExtension"/> class.
@@ -233,7 +235,8 @@ public class PluralExtension : MarkupExtension
     public Collection<BindingBase> Arguments { get; } = new Collection<BindingBase>();
 
     /// <summary>
-    /// Gets the catalog domain of a library's generated <c>Plural</c> (decision 25), or <see langword="null"/>.
+    /// Gets the catalog domain of the library whose XAML uses the extension: the <c>Plural</c> class the generator adds to a library
+    /// (<c>{l:Plural}</c>) returns it; <see langword="null"/> for <c>{sgt:Plural}</c>.
     /// </summary>
     protected virtual string? AssemblyDomain => null;
 

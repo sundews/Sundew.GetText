@@ -8,42 +8,81 @@
 namespace Sundew.GetText.Tests.Plural;
 
 using System;
-using System.Globalization;
+using System.Linq;
 using AwesomeAssertions;
 using Sundew.GetText.Plural;
-using Sundew.GetText.Tests.Plural.Ast;
 using TUnit.Core;
 
 /// <summary>
-/// <see cref="PluralRules"/>: the data and expected values of <see cref="AstTokenParserTest"/> through the new formula paths (decision 14), caching and registration.
+/// <see cref="PluralRules"/>: the values of formulas, caching and registration.
 /// </summary>
 public class PluralRulesTest
 {
     [Test]
-    public void FromFormula_When_GivenTheBasicExpressionsOfAstTokenParserTest_Then_TheValuesAreTheSame()
+    [Arguments("2 + 3", 5)]
+    [Arguments("3 - 2", 1)]
+    [Arguments("2 * 3", 6)]
+    [Arguments("6 / 3", 2)]
+    [Arguments("7 / 4", 1)]
+    [Arguments("7 % 4", 3)]
+    [Arguments("!0", 1)]
+    [Arguments("!1", 0)]
+    [Arguments("!1", 0)]
+    [Arguments("5 == 5", 1)]
+    [Arguments("5 == 4", 0)]
+    [Arguments("5 != 5", 0)]
+    [Arguments("5 != 4", 1)]
+    [Arguments("5 > 4", 1)]
+    [Arguments("5 > 5", 0)]
+    [Arguments("5 >= 5", 1)]
+    [Arguments("5 >= 6", 0)]
+    [Arguments("5 < 6", 1)]
+    [Arguments("5 < 5", 0)]
+    [Arguments("5 <= 5", 1)]
+    [Arguments("5 <= 4", 0)]
+    [Arguments("1 && 1", 1)]
+    [Arguments("1 && 0", 0)]
+    [Arguments("1 || 0", 1)]
+    [Arguments("0 || 0", 0)]
+    [Arguments("n", 0)]
+    public void FromFormula_When_GivenABasicExpression_Then_ItHasItsValueInC(string formula, int expected)
     {
-        foreach (object[] mapping in AstTokenParserTest.GetParseRulesTestData())
-        {
-            var rule = PluralRules.FromFormula(100, (string)mapping[1]);
-
-            rule.Evaluate(0).Should().Be((int)mapping[2], (string)mapping[0]);
-        }
+        PluralRules.FromFormula(100, formula).Evaluate(0).Should().Be(expected);
     }
 
     [Test]
-    public void FromFormula_When_GivenTheCompleteRulesOfAstTokenParserTest_Then_TheFormsAreTheSame()
+    [Arguments(
+        "n != 1",
+        "10111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111")]
+    [Arguments(
+        "n>1",
+        "00111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111")]
+    [Arguments(
+        "n==1 ? 0 : n==2 ? 1 : 2",
+        "20122222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222")]
+    [Arguments(
+        "n==1 ? 0 : (n==0 || (n%100 > 0 && n%100 < 20)) ? 1 : 2",
+        "10111111111111111111222222222222222222222222222222222222222222222222222222222222222222222222222222222111111111111111111122222222222222222222222222222222222222222222222222222222222222222222222222222222")]
+    [Arguments(
+        "n%10==1 && n%100!=11 ? 0 : n%10>=2 && (n%100<10 || n%100>=20) ? 1 : 2",
+        "20111111112222222222201111111120111111112011111111201111111120111111112011111111201111111120111111112011111111222222222220111111112011111111201111111120111111112011111111201111111120111111112011111111")]
+    [Arguments(
+        "n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2",
+        "20111222222222222222201112222220111222222011122222201112222220111222222011122222201112222220111222222011122222222222222220111222222011122222201112222220111222222011122222201112222220111222222011122222")]
+    [Arguments(
+        "n%100/10==1 ? 2 : n%10==1 ? 0 : (n+9)%10>3 ? 2 : 1",
+        "20111222222222222222201112222220111222222011122222201112222220111222222011122222201112222220111222222011122222222222222220111222222011122222201112222220111222222011122222201112222220111222222011122222")]
+    [Arguments(
+        "n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2",
+        "20111222222222222222221112222222111222222211122222221112222222111222222211122222221112222222111222222211122222222222222222111222222211122222221112222222111222222211122222221112222222111222222211122222")]
+    [Arguments(
+        "n%100==1 ? 0 : n%100==2 ? 1 : n%100==3 || n%100==4 ? 2 : 3",
+        "30122333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333012233333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333")]
+    public void FromFormula_When_GivenAFormulaOfGnuGettextsTests_Then_TheFormsOf0To199AreGnuGettexts(string formula, string expected)
     {
-        foreach (object[] mapping in AstTokenParserTest.GetParseCompleteRulesTestData())
-        {
-            var rule = PluralRules.FromFormula(100, (string)mapping[0]);
-            var expectedSequence = (string)mapping[1];
+        var rule = PluralRules.FromFormula(100, formula);
 
-            for (int i = 0; i < 200; i++)
-            {
-                var expected = int.Parse(expectedSequence[i].ToString(), NumberStyles.None, CultureInfo.InvariantCulture);
-                rule.Evaluate(i).Should().Be(expected, (string)mapping[0]);
-            }
-        }
+        string.Concat(Enumerable.Range(0, expected.Length).Select(x => rule.Evaluate(x))).Should().Be(expected);
     }
 
     [Test]
@@ -109,9 +148,9 @@ public class PluralRulesTest
     [Test]
     public void FromFormula_When_TheFormulaNestsTooDeeply_Then_FormatExceptionIsThrownInsteadOfAStackOverflow()
     {
-        var nested = new string('(', 100000) + "n" + string.Concat(System.Linq.Enumerable.Repeat("+n)", 100000));
+        var nested = new string('(', 100000) + "n" + string.Concat(Enumerable.Repeat("+n)", 100000));
         var negated = new string('!', 100000) + "n";
-        var chained = string.Concat(System.Linq.Enumerable.Repeat("n+", 100000)) + "n";
+        var chained = string.Concat(Enumerable.Repeat("n+", 100000)) + "n";
 
         foreach (var formula in new[] { nested, negated, chained })
         {

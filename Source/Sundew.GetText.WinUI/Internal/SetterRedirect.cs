@@ -10,7 +10,7 @@ namespace Sundew.GetText.Internal;
 using Microsoft.UI.Xaml;
 
 /// <summary>
-/// The value of a Style Setter whose property {sgt:Localize} redirected to a slot (decision 20): what the slot's callback needs to keep the
+/// The value of a Style Setter whose property {sgt:Localize} redirected to a slot: what the slot's callback needs to keep the
 /// original property of each styled element live.
 /// </summary>
 internal sealed class SetterRedirect

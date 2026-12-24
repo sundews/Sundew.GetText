@@ -14,7 +14,7 @@ using Sundew.GetText.Avalonia.Generator.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// Decision 25: a library's own {l:Localize} and {l:Plural} in its catalog domain, and the application's domain.
+/// A library's own {l:Localize} and {l:Plural} in its catalog domain, and the application's domain.
 /// </summary>
 public class ExtensionsTest
 {

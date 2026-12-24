@@ -8,7 +8,7 @@
 namespace Sundew.GetText.Extractor.Gettext;
 
 /// <summary>
-/// The syntax of a <c>python-brace-format</c> string as <c>msgfmt -c</c> of GNU gettext 1.0 reads it (probed: <c>wf-sgx/fix/probe</c>), so
+/// The syntax of a <c>python-brace-format</c> string as <c>msgfmt -c</c> of GNU gettext 1.0 reads it (found by probing it), so
 /// <c>sgx import</c> does not take a translation that the next <c>sgx compile</c> rejects: a field name (<c>[A-Za-z0-9_]</c>, digits alone or
 /// a name), then <c>.name</c> and <c>[key]</c> parts, then an optional format specifier: one nested <c>{name}</c>, or
 /// <c>[[fill]align][sign][#][0][width][.precision][type]</c> with a type of <c>bcdoxXneEfFgG%</c>. No conversion (<c>!r</c>); <c>{{</c> and

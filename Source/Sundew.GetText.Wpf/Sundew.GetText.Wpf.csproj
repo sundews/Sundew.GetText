@@ -5,7 +5,7 @@
     <UseWPF>true</UseWPF>
     <!-- The XAML types live in Sundew.GetText, mapped to xmlns:sgt="https://github.com/sundews/Sundew.GetText". -->
     <RootNamespace>Sundew.GetText</RootNamespace>
-    <!-- WPF cannot be trimmed or compiled with NativeAOT (NETSDK1168), so this package does not claim AOT compatibility (decision 16). -->
+    <!-- WPF cannot be trimmed or compiled with NativeAOT (NETSDK1168), so this package does not claim AOT compatibility. -->
     <Description>WPF markup extensions of Sundew.GetText: {sgt:Localize} and {sgt:Plural} that follow a language change live, with bound values, enums and named arguments from binding paths. Not trimming or NativeAOT compatible, because WPF is not (NETSDK1168).</Description>
     <AssemblyTitle>Sundew.GetText.Wpf</AssemblyTitle>
     <PackageId>Sundew.GetText.Wpf</PackageId>

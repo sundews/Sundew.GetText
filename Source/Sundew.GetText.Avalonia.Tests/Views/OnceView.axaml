@@ -1,0 +1,46 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sgt="https://github.com/sundews/Sundew.GetText"
+             xmlns:local="using:Sundew.GetText.Avalonia.Tests.Infrastructure"
+             x:Class="Sundew.GetText.Avalonia.Tests.Views.OnceView"
+             x:DataType="local:ViewModel">
+  <!-- The Caption of the card and the plain values of the bindings are translated once (SGT3023, suppressed in the project); the Header, the
+       Note, the child of the MultiBinding and the texts that OnPlatform and OnFormFactor select are live. -->
+  <StackPanel>
+    <local:PlainCard Name="Attributes" Caption="{sgt:Localize Open}" Header="{sgt:Localize Open}" Note="{sgt:Localize Open}" />
+    <local:PlainCard Name="Elements">
+      <local:PlainCard.Caption>
+        <sgt:Localize Text="Open" />
+      </local:PlainCard.Caption>
+    </local:PlainCard>
+    <TextBlock Name="NullValue" Text="{Binding Amount, TargetNullValue={sgt:Localize Open}}" />
+    <TextBlock Name="Fallback" Text="{ReflectionBinding Missing, FallbackValue={sgt:Localize Open}}" />
+    <TextBlock Name="Format" Text="{Binding FileCount, StringFormat={sgt:Localize Open}}" />
+    <TextBlock Name="MultiFormat">
+      <TextBlock.Text>
+        <MultiBinding StringFormat="{sgt:Localize Open}">
+          <Binding Path="FileCount" />
+        </MultiBinding>
+      </TextBlock.Text>
+    </TextBlock>
+    <TextBlock Name="MultiChild">
+      <TextBlock.Text>
+        <MultiBinding StringFormat="{}{0}!">
+          <sgt:Localize Text="Open" />
+        </MultiBinding>
+      </TextBlock.Text>
+    </TextBlock>
+    <TextBlock Name="Platform" Text="{OnPlatform Default={sgt:Localize Open}}" />
+    <TextBlock Name="FormFactor" Text="{OnFormFactor Default={sgt:Localize Open}}" />
+    <TextBlock Name="PlatformElement">
+      <TextBlock.Text>
+        <OnPlatform>
+          <On Options="Default">
+            <sgt:Localize Text="Open" />
+          </On>
+        </OnPlatform>
+      </TextBlock.Text>
+    </TextBlock>
+    <local:PlainCard Name="PlatformCaption" Caption="{OnPlatform Default={sgt:Localize Open}}" />
+  </StackPanel>
+</UserControl>

@@ -9,96 +9,85 @@ namespace Sundew.GetText.Internal;
 
 using System;
 using System.Diagnostics;
-using System.Globalization;
 using System.Runtime.CompilerServices;
-using System.Threading;
 
 /// <summary>
 /// Formats a translation without throwing: a broken translation must not take a screen down.
 /// </summary>
 internal static class SafeFormat
 {
-    // The formats that failed, by reference; empty until a format fails, so an application without broken translations never looks.
-    private static readonly ConditionalWeakTable<string, Failure> Failures = new ConditionalWeakTable<string, Failure>();
-    private static bool anyFailure;
+    private static readonly object Traced = new object();
+
+    // The formats whose failure was traced, by reference: a translation is the catalog entry's string and a msgid the code's, so the same
+    // text comes back on every language switch and every change of a value.
+    private static readonly ConditionalWeakTable<string, object> TracedFormats = new ConditionalWeakTable<string, object>();
 
     /// <summary>
     /// Formats the translation with the arguments; when the translation is not a valid composite format for them, formats the
-    /// fallback (the msgid) instead, and when that fails too, returns the translation unformatted. Each failure is traced once: a format
-    /// that failed is not tried again with as many arguments.
+    /// fallback (the msgid) instead, and when that fails too, returns the translation unformatted. The first failure of each format is
+    /// traced. A format that failed is tried again, because it may be valid for another argument or format provider: <c>{0:D3}</c> takes a
+    /// whole number, but not a <see cref="double"/>.
     /// </summary>
-    /// <param name="culture">The culture to format with.</param>
+    /// <param name="formatProvider">The culture (or another format provider) to format with.</param>
     /// <param name="translation">The translated composite format.</param>
     /// <param name="fallback">The untranslated composite format.</param>
     /// <param name="arguments">The arguments.</param>
     /// <returns>The formatted text.</returns>
-    public static string Format(CultureInfo culture, string translation, string fallback, object?[] arguments)
+    public static string Format(IFormatProvider formatProvider, string translation, string fallback, object?[] arguments)
     {
-        return Format(culture, translation, fallback, arguments, arguments.Length);
+        return Format(formatProvider, translation, fallback, arguments, arguments.Length);
     }
 
     /// <summary>
-    /// Formats the translation with the arguments, as <see cref="Format(CultureInfo, string, string, object?[])"/> does, with an array of
+    /// Formats the translation with the arguments, as <see cref="Format(IFormatProvider, string, string, object?[])"/> does, with an array of
     /// arguments that may be longer than the arguments: the formats refer only to the first <paramref name="argumentCount"/>.
     /// </summary>
-    /// <param name="culture">The culture to format with.</param>
+    /// <param name="formatProvider">The culture (or another format provider) to format with.</param>
     /// <param name="translation">The translated composite format.</param>
     /// <param name="fallback">The untranslated composite format.</param>
     /// <param name="arguments">The arguments, from index 0.</param>
     /// <param name="argumentCount">The number of arguments.</param>
     /// <returns>The formatted text.</returns>
-    public static string Format(CultureInfo culture, string translation, string fallback, object?[] arguments, int argumentCount)
+    public static string Format(IFormatProvider formatProvider, string translation, string fallback, object?[] arguments, int argumentCount)
     {
-        if (!HasFailed(translation, argumentCount))
+        try
         {
-            try
+            return string.Format(formatProvider, translation, arguments);
+        }
+        catch (FormatException exception)
+        {
+            if (IsFirstFailure(translation))
             {
-                return string.Format(culture, translation, arguments);
-            }
-            catch (FormatException exception)
-            {
-                Failures.AddOrUpdate(translation, new Failure(argumentCount));
-                Volatile.Write(ref anyFailure, true);
                 Trace.TraceWarning($"Sundew.GetText: the translation \"{translation}\" of \"{fallback}\" could not be formatted with {argumentCount} argument(s), so the msgid is formatted instead: {exception.Message}");
             }
         }
 
-        if (!ReferenceEquals(translation, fallback) && !string.Equals(translation, fallback, StringComparison.Ordinal) && !HasFailed(fallback, argumentCount))
+        if (!ReferenceEquals(translation, fallback) && !string.Equals(translation, fallback, StringComparison.Ordinal))
         {
             try
             {
-                return string.Format(culture, fallback, arguments);
+                return string.Format(formatProvider, fallback, arguments);
             }
             catch (FormatException exception)
             {
-                Failures.AddOrUpdate(fallback, new Failure(argumentCount));
-                Volatile.Write(ref anyFailure, true);
-                Trace.TraceWarning($"Sundew.GetText: \"{fallback}\" could not be formatted with {argumentCount} argument(s), so it is shown unformatted: {exception.Message}");
+                if (IsFirstFailure(fallback))
+                {
+                    Trace.TraceWarning($"Sundew.GetText: \"{fallback}\" could not be formatted with {argumentCount} argument(s), so it is shown unformatted: {exception.Message}");
+                }
             }
         }
 
         return translation;
     }
 
-    /// <summary>
-    /// Determines whether a format failed before with as many arguments, so it is neither formatted nor traced again: a translation is the
-    /// catalog entry's string and a msgid the code's, so the same text comes back on every language switch and every change of a value.
-    /// </summary>
-    private static bool HasFailed(string format, int argumentCount)
+    private static bool IsFirstFailure(string format)
     {
-        return Volatile.Read(ref anyFailure) && Failures.TryGetValue(format, out var failure) && failure.ArgumentCount == argumentCount;
-    }
-
-    /// <summary>
-    /// The number of arguments a format failed with.
-    /// </summary>
-    private sealed class Failure
-    {
-        public Failure(int argumentCount)
+        if (TracedFormats.TryGetValue(format, out _))
         {
-            this.ArgumentCount = argumentCount;
+            return false;
         }
 
-        public int ArgumentCount { get; }
+        TracedFormats.AddOrUpdate(format, Traced);
+        return true;
     }
 }

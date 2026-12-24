@@ -14,7 +14,7 @@ using Sundew.GetText.Plural.Formulas;
 /// Compiles a parsed plural formula into nested delegates: the run-time path for a formula that is neither built in nor generated.
 /// </summary>
 /// <remarks>
-/// <para>NativeAOT-safe (no Reflection.Emit, no expression trees). Values are unsigned 64-bit as in gettext (decision 21); comparisons,
+/// <para>NativeAOT-safe (no Reflection.Emit, no expression trees). Values are unsigned 64-bit as in gettext; comparisons,
 /// <c>&amp;&amp;</c>, <c>||</c> and <c>!</c> yield 0 or 1; <c>&amp;&amp;</c> and <c>||</c> short-circuit; <c>?:</c> tests for non-zero;
 /// division and remainder by zero yield 0. A result that does not fit an <see cref="int"/> becomes -1.</para>
 /// <para>The common shapes (a conditional with constant results, <c>n op constant</c>, <c>n % constant op constant</c>) get their own closures,

@@ -13,7 +13,7 @@ using Sundew.GetText.Extractor.Po;
 using Sundew.GetText.Extractor.Stats;
 
 /// <summary>
-/// <c>sgx export</c> (spec 9.1) [plan]: a delta is not a new format but the untranslated and fuzzy entries of a .po merged with the new
+/// <c>sgx export</c>: a delta is not a new format but the untranslated and fuzzy entries of a .po merged with the new
 /// .pot, a normal .po that Poedit, Weblate and Lokalize read. Each entry gets <c>#. sgx-base: &lt;hash&gt;</c> and, for each previous field
 /// that differs from the current one, <c>#. sgx-diff: &lt;field&gt; &lt;word diff&gt;</c>; the header gets <c>X-Sgx-Delta-Of</c> and
 /// <c>X-Sgx-Delta-Base</c>; the manifest holds the same per entry.

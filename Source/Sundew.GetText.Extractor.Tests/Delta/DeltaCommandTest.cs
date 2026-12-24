@@ -19,7 +19,7 @@ using Sundew.GetText.Extractor.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// <c>sgx export</c> and <c>sgx import</c> on files (spec 9): the files written, the messages, the exit codes, the rejects file, a
+/// <c>sgx export</c> and <c>sgx import</c> on files: the files written, the messages, the exit codes, the rejects file, a
 /// re-import, a refused delta, <c>--dry-run</c>, <c>--machine-translated</c> and the manifest found next to the delta.
 /// </summary>
 public class DeltaCommandTest

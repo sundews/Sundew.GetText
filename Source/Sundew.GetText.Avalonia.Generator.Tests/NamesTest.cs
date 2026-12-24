@@ -14,7 +14,7 @@ using Sundew.GetText.Xaml.Generator.Model;
 using TUnit.Core;
 
 /// <summary>
-/// What the XAML scan reads from an Avalonia usage: its texts, the name of each argument (rule 3) and its count, as the run time reads them.
+/// What the XAML scan reads from an Avalonia usage: its texts, the name of each argument and its count, as the run time reads them.
 /// </summary>
 public class NamesTest
 {
@@ -30,8 +30,10 @@ public class NamesTest
     [Arguments("{Binding ElementName=Box, Path=Text}", "Text")]
     [Arguments("{TemplateBinding Tag}", "Tag")]
     [Arguments("{sgt:Arg Who, {Binding}}", "Who")]
-    [Arguments("{sgt:Arg Name=Who, Value=Carol}", "Who")]
+    [Arguments("{sgt:Arg Placeholder=Who, Value=Carol}", "Who")]
     [Arguments("{sgt:ArgExtension Who, {Binding}}", "Who")]
+    [Arguments("{sgt:Arg Value={Binding Who}}", null)]
+    [Arguments("{sgt:Arg Name=Who, Value={Binding Who}}", null)]
     [Arguments("{Binding}", null)]
     [Arguments("{Binding Items[0]}", null)]
     [Arguments("{Binding !IsOn}", null)]
@@ -54,7 +56,7 @@ public class NamesTest
               <TextBlock.Text>
                 <sgt:Localize Text="{}{A} {B} {C} {D}" Argument3="{Binding D}">
                   <Binding Path="A" />
-                  <sgt:Arg Name="B" Value="{Binding Other}" />
+                  <sgt:Arg Placeholder="B" Value="{Binding Other}" />
                   <CompiledBinding Path="Sub.C" />
                 </sgt:Localize>
               </TextBlock.Text>
@@ -97,7 +99,7 @@ public class NamesTest
     {
         ScanSingle("""<Style Selector="TextBlock"><Setter Property="ToolTip.Tip" Value="{sgt:Localize Open}" /></Style>""").Context.Should().Be(XamlUsageContext.SetterValue);
         ScanSingle("""<TextBlock Text="{Binding Source={sgt:Localize Open}}" />""").Context.Should().Be(XamlUsageContext.BindingSource);
-        ScanSingle("""<TextBlock Text="{Binding Value, Source={sgt:Localize Open}, DataType=core:ILocalized}" xmlns:core="using:Sundew.GetText" />""").Context.Should().Be(XamlUsageContext.BindingSource);
+        ScanSingle("""<TextBlock Text="{Binding Text, Source={sgt:Localize Open}, DataType=core:ILocalized}" xmlns:core="using:Sundew.GetText" />""").Context.Should().Be(XamlUsageContext.BindingSource);
     }
 
     [Test]
@@ -111,7 +113,7 @@ public class NamesTest
     [Test]
     [Arguments("""<TextBlock Text="{Binding Source={sgt:Plural Text=\{0\} file, PluralText=\{0\} files, Count={Binding FileCount}}}" />""", "{0} file", "{0} files")]
     [Arguments("""<TextBlock Text="{Binding Source={sgt:Plural Text='\{0} file, or {1}', PluralText='\{0} files}', Count={Binding FileCount}}}" />""", "{0} file, or {1}", "{0} files}")]
-    [Arguments("""<TextBlock Text="{Binding Source={sgt:Localize Text=Don\'t stop}, Path=Value}" />""", "Don't stop", null)]
+    [Arguments("""<TextBlock Text="{Binding Source={sgt:Localize Text=Don\'t stop}, Path=Text}" />""", "Don't stop", null)]
     public void Scan_When_ATranslationSourceHasEscapesOrQuotedBracesInItsValues_Then_ItsTextIsRead(string body, string expectedText, string? expectedPluralText)
     {
         // As Avalonia's XAML compiler reads it (probed: the nested quoted value keeps its escapes, braces and commas for the nested parse).

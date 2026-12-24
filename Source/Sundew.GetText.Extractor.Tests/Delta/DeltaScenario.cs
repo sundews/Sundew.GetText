@@ -12,7 +12,7 @@ using Sundew.GetText.Extractor.Delta;
 using Sundew.GetText.Extractor.Po;
 
 /// <summary>
-/// The .po of the delta tests: a Danish catalog after <c>sgx update</c>, with the cases of the prototype and its eight attacks, and the
+/// The .po of the delta tests: a Danish catalog after <c>sgx update</c>, with the cases of the delta rules and the eight attacks of DeltaAttackTest, and the
 /// steps of a translator's round trip, all in memory with sgx's writer and reader.
 /// </summary>
 internal static class DeltaScenario

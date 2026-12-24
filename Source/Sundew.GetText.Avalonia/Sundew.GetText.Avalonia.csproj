@@ -4,7 +4,7 @@
     <TargetFrameworks>net11.0;net10.0;net8.0</TargetFrameworks>
     <!-- The XAML types live in Sundew.GetText, mapped to xmlns:sgt="https://github.com/sundews/Sundew.GetText". -->
     <RootNamespace>Sundew.GetText</RootNamespace>
-    <!-- Decision 16: the package promises NativeAOT; the trim and AOT analyzers run on every target (net8.0 and up). -->
+    <!-- The package promises NativeAOT; the trim and AOT analyzers run on every target (net8.0 and up). -->
     <IsAotCompatible>true</IsAotCompatible>
     <Description>Avalonia markup extensions of Sundew.GetText: {sgt:Localize} and {sgt:Plural} that follow a language change live, with bound values, enums and named arguments from binding paths; NativeAOT compatible.</Description>
     <AssemblyTitle>Sundew.GetText.Avalonia</AssemblyTitle>

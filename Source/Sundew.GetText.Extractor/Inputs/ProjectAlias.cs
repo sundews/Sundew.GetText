@@ -12,6 +12,7 @@ namespace Sundew.GetText.Extractor.Inputs;
 /// </summary>
 /// <param name="Name">The method name.</param>
 /// <param name="As">The shorthand whose arguments the method takes (<c>L</c>, <c>LC</c>, <c>LN</c> or <c>LNC</c>), as written, or <see langword="null"/>.</param>
-/// <param name="Line">The 1-based line of the item in the project file.</param>
-/// <param name="Column">The 1-based column of the item in the project file.</param>
-internal sealed record ProjectAlias(string Name, string? As, int Line, int Column);
+/// <param name="Path">The full path of the file that defines the item: the project file, or a file it imports, such as Directory.Build.props.</param>
+/// <param name="Line">The 1-based line of the item in that file; 1 for an item of an imported file.</param>
+/// <param name="Column">The 1-based column of the item in that file; 1 for an item of an imported file.</param>
+internal sealed record ProjectAlias(string Name, string? As, string Path, int Line, int Column);

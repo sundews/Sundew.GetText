@@ -12,7 +12,7 @@ using Microsoft.CodeAnalysis;
 using Sundew.GetText.Xaml.Generator;
 
 /// <summary>
-/// Generates, in every project that references Sundew.GetText.Wpf, a library's own {l:Localize} and {l:Plural} (decision 25) and an
+/// Generates, in every project that references Sundew.GetText.Wpf, a library's own {l:Localize} and {l:Plural} and an
 /// application's domain, and checks the texts and arguments of the XAML.
 /// </summary>
 /// <remarks>

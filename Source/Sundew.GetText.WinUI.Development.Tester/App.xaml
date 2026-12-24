@@ -2,12 +2,18 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:sgt="using:Sundew.GetText"
-    xmlns:controls="using:Sundew.GetText.WinUI.Development.Tester.Controls">
+    xmlns:controls="using:Sundew.GetText.WinUI.Development.Tester.Controls"
+    xmlns:converters="using:Sundew.GetText.WinUI.Development.Tester.Converters">
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
+            <!-- Q: converters for {sgt:Localize Converter=...}, which map the Value to the text to translate. -->
+            <converters:StatusToTextConverter x:Key="StatusToText" />
+            <converters:CultureNumberConverter x:Key="CultureNumber" />
+            <!-- FL: a converter that returns a live text the bound job owns. -->
+            <converters:JobProgressConverter x:Key="JobProgress" />
             <!--
               D5: a template in App.xaml. Its usages are identified by RootObject throwing E_FAIL (the root is the Application).
               App.xaml has no x:Bind and {Binding} needs reflection metadata under NativeAOT, so the template reads its values with TemplateBinding.

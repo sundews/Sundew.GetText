@@ -21,7 +21,7 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         this.InitializeComponent();
-        this.Title = "Sundew.GetText WinUI tester";
+        this.Title = "Sundew.GetText WinUI tester, catalogs: " + LocalizationManager.Default.CatalogMode;
         this.WindowRoot.Loaded += this.OnLoaded;
     }
 

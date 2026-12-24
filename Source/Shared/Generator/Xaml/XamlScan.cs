@@ -64,14 +64,14 @@ internal static class XamlScan
 
             if (IsCandidate(element.Name.NamespaceName, element.Name.LocalName))
             {
-                usages.Add(ReadElementUsage(element, GetElementContext(element, dialect), dialect));
+                usages.Add(ReadElementUsage(element, GetElementContext(element, dialect), dialect) with { Target = GetElementTarget(element, dialect) });
 
                 // Its attributes are its own values, read above; a {sgt:Localize} among them is a usage of its own, nested in this one.
                 foreach (var attribute in element.Attributes())
                 {
                     if (!attribute.IsNamespaceDeclaration && attribute.Name.NamespaceName.Length == 0 && MarkupExtensionSyntax.IsMarkupExtension(attribute.Value))
                     {
-                        AddAttribute(element, attribute, XamlUsageContext.Nested, dialect, usages);
+                        AddAttribute(element, attribute, XamlUsageContext.Nested, null, dialect, usages);
                     }
                 }
 
@@ -87,7 +87,7 @@ internal static class XamlScan
                 }
 
                 var context = isSetter && attribute.Name.LocalName == "Value" ? XamlUsageContext.SetterValue : XamlUsageContext.Property;
-                AddAttribute(element, attribute, context, dialect, usages);
+                AddAttribute(element, attribute, context, GetAttributeTarget(element, attribute, dialect), dialect, usages);
             }
         }
 
@@ -105,7 +105,7 @@ internal static class XamlScan
         return ExtensionNames.Contains(name) && (XamlNamespaces.IsSundewGetText(xmlNamespace) || XamlNamespaces.GetClrNamespace(xmlNamespace) != null);
     }
 
-    private static void AddAttribute(XElement element, XAttribute attribute, XamlUsageContext context, XamlDialect dialect, List<XamlUsage> usages)
+    private static void AddAttribute(XElement element, XAttribute attribute, XamlUsageContext context, XamlTarget? target, XamlDialect dialect, List<XamlUsage> usages)
     {
         var (line, column) = GetPosition(attribute);
         var property = attribute.Name.LocalName;
@@ -123,13 +123,13 @@ internal static class XamlScan
         var resolved = XamlNamespaces.ResolvePrefixed(element, syntax!.Type);
         if (IsCandidate(resolved.XmlNamespace, resolved.Name))
         {
-            usages.Add(ReadSyntaxUsage(element, syntax, resolved, context, property, line, column, dialect));
+            usages.Add(ReadSyntaxUsage(element, syntax, resolved, context, property, line, column, dialect) with { Target = target });
         }
 
-        AddNested(element, syntax, resolved, property, line, column, dialect, usages);
+        AddNested(element, syntax, resolved, target, property, line, column, dialect, usages);
     }
 
-    private static void AddNested(XElement element, MarkupExtensionSyntax outer, XamlTypeName outerType, string property, int line, int column, XamlDialect dialect, List<XamlUsage> usages)
+    private static void AddNested(XElement element, MarkupExtensionSyntax outer, XamlTypeName outerType, XamlTarget? outerTarget, string property, int line, int column, XamlDialect dialect, List<XamlUsage> usages)
     {
         var outerKind = XamlValueReader.Classify(outerType, dialect);
         var outerIsBinding = outerKind is XamlValueKind.Binding or XamlValueKind.CompiledBinding or XamlValueKind.ReflectionBinding;
@@ -141,6 +141,7 @@ internal static class XamlScan
             }
 
             var context = outerIsBinding && pair.Key == "Source" ? XamlUsageContext.BindingSource : XamlUsageContext.Nested;
+            var target = GetNestedTarget(outerType, outerTarget, pair.Key, dialect);
             if (!MarkupExtensionSyntax.TryParse(pair.Value.Text, out var inner, out var error))
             {
                 var type = XamlNamespaces.ResolvePrefixed(element, MarkupExtensionSyntax.GetTypeToken(pair.Value.Text));
@@ -156,6 +157,11 @@ internal static class XamlScan
             if (IsCandidate(innerType.XmlNamespace, innerType.Name))
             {
                 var usage = ReadSyntaxUsage(element, inner, innerType, context, property, line, column, dialect);
+                if (context != XamlUsageContext.BindingSource)
+                {
+                    usage = usage with { Target = target };
+                }
+
                 if (context == XamlUsageContext.BindingSource
                     && outerKind != XamlValueKind.ReflectionBinding
                     && (outer.Get("Path") != null || outer.Positional.Count != 0)
@@ -174,7 +180,7 @@ internal static class XamlScan
                 usages.Add(usage);
             }
 
-            AddNested(element, inner, innerType, property, line, column, dialect, usages);
+            AddNested(element, inner, innerType, target, property, line, column, dialect, usages);
         }
     }
 
@@ -278,6 +284,78 @@ internal static class XamlScan
         return parent.Name.NamespaceName == XamlNamespaces.GetPresentation(dialect) && local == "Setter.Value" ? XamlUsageContext.SetterValue : XamlUsageContext.Property;
     }
 
+    /// <summary>
+    /// Determines whether a type is Avalonia's OnPlatform, OnFormFactor or On. Its compiler replaces them by the value they select, so a value
+    /// in one sets the property that the outermost of them is set on.
+    /// </summary>
+    private static bool IsConditional(XamlTypeName type, XamlDialect dialect)
+    {
+        return dialect == XamlDialect.Avalonia
+            && type.XmlNamespace == XamlNamespaces.GetPresentation(dialect)
+            && type.Name is "On" or "OnPlatform" or "OnPlatformExtension" or "OnFormFactor" or "OnFormFactorExtension";
+    }
+
+    private static XamlTarget? GetNestedTarget(XamlTypeName outer, XamlTarget? outerTarget, string property, XamlDialect dialect)
+    {
+        if (IsConditional(outer, dialect))
+        {
+            return outerTarget;
+        }
+
+        return property.Length == 0 || IsCandidate(outer.XmlNamespace, outer.Name) ? null : new XamlTarget(outer, null, property, true);
+    }
+
+    private static XamlTarget? GetAttributeTarget(XElement element, XAttribute attribute, XamlDialect dialect)
+    {
+        var type = new XamlTypeName(element.Name.NamespaceName, element.Name.LocalName);
+        if (IsConditional(type, dialect))
+        {
+            return GetElementTarget(element, dialect);
+        }
+
+        var name = attribute.Name.LocalName;
+        var dot = name.IndexOf('.');
+        if (dot < 0)
+        {
+            return attribute.Name.NamespaceName.Length == 0 ? new XamlTarget(type, null, name, false) : null;
+        }
+
+        var ownerNamespace = attribute.Name.NamespaceName.Length == 0 ? element.GetDefaultNamespace().NamespaceName : attribute.Name.NamespaceName;
+        return new XamlTarget(type, new XamlTypeName(ownerNamespace, name.Substring(0, dot)), name.Substring(dot + 1), false);
+    }
+
+    private static XamlTarget? GetElementTarget(XElement element, XamlDialect dialect)
+    {
+        // An element with an x:Key is a resource, whatever its parent is.
+        var parent = element.Parent;
+        if (parent is null || element.Attribute(XName.Get("Key", XamlNamespaces.Xaml)) != null)
+        {
+            return null;
+        }
+
+        var name = parent.Name.LocalName;
+        var dot = name.IndexOf('.');
+        if (dot < 0)
+        {
+            var type = new XamlTypeName(parent.Name.NamespaceName, name);
+            if (IsConditional(type, dialect))
+            {
+                return GetElementTarget(parent, dialect);
+            }
+
+            return IsCandidate(parent.Name.NamespaceName, name) ? null : new XamlTarget(type, null, null, false);
+        }
+
+        var owner = new XamlTypeName(parent.Name.NamespaceName, name.Substring(0, dot));
+        if (parent.Parent is not { } target || IsCandidate(target.Name.NamespaceName, target.Name.LocalName))
+        {
+            return null;
+        }
+
+        var targetType = new XamlTypeName(target.Name.NamespaceName, target.Name.LocalName);
+        return IsConditional(targetType, dialect) ? GetElementTarget(target, dialect) : new XamlTarget(targetType, owner, name.Substring(dot + 1), false);
+    }
+
     private static XamlUsage Failed(int line, int column, XamlTypeName type, XamlUsageContext context, string property, string error)
     {
         return new XamlUsage(line, column, type, context, property, null, null, null, null, null, null, EquatableArray<XamlArgument>.Empty, error);
@@ -318,6 +396,8 @@ internal static class XamlScan
         private string? nullText;
         private XamlValue? count;
         private XamlValue? value;
+        private XamlValue? converter;
+        private XamlValue? converterParameter;
         private string? error;
 
         public UsageValues(bool isPlural)
@@ -380,6 +460,13 @@ internal static class XamlScan
                 case "Value" when !this.isPlural:
                     this.value = read();
                     return;
+                case "Converter":
+                    // Also on a plural, which has no Converter: the checks report it (SGT3019) and sgx still extracts the plural.
+                    this.converter = read();
+                    return;
+                case "ConverterParameter":
+                    this.converterParameter = read();
+                    return;
             }
 
             var index = GetArgumentIndex(name);
@@ -410,6 +497,8 @@ internal static class XamlScan
                 this.error)
             {
                 NullText = this.nullText,
+                Converter = this.converter,
+                ConverterParameter = this.converterParameter,
             };
         }
 

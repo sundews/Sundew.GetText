@@ -18,24 +18,36 @@ using Sundew.GetText.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// <see cref="MoLoader"/> applies the catalog's Plural-Forms header by default (NativeAOT section of the plan, design 6.5), with the data of <see cref="MoAstPluralLoaderTest"/>.
+/// <see cref="MoLoader"/> applies the catalog's Plural-Forms header; the plural rule generator is only the fallback.
 /// </summary>
 public class MoLoaderPluralFormsTest
 {
     private static readonly string LocalesDir = Path.Combine(AppContext.BaseDirectory, "TestResources", "locales");
 
     [Test]
-    public void Load_When_TheCultureConflictsWithTheHeader_Then_TheHeaderDecidesThePluralForms()
+    [Arguments(1, "1 минута")]
+    [Arguments(2, "2 минуты")]
+    [Arguments(3, "3 минуты")]
+    [Arguments(4, "4 минуты")]
+    [Arguments(5, "5 минут")]
+    [Arguments(6, "6 минут")]
+    [Arguments(7, "7 минут")]
+    [Arguments(8, "8 минут")]
+    [Arguments(9, "9 минут")]
+    [Arguments(10, "10 минут")]
+    [Arguments(11, "11 минут")]
+    [Arguments(21, "21 минута")]
+    [Arguments(22, "22 минуты")]
+    [Arguments(25, "25 минут")]
+    [Arguments(101, "101 минута")]
+    public void Load_When_TheCultureConflictsWithTheHeader_Then_TheHeaderDecidesThePluralForms(int count, string expected)
     {
         using var stream = File.OpenRead(Path.Combine(LocalesDir, "ru_RU", "Test.mo"));
         var ignoredConflictingCulture = new CultureInfo("en-US");
 
         var catalog = new Catalog(new MoLoader(stream), ignoredConflictingCulture);
 
-        foreach (object[] mapping in MoAstPluralLoaderTest.GetTestAstPluralRuleGeneratorData())
-        {
-            catalog.GetPluralString("{0} minute", "{0} minutes", (int)mapping[0], (int)mapping[0]).Should().Be((string)mapping[1]);
-        }
+        catalog.GetPluralString("{0} minute", "{0} minutes", count, count).Should().Be(expected);
     }
 
     [Test]
@@ -44,7 +56,7 @@ public class MoLoaderPluralFormsTest
         string header;
         using (var stream = File.OpenRead(Path.Combine(LocalesDir, "ru_RU", "Test.mo")))
         {
-            header = new MoFileParser().Parse(stream).Headers["Plural-Forms"];
+            header = MoFileParser.Parse(stream).Headers["Plural-Forms"];
         }
 
         using var catalogStream = File.OpenRead(Path.Combine(LocalesDir, "ru_RU", "Test.mo"));
@@ -53,17 +65,6 @@ public class MoLoaderPluralFormsTest
         catalog.PluralRule.Should().BeSameAs(PluralForms.Parse(header).CreateRule());
         catalog.PluralRule.NumPlurals.Should().Be(3);
         PluralRules.GetSource(PluralForms.Parse(header).Formula).Should().Be(ResolutionSource.BuiltIn);
-    }
-
-    [Test]
-    public void Load_When_TheLoaderIsMoAstPluralLoader_Then_TheTreeInterpreterStillReadsTheHeader()
-    {
-        using var stream = File.OpenRead(Path.Combine(LocalesDir, "ru_RU", "Test.mo"));
-
-        var catalog = new Catalog(new MoAstPluralLoader(stream), new CultureInfo("en-US"));
-
-        catalog.PluralRule.Should().BeOfType<AstPluralRule>();
-        catalog.GetPluralString("{0} minute", "{0} minutes", 22, 22).Should().Be("22 минуты");
     }
 
     [Test]

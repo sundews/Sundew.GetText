@@ -11,7 +11,7 @@ using System.Collections.Generic;
 
 /// <summary>
 /// The arguments, Value and Count of one usage: which are bindings (children of the MultiBinding) and which are constants, and the name of
-/// each argument (named placeholders, rule 3).
+/// each argument.
 /// </summary>
 /// <typeparam name="TBinding">The platform's binding type.</typeparam>
 internal sealed class XamlArgumentPlan<TBinding>
@@ -60,11 +60,6 @@ internal sealed class XamlArgumentPlan<TBinding>
     public string? CountName { get; }
 
     /// <summary>
-    /// Gets a value indicating whether any value is bound.
-    /// </summary>
-    public bool HasBindings => this.Children.Count != 0;
-
-    /// <summary>
     /// Determines whether a usage is a plain text: no arguments, no value, no holes and not a plural, which binds to a live text.
     /// </summary>
     /// <param name="request">The request.</param>
@@ -75,22 +70,13 @@ internal sealed class XamlArgumentPlan<TBinding>
     }
 
     /// <summary>
-    /// Creates the input of a translation with the constants, and without the bound values.
-    /// </summary>
-    /// <returns>The input.</returns>
-    public ArgumentInput CreateConstantInput()
-    {
-        return this.Layout.CreateInput(static _ => null);
-    }
-
-    /// <summary>
-    /// Translates once, with the constants and without the bound values.
+    /// Determines whether a usage may show a live text, which its element then follows (WPF and Avalonia add the element and its signal
+    /// as children of the MultiBinding).
     /// </summary>
     /// <param name="request">The request.</param>
-    /// <param name="manager">The manager.</param>
-    /// <returns>The translation.</returns>
-    public string TranslateOnce(LocalizationRequest request, LocalizationManager manager)
+    /// <returns><see langword="true"/> when the usage may show a live text.</returns>
+    public bool MayShowLiveText(LocalizationRequest request)
     {
-        return request.Translate(manager, this.CreateConstantInput(), this.Entry);
+        return this.Layout.MayShowLiveText(request.Conversion != null);
     }
 }

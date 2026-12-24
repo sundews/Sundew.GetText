@@ -14,10 +14,10 @@ using System.Linq;
 using Sundew.GetText.Extractor.Po;
 
 /// <summary>
-/// What <c>sgx update</c> does to msgmerge's output (8.2, 8.3), only to the fuzzy guesses msgmerge made in this run (entries whose key the
+/// What <c>sgx update</c> does to msgmerge's output, only to the fuzzy guesses msgmerge made in this run (entries whose key the
 /// .po did not have, active or obsolete, before the merge), so fuzzy entries a translator already saw are never touched:
 /// <list type="bullet">
-/// <item>the agreed length-ratio guard: a guess whose old and new msgids differ too much in length loses its guessed translation (no
+/// <item>the length-ratio guard: a guess whose old and new msgids differ too much in length loses its guessed translation (no
 /// msgstr, no fuzzy flag, no <c>#|</c>), and the old entry it was guessed from is kept as <c>#~</c> as msgmerge keeps removed entries;</item>
 /// <item>a placeholder-only rename (<c>{user} was removed</c> to <c>{file} was removed</c>) rewrites the names in the msgstr and stays
 /// fuzzy.</item>
@@ -27,7 +27,7 @@ using Sundew.GetText.Extractor.Po;
 internal static class MergePostProcessor
 {
     /// <summary>
-    /// The smallest length ratio (shorter / longer msgid, in text elements) a fuzzy guess keeps its translation with (UNCONFIRMED U35).
+    /// The smallest length ratio (shorter / longer msgid, in text elements) a fuzzy guess keeps its translation with.
     /// </summary>
     public const double MinimumLengthRatio = 0.5;
 

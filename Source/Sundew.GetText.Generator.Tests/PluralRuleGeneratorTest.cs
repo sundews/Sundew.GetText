@@ -18,7 +18,7 @@ using Sundew.GetText.Plural;
 using TUnit.Core;
 
 /// <summary>
-/// The optional plural-formula generator (decision 14, design 3.6).
+/// The optional plural-formula generator.
 /// </summary>
 public class PluralRuleGeneratorTest
 {

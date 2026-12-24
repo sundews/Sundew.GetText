@@ -21,7 +21,7 @@ using Sundew.GetText.Generator.Analysis;
 using Sundew.GetText.Internal;
 
 /// <summary>
-/// Checks the calls of the localization shorthand (decision 2): texts must be extractable, plurals must fit their arguments, holes should
+/// Checks the calls of the localization shorthand: texts must be extractable, plurals must fit their arguments, holes should
 /// have names, live translations must not be static, another assembly's Texts must not be imported with using static, and the count text
 /// of a plural must be the one the compiler fills in.
 /// </summary>
@@ -135,7 +135,7 @@ public sealed class LocalizationAnalyzer : DiagnosticAnalyzer
         }
     }
 
-    // The user's decision of 2026-12-15: the count text is the compiler's, so writing it in the call is wrong use. The runtime cannot tell a
+    // The count text is filled in by the compiler, so writing it in the call is wrong use. The runtime cannot tell a
     // written text from the compiler's, so SGT0011 is an error. A method of your own may pass on its own [CallerArgumentExpression]
     // parameter, which its callers' compiler fills in, but only when that text names the holes of this call: the texts and the count are
     // its own parameters passed on too, the compiler fills the parameter in with the text of that count, and nothing assigns it.
@@ -395,7 +395,7 @@ public sealed class LocalizationAnalyzer : DiagnosticAnalyzer
         return constant is not null && argument.Value.Syntax.DescendantNodesAndSelf().OfType<InterpolatedStringExpressionSyntax>().Any() ? constant : null;
     }
 
-    // Decision 3 and the named msgids: the holes are read from the IOperation tree as the texts the compiler passes to LocalizeFormat
+    // The count rule and the named msgids: the holes are read from the IOperation tree as the texts the compiler passes to LocalizeFormat
     // (the literals, the [CallerArgumentExpression] texts, the alignments and the formats), and MsgIdShape, which the runtime uses, turns
     // them into the argument list. So whatever SGT0004 and SGT0005 accept, LocalizedPlural finds, and the names reported by SGT0008 and
     // SGT0009 are the runtime's.
@@ -456,7 +456,7 @@ public sealed class LocalizationAnalyzer : DiagnosticAnalyzer
         ReportSharedNames(context, shape, pluralParts, singularParts);
     }
 
-    // Decision D: the count matches a hole by its name, as at run time, but the count's text cannot tell a parameter n from the field
+    // The count matches a hole by its name, as at run time, but the count's text cannot tell a parameter n from the field
     // this.n. When a matched argument binds another value than the count, the form follows the count while the text shows the argument's
     // value, until setting Count replaces it. SGT0004, not SGT0009: the msgid and its names are right, it is the count that is not the value
     // of any hole. The count text is always the compiler's here (GetCountText).
@@ -481,7 +481,7 @@ public sealed class LocalizationAnalyzer : DiagnosticAnalyzer
         }
     }
 
-    // Decision C: the runtime joins name paths by their names, as it sees only texts, so this.n and a parameter n, or base.Name and the
+    // The runtime joins name paths by their names, as it sees only texts, so this.n and a parameter n, or base.Name and the
     // override Name, are one argument and both holes show the first hole's value. SGT0009 at each later hole whose symbols differ, once per
     // value of an argument.
     private static void ReportSharedNames(OperationAnalysisContext context, MsgIdShape shape, HandlerParts textParts, HandlerParts? singularParts)

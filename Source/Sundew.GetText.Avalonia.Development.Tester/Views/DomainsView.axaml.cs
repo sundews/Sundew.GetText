@@ -11,7 +11,7 @@ using global::Avalonia.Controls;
 using Sundew.GetText.Avalonia.Development.Tester.Testing;
 
 /// <summary>
-/// Catalog domains of XAML (decision 25): each library's texts come from its own catalogs.
+/// Catalog domains of XAML: each library's texts come from its own catalogs.
 /// </summary>
 public partial class DomainsView : UserControl
 {

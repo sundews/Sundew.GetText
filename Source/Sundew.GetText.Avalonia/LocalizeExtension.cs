@@ -9,17 +9,23 @@ namespace Sundew.GetText;
 
 using System;
 using System.Collections.Generic;
+using Avalonia.Data.Converters;
 using Avalonia.Markup.Xaml;
 using Avalonia.Metadata;
 using Sundew.GetText.Internal;
 
 /// <summary>
-/// {sgt:Localize}: a text translated in the language of <see cref="LocalizationManager.Default"/>, which follows a language change live.
+/// {sgt:Localize}: a text translated in the language of <see cref="LocalizationManager.Current"/> when the XAML is loaded (that is
+/// <see cref="LocalizationManager.Default"/> unless it is loaded inside <see cref="LocalizationManager.Use"/>), which follows a language
+/// change live.
 /// </summary>
 /// <remarks>
 /// <para>Arguments are bindings, sgt:Arg or constants, given positionally (up to four), as ArgumentN or as content; a named hole such as
 /// <c>{Who}</c> takes the argument whose binding path ends in <c>Who</c> or whose sgt:Arg is named <c>Who</c>. With <see cref="Value"/>
-/// and no text, the value is translated: an enum through its enum texts with <see cref="Context"/>, a string as a msgid.</para>
+/// and no text, the value is translated: an enum through its enum texts with <see cref="Context"/>, a string as a msgid, a
+/// <see cref="LocalizableText"/> in its own domain and context. <see cref="Converter"/> maps the Value to such a text first, again after each
+/// language change. A live text (<see cref="ILocalized"/>) as the Value, as the converter's result or as an argument is already translated:
+/// it is shown as its <see cref="ILocalized.Text"/>, never looked up, and followed, so the element changes when the live text does.</para>
 /// <para>The catalog domain is <see cref="Domain"/>, else the assembly of the XAML file (its <c>avares://</c> URI), else the application's.
 /// Compiled bindings (<c>x:DataType</c>) work under NativeAOT; a <c>{ReflectionBinding}</c> argument is empty there.</para>
 /// </remarks>
@@ -113,9 +119,22 @@ public class LocalizeExtension : MarkupExtension
 
     /// <summary>
     /// Gets or sets the value: translated when there is no text (an enum through its enum texts), else argument <c>{0}</c> when no
-    /// argument 0 is set.
+    /// argument 0 is set; with a <see cref="Converter"/>, its result. A live text (<see cref="ILocalized"/>) is shown as its
+    /// <see cref="ILocalized.Text"/> and followed.
     /// </summary>
     public object? Value { get; set; }
+
+    /// <summary>
+    /// Gets or sets the converter that maps <see cref="Value"/> to the text to translate, such as a <see cref="LocalizableText"/> from the
+    /// generated <c>Localizable(...)</c>, a string, an enum or a live text (shown as its text and followed); it translates nothing. It is
+    /// called with the culture of the manager the text uses, again after each language change, and not without a Value.
+    /// </summary>
+    public IValueConverter? Converter { get; set; }
+
+    /// <summary>
+    /// Gets or sets the parameter passed to <see cref="Converter"/>.
+    /// </summary>
+    public object? ConverterParameter { get; set; }
 
     /// <summary>
     /// Gets or sets argument 0: a binding, an sgt:Arg or a constant such as <c>Argument0=Carol</c>.
@@ -214,7 +233,8 @@ public class LocalizeExtension : MarkupExtension
     public List<object?> Arguments { get; } = new List<object?>();
 
     /// <summary>
-    /// Gets the catalog domain of a library's generated <c>Localize</c> (decision 25), or <see langword="null"/>.
+    /// Gets the catalog domain of the library whose XAML uses the extension: the <c>Localize</c> class the generator adds to a library
+    /// (<c>{l:Localize}</c>) returns it; <see langword="null"/> for <c>{sgt:Localize}</c>.
     /// </summary>
     protected virtual string? AssemblyDomain => null;
 
@@ -231,7 +251,11 @@ public class LocalizeExtension : MarkupExtension
     public override object ProvideValue(IServiceProvider serviceProvider)
     {
         return AvaloniaLocalization.Provide(
-            new ExtensionUsage(this, this.Text, null, false, this.Context, this.Domain, this.AssemblyDomain, this.Value, null, this.positional, this.properties, this.Arguments),
+            new ExtensionUsage(this, this.Text, null, false, this.Context, this.Domain, this.AssemblyDomain, this.Value, null, this.positional, this.properties, this.Arguments)
+            {
+                Conversion = AvaloniaValueConversion.Create(this.Converter, this.ConverterParameter),
+                HasConverterParameter = this.ConverterParameter != null,
+            },
             serviceProvider);
     }
 }

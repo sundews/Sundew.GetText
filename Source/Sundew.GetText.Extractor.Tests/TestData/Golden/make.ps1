@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    Writes the golden PO files of this folder again with GNU gettext's msgmerge and msgcat (README.txt, spec 12.5).
+    Writes the golden PO files of this folder again with GNU gettext's msgmerge and msgcat (README.txt).
 
 .DESCRIPTION
     Runs the probes w1 to w9 on their inputs and writes the outputs listed in outputs.txt (and w8/fzo.po), with LC_ALL=C except for

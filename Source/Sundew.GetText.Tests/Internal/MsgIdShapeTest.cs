@@ -143,7 +143,7 @@ public class MsgIdShapeTest
         string? name = "Kim";
         var @event = "e";
 
-        // The user's decision A: this., base., !, ?. against ., parentheses, @ and whitespace do not make another argument.
+        // The same name is one argument: this., base., !, ?. against ., parentheses, @ and whitespace do not make another argument.
 #pragma warning disable SA1101, SA1019, SA1119 // The field written without this., with parentheses and with spaces is what the test is about.
         var shape = Check($"{this.total} and {total}", "{total} and {total}", "{0} and {0}", "total");
         Check($"{total}/{this.total}/{(total)}/{this . total}", "{total}/{total}/{total}/{total}", "{0}/{0}/{0}/{0}", "total");
@@ -271,7 +271,7 @@ public class MsgIdShapeTest
         shape.MsgId.Should().Be(msgId);
         shape.IndexedFormat.Should().Be(indexedFormat);
         shape.Names.Should().Equal(names);
-        format.MsgId.Should().Be(msgId);
+        format.Id.Should().Be(msgId);
         NamedHoles.GetArgumentNames(msgId, null, readBack).Should().Be(names.All(x => char.IsDigit(x[0])) ? NamedLayout.Numbered : NamedLayout.Named);
         readBack.Should().Equal(names, "the scanner reads the arguments of the msgid in the order the rule gave them");
         NamedHoles.TryConvert(msgId, shape.Names, shape.Suffixes, shape.IsNumbered).Should().Be(indexedFormat);

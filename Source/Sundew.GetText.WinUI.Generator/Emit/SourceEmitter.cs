@@ -35,13 +35,13 @@ internal static class SourceEmitter
     private static readonly string GeneratedCode = "[global::System.CodeDom.Compiler.GeneratedCode(\"" + ToolName + "\", \"" + ToolVersion + "\")]";
 
     /// <summary>
-    /// Emits the property table (decision 18).
+    /// Emits the property table.
     /// </summary>
     /// <param name="result">The result.</param>
     /// <returns>The source.</returns>
     public static string EmitProperties(WinUIGenerationResult result)
     {
-        var builder = Begin($"Sundew.GetText WinUI property table: {result.Files} XAML file(s), {result.Usages} usage(s), {result.Properties.Count} propert(ies).");
+        var builder = Begin($"Sundew.GetText WinUI property table. Properties: {result.Properties.Count}, usages: {result.Usages}, XAML files: {result.Files}.");
         var source = Literal(result.Facts.AssemblyName);
         builder.Append("namespace ").Append(GeneratedNamespace).Append(NewLine).Append('{').Append(NewLine);
         builder.Append("    ").Append(GeneratedCode).Append(NewLine);
@@ -68,14 +68,14 @@ internal static class SourceEmitter
     }
 
     /// <summary>
-    /// Emits the argument names of each XAML file (route 1).
+    /// Emits the argument names of each XAML file.
     /// </summary>
     /// <param name="result">The result.</param>
     /// <returns>The source.</returns>
     public static string EmitArgumentNames(WinUIGenerationResult result)
     {
         var entries = result.Roots.Sum(x => x.Entries.Count);
-        var builder = Begin($"Sundew.GetText WinUI argument names: {entries} entr(ies) in {result.Roots.Count} XAML file(s).");
+        var builder = Begin($"Sundew.GetText WinUI argument names. Entries: {entries}, XAML files: {result.Roots.Count}.");
         var source = Literal(result.Facts.AssemblyName);
         builder.Append("namespace ").Append(GeneratedNamespace).Append(NewLine).Append('{').Append(NewLine);
         builder.Append("    ").Append(GeneratedCode).Append(NewLine);
@@ -107,7 +107,7 @@ internal static class SourceEmitter
     }
 
     /// <summary>
-    /// Emits the library's own Localize and Plural (decision 25) and, in an application, the module initializer that sets its domain.
+    /// Emits the library's own Localize and Plural and, in an application, the module initializer that sets its domain.
     /// </summary>
     /// <param name="result">The result.</param>
     /// <returns>The source, or <see langword="null"/> when there is nothing to emit.</returns>
@@ -121,7 +121,7 @@ internal static class SourceEmitter
             return null;
         }
 
-        var builder = Begin("Sundew.GetText WinUI markup extensions of the assembly (decision 25).");
+        var builder = Begin("Sundew.GetText WinUI: " + Contents(localize, plural, result.EmitApplicationDomain) + ".");
         var domain = Literal(facts.Domain);
         if (localize || plural)
         {
@@ -134,7 +134,7 @@ internal static class SourceEmitter
 
             if (localize)
             {
-                AppendExtension(builder, indent, ProjectName(facts), "Localize", "global::Sundew.GetText.LocalizeExtension", domain, "{sgt:Localize}");
+                AppendExtension(builder, indent, ProjectName(facts), facts.Domain, "Localize", "global::Sundew.GetText.LocalizeExtension", domain, "{sgt:Localize}");
             }
 
             if (plural)
@@ -144,7 +144,7 @@ internal static class SourceEmitter
                     builder.Append(NewLine);
                 }
 
-                AppendExtension(builder, indent, ProjectName(facts), "Plural", "global::Sundew.GetText.PluralExtension", domain, "{sgt:Plural}");
+                AppendExtension(builder, indent, ProjectName(facts), facts.Domain, "Plural", "global::Sundew.GetText.PluralExtension", domain, "{sgt:Plural}");
             }
 
             if (hasNamespace)
@@ -168,10 +168,22 @@ internal static class SourceEmitter
         return builder.ToString();
     }
 
-    private static void AppendExtension(StringBuilder builder, string indent, string project, string name, string baseType, string domain, string extension)
+    private static string Contents(bool localize, bool plural, bool applicationDomain)
+    {
+        var extensions = localize && plural
+            ? "this assembly's own Localize and Plural markup extensions"
+            : localize
+                ? "this assembly's own Localize markup extension"
+                : plural ? "this assembly's own Plural markup extension" : null;
+        const string domain = "sets the catalog domain of this application's XAML";
+        return extensions is null ? domain : applicationDomain ? extensions + "; " + domain : extensions;
+    }
+
+    private static void AppendExtension(StringBuilder builder, string indent, string project, string domainName, string name, string baseType, string domain, string extension)
     {
         builder.Append(indent).Append("/// <summary>").Append(NewLine);
-        builder.Append(indent).Append("/// ").Append(extension).Append(" in the catalog domain of ").Append(Escape(project)).Append(": write {l:").Append(name).Append(" ...} in the library's XAML.").Append(NewLine);
+        builder.Append(indent).Append("/// The ").Append(extension).Append(" of this library: it translates in the catalog domain \"").Append(Escape(domainName)).Append("\". Use it in this library's XAML")
+            .Append(" through the prefix mapped to its namespace, such as {l:").Append(name).Append(" ...}.").Append(NewLine);
         builder.Append(indent).Append("/// </summary>").Append(NewLine);
         builder.Append(indent).Append(GeneratedCode).Append(NewLine);
         builder.Append(indent).Append("[global::Microsoft.UI.Xaml.Markup.MarkupExtensionReturnType(ReturnType = typeof(object))]").Append(NewLine);

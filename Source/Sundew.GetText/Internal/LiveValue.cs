@@ -26,7 +26,7 @@ using Sundew.Base.Notifications;
 internal sealed class LiveValue
 {
     private const int MaximumAttempts = 4;
-    private static readonly PropertyChangedEventArgs ValueChangedEventArgs = new PropertyChangedEventArgs("Value");
+    private static readonly PropertyChangedEventArgs TextChangedEventArgs = new PropertyChangedEventArgs(nameof(ILocalized.Text));
     private readonly ILiveValueOwner owner;
     private readonly LocalizationManager manager;
     private Snapshot? snapshot;
@@ -82,8 +82,8 @@ internal sealed class LiveValue
     }
 
     /// <summary>
-    /// Gets the subscriptions in a lazily created field, so that an owner that is never subscribed does not allocate them (the one-shot
-    /// cost measured in phase 1). Used by the owners' hand-written <see cref="INotificationOwner.TargetSubscriptions"/>.
+    /// Gets the subscriptions in a lazily created field, so that an owner that is never subscribed does not allocate them (a measured
+    /// one-shot cost). Used by the owners' hand-written <see cref="INotificationOwner.TargetSubscriptions"/>.
     /// </summary>
     /// <param name="field">The owner's field.</param>
     /// <returns>The subscriptions.</returns>
@@ -185,7 +185,7 @@ internal sealed class LiveValue
                 handlers(this.owner, inputChangedEventArgs);
             }
 
-            handlers(this.owner, ValueChangedEventArgs);
+            handlers(this.owner, TextChangedEventArgs);
         }
 
         foreach (var observer in Volatile.Read(ref this.observers))
@@ -352,13 +352,13 @@ internal sealed class LiveValue
         {
             if (errors is null)
             {
-                handlers(this.owner, ValueChangedEventArgs);
+                handlers(this.owner, TextChangedEventArgs);
             }
             else
             {
                 try
                 {
-                    handlers(this.owner, ValueChangedEventArgs);
+                    handlers(this.owner, TextChangedEventArgs);
                 }
                 catch (Exception exception)
                 {

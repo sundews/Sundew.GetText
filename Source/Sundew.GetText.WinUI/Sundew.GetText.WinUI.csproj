@@ -32,7 +32,10 @@
     <Compile Include="..\Shared\Xaml\ArgumentInput.cs" Link="Internal\ArgumentInput.cs" />
     <Compile Include="..\Shared\Xaml\ArgumentNameEntry.cs" Link="Internal\ArgumentNameEntry.cs" />
     <Compile Include="..\Shared\Xaml\CountConverter.cs" Link="Internal\CountConverter.cs" />
+    <Compile Include="..\Shared\Xaml\LiveTextCollector.cs" Link="Internal\LiveTextCollector.cs" />
+    <Compile Include="..\Shared\Xaml\LiveTextFollower.cs" Link="Internal\LiveTextFollower.cs" />
     <Compile Include="..\Shared\Xaml\LocalizationRequest.cs" Link="Internal\LocalizationRequest.cs" />
+    <Compile Include="..\Shared\Xaml\XamlValueConversion.cs" Link="Internal\XamlValueConversion.cs" />
   </ItemGroup>
 
   <ItemGroup>

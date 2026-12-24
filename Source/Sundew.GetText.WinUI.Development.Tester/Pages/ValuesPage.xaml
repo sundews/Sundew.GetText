@@ -4,7 +4,7 @@
     xmlns:sgt="using:Sundew.GetText"
     xmlns:vm="using:Sundew.GetText.WinUI.Development.Tester.ViewModels">
     <StackPanel Spacing="2">
-        <!-- E1-E4: enums through Localizations.Value (decision 22). -->
+        <!-- E1-E4: enums through Localizations.Value. -->
         <TextBlock x:Name="StatusText" Text="{sgt:Localize}" sgt:Localizations.Value="{x:Bind ViewModel.Status, Mode=OneWay}" />
         <TextBlock x:Name="FinishedText" Text="{sgt:Localize}" sgt:Localizations.Value="{x:Bind ViewModel.FinishedStatus}" />
         <TextBlock x:Name="ShadeText" Text="{sgt:Localize}" sgt:Localizations.Value="{x:Bind ViewModel.Shade, Mode=OneWay}" />
@@ -19,7 +19,7 @@
         <TextBlock x:Name="TotalText" Text="{sgt:Localize Text='Total: {0:N2}'}" sgt:Localizations.Argument0="{x:Bind ViewModel.Price, Mode=OneWay}" />
         <TextBlock x:Name="StatusFormatText" Text="{sgt:Localize Text='Status: {0}'}" sgt:Localizations.Value="{x:Bind ViewModel.Status, Mode=OneWay}" />
 
-        <!-- N1-N3: names derived from the x:Bind paths (route 1). N3 has the arguments in the other order; the x:Names tell them apart. -->
+        <!-- N1-N3: names derived from the x:Bind paths. N3 has the arguments in the other order; the x:Names tell them apart. -->
         <TextBlock x:Name="NamedForward"
                    Text="{sgt:Localize Text='\{Done} of {Total} files'}"
                    sgt:Localizations.Argument0="{x:Bind ViewModel.Done, Mode=OneWay}"
@@ -47,8 +47,8 @@
         <!-- N10: the element form names the arguments explicitly. -->
         <TextBlock x:Name="ElementFormText" Text="{sgt:Localize Text='\{done} of {total} files'}">
             <sgt:Localizations.Arguments>
-                <sgt:Arg Name="done" Value="{x:Bind ViewModel.Done, Mode=OneWay}" />
-                <sgt:Arg Name="total" Value="{x:Bind ViewModel.Total, Mode=OneWay}" />
+                <sgt:Arg Placeholder="done" Value="{x:Bind ViewModel.Done, Mode=OneWay}" />
+                <sgt:Arg Placeholder="total" Value="{x:Bind ViewModel.Total, Mode=OneWay}" />
             </sgt:Localizations.Arguments>
         </TextBlock>
 
@@ -142,6 +142,65 @@
                     </Binding.Source>
                 </Binding>
             </TextBlock.Text>
+        </TextBlock>
+
+        <!-- Q: converters. The converter maps Localizations.Value to the text to translate (Localizable), the extension translates it and runs
+             the converter again after a language change. Q0: the Converter set by {StaticResource} reaches the extension. -->
+        <TextBlock x:Name="QStatus" Text="{sgt:Localize Converter={StaticResource StatusToText}}" sgt:Localizations.Value="{x:Bind ViewModel.Status, Mode=OneWay}" />
+        <TextBlock x:Name="QShort"
+                   Text="{sgt:Localize Converter={StaticResource StatusToText}, ConverterParameter=Short}"
+                   sgt:Localizations.Value="{x:Bind ViewModel.Status, Mode=OneWay}" />
+        <TextBlock x:Name="QFormat" Text="{sgt:Localize Text='Status: {0}', Converter={StaticResource StatusToText}}" sgt:Localizations.Value="{x:Bind ViewModel.Status, Mode=OneWay}" />
+        <!-- Q4: the converter formats the number in the language, so the text follows a language change while the number stays. -->
+        <TextBlock x:Name="QCulture" Text="{sgt:Localize Text='Total: {0}', Converter={StaticResource CultureNumber}}" sgt:Localizations.Value="{x:Bind ViewModel.Price, Mode=OneWay}" />
+        <TextBlock x:Name="QSetter" sgt:Localizations.Value="{x:Bind ViewModel.Status, Mode=OneWay}">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Setter Property="Text" Value="{sgt:Localize Converter={StaticResource StatusToText}}" />
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+        <!-- Q7: one Value per element, one converter per extension: the text shows the enum, the tooltip the converted text. -->
+        <TextBlock x:Name="QToolTip"
+                   Text="{sgt:Localize}"
+                   ToolTipService.ToolTip="{sgt:Localize Converter={StaticResource StatusToText}}"
+                   sgt:Localizations.Value="{x:Bind ViewModel.Status, Mode=OneWay}" />
+
+        <!-- W: a live text that reaches the extension is shown as its text and followed: W1 as the Value, W2 as the Converter's result,
+             W3 as the Value of a styled element. -->
+        <StackPanel xmlns:c="using:Sundew.GetText.WinUI.Development.Tester.Converters">
+            <StackPanel.Resources>
+                <c:JobProgressConverter x:Key="JobProgress" />
+            </StackPanel.Resources>
+            <TextBlock x:Name="WValue" Text="{sgt:Localize}" sgt:Localizations.Value="{x:Bind ViewModel.Progress}" />
+            <TextBlock x:Name="WConverter" Text="{sgt:Localize Converter={StaticResource JobProgress}}" sgt:Localizations.Value="{x:Bind ViewModel.Job}" />
+            <TextBlock x:Name="WSetter" sgt:Localizations.Value="{x:Bind ViewModel.Progress}">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Text" Value="{sgt:Localize}" />
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+        </StackPanel>
+
+        <!-- FL: live texts that the checks change and replace: a LocalizedFormat as the Value (changed by index), the LocalizedPlural of the
+             bound job from the Converter, the format as {0}, and the Value and the Converter in Style Setters. -->
+        <TextBlock x:Name="LiveValue" Text="{sgt:Localize}" sgt:Localizations.Value="{x:Bind ViewModel.SignedIn, Mode=OneWay}" />
+        <TextBlock x:Name="LiveConverter" Text="{sgt:Localize Converter={StaticResource JobProgress}}" sgt:Localizations.Value="{x:Bind ViewModel.ActiveJob, Mode=OneWay}" />
+        <TextBlock x:Name="LiveFormat" Text="{sgt:Localize Text='Status: {0}'}" sgt:Localizations.Value="{x:Bind ViewModel.SignedIn, Mode=OneWay}" />
+        <TextBlock x:Name="LiveSetter" sgt:Localizations.Value="{x:Bind ViewModel.SignedIn, Mode=OneWay}">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Setter Property="Text" Value="{sgt:Localize}" />
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+        <TextBlock x:Name="LiveSetterConverter" sgt:Localizations.Value="{x:Bind ViewModel.ActiveJob, Mode=OneWay}">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Setter Property="Text" Value="{sgt:Localize Converter={StaticResource JobProgress}}" />
+                </Style>
+            </TextBlock.Style>
         </TextBlock>
     </StackPanel>
 </UserControl>

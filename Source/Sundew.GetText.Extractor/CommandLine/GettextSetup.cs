@@ -17,7 +17,7 @@ using Sundew.GetText.Extractor.Gettext;
 internal static class GettextSetup
 {
     /// <summary>
-    /// Finds the tools; prints the not-found message of 7.1 when they are missing, and the folder and version with <c>-v</c>.
+    /// Finds the tools; prints the not-found message when they are missing, and the folder and version with <c>-v</c>.
     /// </summary>
     /// <param name="verb">The verb, for the message.</param>
     /// <param name="folder">The <c>--gettext</c> folder, or <see langword="null"/>.</param>

@@ -13,7 +13,7 @@ using Microsoft.UI.Xaml;
 /// <summary>
 /// The translations an element holds, in <see cref="Localizations.TargetsProperty"/>.
 /// </summary>
-/// <remarks>The list is a <see cref="List{T}"/> of <see cref="object"/>, the form that crossed into WinUI under NativeAOT in the prototypes.</remarks>
+/// <remarks>The list is a <see cref="List{T}"/> of <see cref="object"/>, the form that crosses into WinUI under NativeAOT.</remarks>
 internal static class LocalizationTargets
 {
     /// <summary>

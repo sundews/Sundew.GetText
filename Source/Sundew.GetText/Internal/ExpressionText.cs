@@ -9,7 +9,7 @@ namespace Sundew.GetText.Internal;
 
 /// <summary>
 /// Compares the source texts of two expressions as the compiler passes them through [CallerArgumentExpression]. <see cref="Matches(string?, string?)"/> is
-/// the rule that decides which holes of a plural hold its count (decision 3); <see cref="IsSameValue"/> decides which holes of a plural's
+/// the rule that decides which holes of a plural hold its count; <see cref="IsSameValue"/> decides which holes of a plural's
 /// singular text that are not name paths share a hole of its plural text (<see cref="MsgIdShape"/>, which joins name paths by their names).
 /// Shared with the analyzer (SGT0004, SGT0005, SGT0008 and SGT0009), so build time and run time agree.
 /// </summary>

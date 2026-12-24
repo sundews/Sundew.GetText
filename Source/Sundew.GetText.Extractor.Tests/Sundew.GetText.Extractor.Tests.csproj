@@ -21,6 +21,14 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Where the .po files of the repository are, for the test that compares PoLoader with msgfmt. -->
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>SourceDirectory</_Parameter1>
+      <_Parameter2>$(MSBuildThisFileDirectory)..</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <ItemGroup>
     <None Include="TestData\**\*" CopyToOutputDirectory="PreserveNewest" />
     <None Include="CrossCheck\Corpus.cs;CrossCheck\CorpusStatus.cs" Link="TestData\CrossCheck\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Sundew.GetText.Extractor.Development.Sample\Program.cs" Link="TestData\Sample\Program.cs" CopyToOutputDirectory="PreserveNewest" />

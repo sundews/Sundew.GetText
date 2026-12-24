@@ -15,14 +15,13 @@ using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using AwesomeAssertions;
-using Sundew.Base.Notifications;
 using Sundew.GetText.Loaders;
 using Sundew.GetText.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// A catalog that fails to load is swallowed and traced, and reported through <see cref="LocalizationManager.CatalogLoadFailed"/>
-/// (decision 2, follow-up design 2).
+/// A catalog that fails to load is swallowed and traced, and reported through
+/// <see cref="LocalizationManager.CatalogLoadFailed"/>.
 /// </summary>
 /// <remarks>
 /// The event is static, so each test uses its own domain and looks only at the events of that domain.
@@ -65,29 +64,59 @@ public class CatalogLoadFailedTest
     public void CatalogLoadFailed_When_ASubscriberThrows_Then_TheNextSubscriberRunsAndTheLookupReturnsTheMsgid()
     {
         var domain = NewDomain();
-        var owner = new Owner();
+        var message = "subscriber " + domain;
         var received = new List<string>();
-        LocalizationManager.CatalogLoadFailed.Subscribe(
-            (e, _, _) => e.Domain == domain ? throw new InvalidOperationException("subscriber") : default,
-            owner);
-        LocalizationManager.CatalogLoadFailed.Subscribe(
-            (e, _, _) =>
-            {
-                if (e.Domain == domain)
-                {
-                    received.Add(e.CultureName);
-                }
-
-                return default;
-            },
-            owner);
+        using var trace = new TraceRecorder(message);
+        using var throwing = new Subscriber(domain, _ => throw new InvalidOperationException(message));
+        using var second = new Subscriber(domain, e => received.Add(e.CultureName));
         using var registration = LocalizationManager.RegisterCatalogs(domain, new CountingSource(new InvalidOperationException("broken")));
 
         var act = () => new LocalizationManager(Cultures.Danish).GetString(domain, "Open");
 
         act.Should().NotThrow().Which.Should().Be("Open");
         received.Should().Equal("da");
-        GC.KeepAlive(owner);
+        trace.Messages.Should().ContainSingle().Which.Should().Contain("CatalogLoadFailed subscriber threw");
+    }
+
+    [Test]
+    public void CatalogLoadFailed_When_ALiveTextLoadsTheCatalogAndASubscriberThrows_Then_TheNextSubscriberRunsAndTheTextIsTheMsgid()
+    {
+        var domain = NewDomain();
+        var received = new List<string>();
+        using var throwing = new Subscriber(domain, _ => throw new InvalidOperationException("subscriber"));
+        using var second = new Subscriber(domain, e => received.Add(e.CultureName));
+        using var registration = LocalizationManager.RegisterCatalogs(domain, new CountingSource(new InvalidOperationException("broken")));
+        var text = new LocalizationManager(Cultures.Danish).Text(domain, "Open");
+
+        text.Text.Should().Be("Open");
+
+        received.Should().Equal("da");
+    }
+
+    [Test]
+    public void CatalogLoadFailed_When_ItIsRaised_Then_TheSenderIsNull()
+    {
+        var domain = NewDomain();
+        var senders = new List<object?>();
+        EventHandler<CatalogLoadFailed> handler = (sender, e) =>
+        {
+            if (e.Domain == domain)
+            {
+                senders.Add(sender);
+            }
+        };
+        LocalizationManager.CatalogLoadFailed += handler;
+        try
+        {
+            using var registration = LocalizationManager.RegisterCatalogs(domain, new CountingSource(new InvalidOperationException("broken")));
+            new LocalizationManager(Cultures.Danish).GetString(domain, "Open");
+        }
+        finally
+        {
+            LocalizationManager.CatalogLoadFailed -= handler;
+        }
+
+        senders.Should().Equal(new object?[] { null });
     }
 
     [Test]
@@ -96,26 +125,14 @@ public class CatalogLoadFailedTest
         var domain = NewDomain();
         var source = new CountingSource(new InvalidOperationException("broken"));
         var manager = new LocalizationManager(Cultures.Danish);
-        var owner = new Owner();
         var translated = new List<string>();
-        LocalizationManager.CatalogLoadFailed.Subscribe(
-            (e, _, _) =>
-            {
-                if (e.Domain == domain)
-                {
-                    translated.Add(manager.GetString(domain, "Open"));
-                }
-
-                return default;
-            },
-            owner);
+        using var subscriber = new Subscriber(domain, _ => translated.Add(manager.GetString(domain, "Open")));
         using var registration = LocalizationManager.RegisterCatalogs(domain, source);
 
         manager.GetString(domain, "Open").Should().Be("Open");
 
         translated.Should().Equal("Open");
         source.Calls.Should().Be(1);
-        GC.KeepAlive(owner);
     }
 
     [Test]
@@ -167,20 +184,36 @@ public class CatalogLoadFailedTest
     }
 
     [Test]
-    public void CatalogLoadFailed_When_TheSubscriberIsCollected_Then_ItIsNotKeptAlive()
+    public void CatalogLoadFailed_When_NothingElseReferencesTheSubscriber_Then_ItIsKeptAliveAndStillGetsTheEvent()
     {
         var domain = NewDomain();
         var calls = new StrongBox<int>();
-        var owner = SubscribeWithUnreferencedOwner(domain, calls);
+        var subscriber = SubscribeUnreferencedLogger(domain, calls);
         using var registration = LocalizationManager.RegisterCatalogs(domain, new CountingSource(new InvalidOperationException("broken")));
 
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-        GC.Collect();
+        Collect();
         new LocalizationManager(Cultures.Danish).GetString(domain, "Open");
 
-        owner.TryGetTarget(out _).Should().BeFalse();
-        calls.Value.Should().Be(0);
+        calls.Value.Should().Be(1);
+
+        // It unsubscribed when it got the event, so nothing keeps it alive any more.
+        Collect();
+        subscriber.TryGetTarget(out _).Should().BeFalse();
+    }
+
+    [Test]
+    public void CatalogLoadFailed_When_TheSubscriberUnsubscribed_Then_ItGetsNoMoreEvents()
+    {
+        var domain = NewDomain();
+        var recorder = new Recorder(domain);
+        using var registration = LocalizationManager.RegisterCatalogs(domain, new CountingSource(new InvalidOperationException("broken")));
+        new LocalizationManager(Cultures.Danish).GetString(domain, "Open");
+        recorder.Events.Should().HaveCount(1);
+
+        recorder.Dispose();
+        new LocalizationManager(Cultures.French).GetString(domain, "Open");
+
+        recorder.Events.Should().HaveCount(1);
     }
 
     [Test]
@@ -188,19 +221,8 @@ public class CatalogLoadFailedTest
     {
         var domain = NewDomain();
         using var context = new SingleThreadSynchronizationContext();
-        var owner = new Owner();
         var logged = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        LocalizationManager.CatalogLoadFailed.Subscribe(
-            async (e, _, _) =>
-            {
-                if (e.Domain == domain)
-                {
-                    // An asynchronous logger that continues on the UI thread, after the lookup returned.
-                    await Task.Yield();
-                    logged.TrySetResult(e.CultureName);
-                }
-            },
-            owner);
+        using var subscriber = new Subscriber(domain, e => _ = LogAsync(e));
         using var registration = LocalizationManager.RegisterCatalogs(domain, new CountingSource(new InvalidOperationException("broken")));
         var manager = new LocalizationManager(Cultures.Danish);
 
@@ -208,7 +230,13 @@ public class CatalogLoadFailedTest
 
         logged.Task.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
         logged.Task.Result.Should().Be("da");
-        GC.KeepAlive(owner);
+
+        async Task LogAsync(CatalogLoadFailed e)
+        {
+            // An asynchronous logger that continues on the UI thread, after the lookup returned.
+            await Task.Yield();
+            logged.TrySetResult(e.CultureName);
+        }
     }
 
     [Test]
@@ -220,26 +248,22 @@ public class CatalogLoadFailedTest
         var manager = new LocalizationManager(Cultures.Danish);
         var text = manager.Text(domain, "Open");
         string? shown = null;
-        text.PropertyChanged += (_, _) => shown = text.Value;
-        var owner = new Owner();
-        LocalizationManager.CatalogLoadFailed.Subscribe(
-            (e, _, _) =>
+        text.PropertyChanged += (_, _) => shown = text.Text;
+        using var subscriber = new Subscriber(
+            domain,
+            _ =>
             {
-                if (e.Domain == domain && ReferenceEquals(manager.Culture, Cultures.Danish))
+                if (ReferenceEquals(manager.Culture, Cultures.Danish))
                 {
                     manager.Culture = Cultures.English;
                 }
+            });
 
-                return default;
-            },
-            owner);
-
-        shown = text.Value;
+        shown = text.Text;
 
         manager.Culture.Should().BeSameAs(Cultures.English);
         shown.Should().Be("Open (en)");
-        text.Value.Should().Be("Open (en)");
-        GC.KeepAlive(owner);
+        text.Text.Should().Be("Open (en)");
     }
 
     [Test]
@@ -249,27 +273,20 @@ public class CatalogLoadFailedTest
         using var registration = LocalizationManager.RegisterCatalogs(domain, new CountingSource(new InvalidOperationException("broken")));
         var manager = new LocalizationManager(Cultures.Danish);
         var text = manager.Text(domain, "Open");
-        var owner = new Owner();
         var otherThreadFinished = false;
-        LocalizationManager.CatalogLoadFailed.Subscribe(
-            (e, _, _) =>
+        using var subscriber = new Subscriber(
+            domain,
+            e =>
             {
-                if (e.Domain == domain)
-                {
-                    // Like Dispatcher.Invoke: run work on another thread and wait for it; that work reads the same live text.
-                    var other = new Thread(() => _ = text.Value) { IsBackground = true };
-                    other.Start();
-                    otherThreadFinished = other.Join(TimeSpan.FromSeconds(5));
-                }
+                // Like Dispatcher.Invoke: run work on another thread and wait for it; that work reads the same live text.
+                var other = new Thread(() => _ = text.Text) { IsBackground = true };
+                other.Start();
+                otherThreadFinished = other.Join(TimeSpan.FromSeconds(5));
+            });
 
-                return default;
-            },
-            owner);
-
-        text.Value.Should().Be("Open");
+        text.Text.Should().Be("Open");
 
         otherThreadFinished.Should().BeTrue();
-        GC.KeepAlive(owner);
     }
 
     private static string NewDomain()
@@ -277,58 +294,91 @@ public class CatalogLoadFailedTest
         return "Test." + Guid.NewGuid().ToString("N");
     }
 
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private static WeakReference<Owner> SubscribeWithUnreferencedOwner(string domain, StrongBox<int> calls)
+    private static void Collect()
     {
-        var owner = new Owner();
-        LocalizationManager.CatalogLoadFailed.Subscribe(
-            (e, _, _) =>
-            {
-                if (e.Domain == domain)
-                {
-                    Interlocked.Increment(ref calls.Value);
-                }
-
-                return default;
-            },
-            owner);
-        return new WeakReference<Owner>(owner);
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
     }
 
-    private sealed class Owner : INotificationOwner
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference<OneTimeLogger> SubscribeUnreferencedLogger(string domain, StrongBox<int> calls)
     {
-        public Subscriptions TargetSubscriptions { get; } = new();
+        return new WeakReference<OneTimeLogger>(new OneTimeLogger(domain, calls));
     }
 
     /// <summary>
-    /// Records the events of one domain while it is not disposed.
+    /// Counts the first event of one domain and then unsubscribes itself; only the event references it.
+    /// </summary>
+    private sealed class OneTimeLogger
+    {
+        private readonly string domain;
+        private readonly StrongBox<int> calls;
+
+        public OneTimeLogger(string domain, StrongBox<int> calls)
+        {
+            this.domain = domain;
+            this.calls = calls;
+            LocalizationManager.CatalogLoadFailed += this.OnCatalogLoadFailed;
+        }
+
+        private void OnCatalogLoadFailed(object? sender, CatalogLoadFailed e)
+        {
+            if (e.Domain == this.domain)
+            {
+                this.calls.Value++;
+                LocalizationManager.CatalogLoadFailed -= this.OnCatalogLoadFailed;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Calls a handler for the events of one domain until it is disposed.
+    /// </summary>
+    private sealed class Subscriber : IDisposable
+    {
+        private readonly string domain;
+        private readonly Action<CatalogLoadFailed> handler;
+
+        public Subscriber(string domain, Action<CatalogLoadFailed> handler)
+        {
+            this.domain = domain;
+            this.handler = handler;
+            LocalizationManager.CatalogLoadFailed += this.OnCatalogLoadFailed;
+        }
+
+        public void Dispose()
+        {
+            LocalizationManager.CatalogLoadFailed -= this.OnCatalogLoadFailed;
+        }
+
+        private void OnCatalogLoadFailed(object? sender, CatalogLoadFailed e)
+        {
+            if (e.Domain == this.domain)
+            {
+                this.handler(e);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Records the events of one domain until it is disposed.
     /// </summary>
     private sealed class Recorder : IDisposable
     {
         private readonly ConcurrentQueue<CatalogLoadFailed> events = new();
-        private readonly Owner owner = new();
-        private readonly Subscription subscription;
+        private readonly Subscriber subscriber;
 
         public Recorder(string domain)
         {
-            this.subscription = LocalizationManager.CatalogLoadFailed.Subscribe(
-                (e, _, _) =>
-                {
-                    if (e.Domain == domain)
-                    {
-                        this.events.Enqueue(e);
-                    }
-
-                    return default;
-                },
-                this.owner);
+            this.subscriber = new Subscriber(domain, this.events.Enqueue);
         }
 
         public IReadOnlyList<CatalogLoadFailed> Events => this.events.ToArray();
 
         public void Dispose()
         {
-            this.subscription.Unsubscribe();
+            this.subscriber.Dispose();
         }
     }
 
@@ -355,6 +405,8 @@ public class CatalogLoadFailedTest
 
             return this.inner.TryLoad(domain, cultureName);
         }
+
+        public IReadOnlyCollection<string> GetCultureNames(string domain) => this.inner.GetCultureNames(domain);
     }
 
     /// <summary>
@@ -382,5 +434,7 @@ public class CatalogLoadFailedTest
 
             return null;
         }
+
+        public IReadOnlyCollection<string> GetCultureNames(string domain) => Array.Empty<string>();
     }
 }

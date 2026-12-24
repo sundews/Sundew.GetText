@@ -11,8 +11,8 @@
         <!-- N11: the element form names the arguments without the generator. -->
         <TextBlock x:Name="ElementFormText" Text="{sgt:Localize Text='\{Done} of {Total} files'}">
             <sgt:Localizations.Arguments>
-                <sgt:Arg Name="Total" Value="{x:Bind Total, Mode=OneWay}" />
-                <sgt:Arg Name="Done" Value="{x:Bind Done, Mode=OneWay}" />
+                <sgt:Arg Placeholder="Total" Value="{x:Bind Total, Mode=OneWay}" />
+                <sgt:Arg Placeholder="Done" Value="{x:Bind Done, Mode=OneWay}" />
             </sgt:Localizations.Arguments>
         </TextBlock>
     </StackPanel>

@@ -7,6 +7,7 @@
 
 namespace Sundew.GetText.Wpf.Tests;
 
+using System.Globalization;
 using System.Threading.Tasks;
 using System.Windows.Controls;
 using AwesomeAssertions;
@@ -36,6 +37,33 @@ public class LocalizeExtensionTest
         await WpfXaml.Pump();
 
         block.Text.Should().Be("Åbn");
+    }
+
+    [Test]
+    public async Task Localize_When_TheXamlIsLoadedInsideAScope_Then_ItFollowsTheManagerOfTheScope()
+    {
+        using var language = new LanguageScope("en");
+        using var catalogs = LocalizationManager.RegisterCatalogs("WpfScope", new DictionaryCatalogSource().Add("da", "Open", "Åbn").Add("de", "Open", "Öffnen"));
+        var danish = new LocalizationManager(CultureInfo.GetCultureInfo("da"));
+        TextBlock scoped;
+        using (danish.Use())
+        {
+            scoped = WpfXaml.Parse<TextBlock>("""<TextBlock Text="{sgt:Localize Open, Domain=WpfScope}" />""");
+        }
+
+        var outside = WpfXaml.Parse<TextBlock>("""<TextBlock Text="{sgt:Localize Open, Domain=WpfScope}" />""");
+        await WpfXaml.Pump();
+
+        scoped.Text.Should().Be("Åbn");
+        outside.Text.Should().Be("Open");
+        danish.Culture = CultureInfo.GetCultureInfo("de");
+        await WpfXaml.Pump();
+        scoped.Text.Should().Be("Öffnen");
+        outside.Text.Should().Be("Open");
+        LanguageScope.Set("da");
+        await WpfXaml.Pump();
+        scoped.Text.Should().Be("Öffnen");
+        outside.Text.Should().Be("Åbn");
     }
 
     [Test]
@@ -125,8 +153,8 @@ public class LocalizeExtensionTest
                 <TextBlock>
                     <TextBlock.Text>
                         <sgt:Localize Text="{}{Who} has {Count} files" Domain="WpfArg">
-                            <sgt:Arg Name="Count" Value="{Binding FileCount}" />
-                            <sgt:Arg Name="Who" Value="{Binding UserName}" />
+                            <sgt:Arg Placeholder="Count" Value="{Binding FileCount}" />
+                            <sgt:Arg Placeholder="Who" Value="{Binding UserName}" />
                         </sgt:Localize>
                     </TextBlock.Text>
                 </TextBlock>
@@ -149,10 +177,35 @@ public class LocalizeExtensionTest
     }
 
     [Test]
-    public async Task Localize_When_AnArgumentHasNoName_Then_ItFillsTheHoleAtItsPosition()
+    [Arguments("{sgt:Localize '{}{Who} signed in', {Binding}, Domain=WpfUnnamed}", "{Who} signed in")]
+    [Arguments("{sgt:Localize '{}{Who} signed in', {Binding [0]}, Domain=WpfUnnamed}", "{Who} signed in")]
+    [Arguments("{sgt:Localize '{}{Who} signed in', Carol, Domain=WpfUnnamed}", "{Who} signed in")]
+    [Arguments("{sgt:Localize '{}{Who} signed in', Argument0=Carol, Domain=WpfUnnamed}", "{Who} signed in")]
+    [Arguments("{sgt:Localize '{}{Who} signed in', Argument0={sgt:Localize Carol}, Domain=WpfUnnamed}", "{Who} signed in")]
+    [Arguments("{sgt:Localize '{}{Text} signed in', {Binding Source={sgt:Localize Carol}}, Domain=WpfUnnamed}", "{Text} signed in")]
+    [Arguments("{sgt:Localize '{}{0} and {Who}', {Binding}, Domain=WpfUnnamed}", "Carol and {Who}")]
+    [Arguments("{sgt:Localize '{}{Who} and {0}', {Binding}, Domain=WpfUnnamed}", "{Who} and {0}")]
+    [Arguments("{sgt:Localize '{}{0} and {1}', {Binding}, Dave, Domain=WpfUnnamed}", "Carol and Dave")]
+    [Arguments("{sgt:Localize '{}{Length} of {Who}', {Binding Length}, {Binding}, Domain=WpfUnnamed}", "5 of {Who}")]
+    public async Task Localize_When_AnArgumentHasNoName_Then_ItFillsOnlyTheHoleWithItsNumber(string usage, string text)
     {
         using var language = new LanguageScope("en");
-        var block = WpfXaml.Parse<TextBlock>("""<TextBlock Text="{sgt:Localize '{}{Who} signed in', {Binding}, Domain=WpfUnnamed}" />""");
+        var block = WpfXaml.Parse<TextBlock>("<TextBlock Text=\"" + usage + "\" />");
+        block.DataContext = "Carol";
+        await WpfXaml.Pump();
+
+        block.Text.Should().Be(text);
+    }
+
+    [Test]
+    [Arguments("{Binding Text, Source={sgt:Localize Carol}}")]
+    [Arguments("{Binding Source={sgt:Localize Carol}, Path=Text}")]
+    [Arguments("{Binding Text, Source={x:Static local:LiveTexts.Carol}}")]
+    [Arguments("{sgt:Arg ' Text ', {Binding}}")]
+    public async Task Localize_When_ThePathOrPlaceholderIsWritten_Then_ItNamesTheArgument(string argument)
+    {
+        using var language = new LanguageScope("en");
+        var block = WpfXaml.Parse<TextBlock>("<TextBlock Text=\"{sgt:Localize '{}{Text} signed in', " + argument + ", Domain=WpfNamedByPath}\" />");
         block.DataContext = "Carol";
         await WpfXaml.Pump();
 
@@ -243,6 +296,22 @@ public class LocalizeExtensionTest
         await WpfXaml.Pump();
 
         await Task.Run(() => LanguageScope.Set("da"));
+        await WpfXaml.Pump();
+
+        Text(panel, 0).Should().Be("Åbn");
+        Text(panel, 1).Should().Be("3 filer");
+    }
+
+    [Test]
+    public async Task Localize_When_TheCatalogsChangeOnAnotherThread_Then_TheTextUpdatesOnTheUIThread()
+    {
+        using var language = new LanguageScope("da");
+        var panel = WpfXaml.Parse<StackPanel>("""<StackPanel><TextBlock Text="{sgt:Localize Open, Domain=WpfReload}" /><TextBlock Text="{sgt:Localize '{}{0} files', 3, Domain=WpfReload}" /></StackPanel>""");
+        await WpfXaml.Pump();
+        Text(panel, 0).Should().Be("Open");
+
+        // As a .po file that was saved does, from a thread of the thread pool.
+        using var catalogs = await Task.Run(() => LocalizationManager.RegisterCatalogs("WpfReload", new DictionaryCatalogSource().Add("da", "Open", "Åbn").Add("da", "{0} files", "{0} filer")));
         await WpfXaml.Pump();
 
         Text(panel, 0).Should().Be("Åbn");

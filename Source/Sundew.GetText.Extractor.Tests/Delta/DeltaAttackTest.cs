@@ -17,7 +17,7 @@ using Sundew.GetText.Extractor.Po;
 using TUnit.Core;
 
 /// <summary>
-/// The eight attacks that broke the delta prototype (delta-result.txt, "verify") [plan: "Those cases become tests"]: two deltas from one
+/// The eight attacks that broke an early version of the delta commands: two deltas from one
 /// base, the plural form count, a wrong language, partly filled plurals, false friends, stripped comments, placeholder renames, and edits
 /// under an edited msgid.
 /// </summary>

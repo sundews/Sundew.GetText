@@ -14,7 +14,7 @@ using System.Linq;
 using Sundew.GetText.Extractor.Po;
 
 /// <summary>
-/// Whether a .po is out of step with its .pot, that is, whether <c>sgx update</c> would change it (UNCONFIRMED U43): the active keys and
+/// Whether a .po is out of step with its .pot, that is, whether <c>sgx update</c> would change it: the active keys and
 /// their order, msgid_plural, the flags msgmerge takes from the template (all but <c>fuzzy</c>), <c>#.</c>, <c>#:</c> and
 /// POT-Creation-Date.
 /// </summary>

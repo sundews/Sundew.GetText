@@ -52,12 +52,17 @@ internal static class ExtractCommand
         inputs.WriteNotes(verb.Verbose, environment);
         if (inputs.Projects.Count == 0)
         {
+            foreach (var diagnostic in inputs.Diagnostics)
+            {
+                environment.Error.WriteLine(diagnostic.ToString());
+            }
+
             throw new SgxInputException("no project in scope: a project is extracted when it references Sundew.GetText, is not a test project and does not set SundewGetTextExtract to false.");
         }
 
-        var diagnostics = new List<SgxDiagnostic>();
+        var diagnostics = new List<SgxDiagnostic>(inputs.Diagnostics);
         var suppressions = new Suppressions();
-        var templates = ExtractionRun.Extract(inputs.Projects, new ExtractOptions(verb.Catalogs, verb.ForeignDomains, aliases), diagnostics, suppressions);
+        var templates = ExtractionRun.Extract(inputs.Projects, inputs.AllProjects, new ExtractOptions(verb.Catalogs, verb.ForeignDomains, aliases), diagnostics, suppressions);
         var changed = new List<string>();
         var failed = false;
         foreach (var template in templates)
@@ -149,7 +154,7 @@ internal static class ExtractCommand
 
     private static void WriteReport(string path, List<DomainTemplate> templates, List<SgxDiagnostic> diagnostics)
     {
-        // One line per usage and per diagnostic, tab-separated, with tabs and line breaks escaped (UNCONFIRMED: the format is not agreed).
+        // One line per usage and per diagnostic, tab-separated, with tabs and line breaks escaped.
         var builder = new StringBuilder();
         builder.Append("kind\tpath\tline\tdomain\tmsgctxt\tmsgid\tmsgid_plural\tformatted\n");
         foreach (var template in templates)

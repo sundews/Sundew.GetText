@@ -105,6 +105,8 @@ public class NamedHolesTest
     [Arguments("{0:N2} MB", null, "Numbered", new[] { "0" })]
     [Arguments("Open", null, "Numbered", new string[0])]
     [Arguments("{name} {0}", null, "Misplaced", new[] { "name", "0" })]
+    [Arguments("{name} {0 }", null, "Misplaced", new[] { "name", "0 " })]
+    [Arguments("{0} {01} {name}", null, "Named", new[] { "0", "01", "name" })]
     [Arguments("{name", null, "Malformed", new string[0])]
     public void GetArgumentNames_When_Read_Then_TheNamesArePluralFirstInOrderOfFirstAppearance(string msgId, string? pluralMsgId, string expectedLayout, string[] expectedNames)
     {
@@ -117,5 +119,16 @@ public class NamedHolesTest
         {
             names.Should().Equal(expectedNames);
         }
+    }
+
+    [Test]
+    [Arguments(new[] { "name", "0" }, 1)]
+    [Arguments(new[] { "name", "0 " }, 1)]
+    [Arguments(new[] { "0", "01", "name", "2" }, 3)]
+    [Arguments(new[] { "0", "01", "name" }, -1)]
+    [Arguments(new[] { "name", "total" }, -1)]
+    public void FindMisplaced_When_ANumberIsNotItsPlace_Then_ItsPlaceIsReturned(string[] names, int expected)
+    {
+        NamedHoles.FindMisplaced(names).Should().Be(expected);
     }
 }

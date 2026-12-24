@@ -11,7 +11,7 @@ using System;
 using System.Collections.Generic;
 
 /// <summary>
-/// Puts an element's values in the argument order of a text (<see cref="LocalizationManager.GetArgumentNames"/>), route 1: by name from
+/// Puts an element's values in the argument order of a text (<see cref="LocalizationManager.GetArgumentNames"/>): by name from
 /// the element form, by the names the generator derived for this XAML file, or by number for a numbered hole.
 /// </summary>
 /// <remarks>
@@ -39,6 +39,26 @@ internal static class ArgumentAssembler
     }
 
     /// <summary>
+    /// Determines whether a text shows the Value: a numbered hole <c>{0}</c> takes it when no argument 0 is set and no argument is named 0.
+    /// </summary>
+    /// <param name="holeNames">The argument names of the text, in argument order.</param>
+    /// <param name="input">The element's values.</param>
+    /// <param name="entry">The derived names, or <see langword="null"/>.</param>
+    /// <returns><see langword="true"/> when a hole of the text takes the Value.</returns>
+    public static bool TakesValue(IReadOnlyList<string> holeNames, ArgumentInput input, ArgumentNameEntry? entry)
+    {
+        foreach (var name in holeNames)
+        {
+            if (!TryGetByName(name, input, entry, out _) && IsValueHole(name, input))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Gets the value of one argument.
     /// </summary>
     /// <param name="name">The argument name.</param>
@@ -47,11 +67,33 @@ internal static class ArgumentAssembler
     /// <returns>The value, or the raw hole <c>{name}</c> when no value has the name.</returns>
     public static object? GetArgument(string name, ArgumentInput input, ArgumentNameEntry? entry)
     {
+        if (TryGetByName(name, input, entry, out var value))
+        {
+            return value;
+        }
+
+        if (IsValueHole(name, input))
+        {
+            // 'Status: {0}' with Localizations.Value: the (translated) value is the first argument.
+            return input.Value;
+        }
+
+        if (TryParseNumber(name, out var number) && number < input.Arguments.Length)
+        {
+            return input.Arguments[number];
+        }
+
+        return "{" + name + "}";
+    }
+
+    private static bool TryGetByName(string name, ArgumentInput input, ArgumentNameEntry? entry, out object? value)
+    {
         foreach (var pair in input.Named)
         {
             if (string.Equals(pair.Key, name, StringComparison.Ordinal))
             {
-                return pair.Value;
+                value = pair.Value;
+                return true;
             }
         }
 
@@ -60,35 +102,31 @@ internal static class ArgumentAssembler
             var index = entry.IndexOf(name);
             if (index >= 0 && index < input.Arguments.Length)
             {
-                return input.Arguments[index];
+                value = input.Arguments[index];
+                return true;
             }
 
             if (input.HasCount && string.Equals(entry.CountName, name, StringComparison.Ordinal))
             {
-                return input.Count;
+                value = input.Count;
+                return true;
             }
         }
 
-        if (TryParseNumber(name, out var number))
-        {
-            if (number == 0 && input.HasValue && (input.Arguments.Length == 0 || input.Arguments[0] is null))
-            {
-                // 'Status: {0}' with Localizations.Value: the (translated) value is the first argument.
-                return input.Value;
-            }
+        value = null;
+        return false;
+    }
 
-            if (number < input.Arguments.Length)
-            {
-                return input.Arguments[number];
-            }
-        }
-
-        return "{" + name + "}";
+    private static bool IsValueHole(string name, ArgumentInput input)
+    {
+        return TryParseNumber(name, out var number) && number == 0 && input.HasValue && (input.Arguments.Length == 0 || input.Arguments[0] is null);
     }
 
     private static bool TryParseNumber(string name, out int number)
     {
+        // A number may have spaces after it, as in string.Format.
         number = 0;
+        name = name.TrimEnd(' ');
         if (name.Length == 0 || name.Length > 6)
         {
             return false;

@@ -16,7 +16,7 @@ using Sundew.GetText.Extractor.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// Which templates and .po files the verbs after extract work on (U7).
+/// Which templates and .po files the verbs after extract work on.
 /// </summary>
 public class CatalogResolverTest
 {

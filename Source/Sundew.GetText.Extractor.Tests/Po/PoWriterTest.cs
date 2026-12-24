@@ -13,7 +13,7 @@ using Sundew.GetText.Extractor.Po;
 using TUnit.Core;
 
 /// <summary>
-/// The PO writer lays strings out as msgmerge does (F3) and normalizes entries as msgmerge would (section 6.4).
+/// The PO writer lays strings out as msgmerge does and normalizes entries as msgmerge would.
 /// </summary>
 public class PoWriterTest
 {
@@ -22,7 +22,7 @@ public class PoWriterTest
     [Arguments(72, true)]
     public void WriteString_When_FirstLineIs79Or80Columns_Then_ItWrapsAt80(int length, bool wraps)
     {
-        // msgid, a space and the quotes take 8 columns: 71 characters make a line of 79 (fits), 72 one of 80 (wraps, F3).
+        // msgid, a space and the quotes take 8 columns: 71 characters make a line of 79 (fits), 72 one of 80 (wraps).
         var text = Words(length);
         var builder = new StringBuilder();
 
@@ -74,6 +74,18 @@ public class PoWriterTest
 
         var expected = breaks ? "\"" + first + " \"\n\"" + word + " \"\n\"{name}\"\n" : "\"" + first + " " + word + " \"\n\"{name}\"\n";
         builder.ToString().Should().Be("msgid \"\"\n" + expected);
+    }
+
+    [Test]
+    public void WriteString_When_TheLastLineBreakDoesNotFit_Then_ItStaysWithTheTextBeforeIt()
+    {
+        // The end of Latvian's Plural-Forms: a break is allowed after ';' but not right before the \n that ends the line.
+        var text = new string('x', 73) + " 2);\n";
+        var builder = new StringBuilder();
+
+        PoWriter.WriteString(builder, string.Empty, "msgstr", text, true);
+
+        builder.ToString().Should().Be("msgstr \"\"\n\"" + new string('x', 73) + " \"\n\"2);\\n\"\n");
     }
 
     [Test]

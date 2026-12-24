@@ -8,11 +8,12 @@
 namespace Sundew.GetText.WinUI.Generator.Model;
 
 /// <summary>
-/// A child of <c>&lt;Owner.Arguments&gt;</c> (the element form): its type and its literal Name.
+/// A child of <c>&lt;Owner.Arguments&gt;</c> (the element form): its type and its literal Placeholder.
 /// </summary>
 /// <param name="Owner">The owner type of the property element.</param>
 /// <param name="Type">The child's type.</param>
-/// <param name="Name">The literal Name, or <see langword="null"/>.</param>
+/// <param name="Name">The name it gives, its literal Placeholder, or <see langword="null"/>.</param>
+/// <param name="HasUnknownName">Whether its Placeholder is a markup extension or an element, which names it at run time only.</param>
 /// <param name="Line">The 1-based line.</param>
 /// <param name="Column">The 1-based column.</param>
-internal sealed record ElementArgument(XamlTypeName Owner, XamlTypeName Type, string? Name, int Line, int Column);
+internal sealed record ElementArgument(XamlTypeName Owner, XamlTypeName Type, string? Name, bool HasUnknownName, int Line, int Column);

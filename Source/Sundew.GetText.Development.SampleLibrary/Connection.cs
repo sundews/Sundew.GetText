@@ -8,7 +8,7 @@
 namespace Sundew.GetText.Development.SampleLibrary;
 
 /// <summary>
-/// A connection state whose texts the generator registers (decision 22).
+/// A connection state whose texts the generator registers.
 /// </summary>
 [LocalizedEnum]
 public enum Connection

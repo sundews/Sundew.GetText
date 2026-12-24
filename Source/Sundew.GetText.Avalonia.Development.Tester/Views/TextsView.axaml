@@ -18,7 +18,7 @@
       <Run Name="SignedInRun" Text="{sgt:Localize 'Signed in as'}" />
       <Run Text="{Binding UserName}" FontWeight="Bold" />
     </TextBlock>
-    <!-- A9: the plan's MenuItem and Button forms (Header and Content are typed object). -->
+    <!-- A9: MenuItem and Button forms (Header and Content are typed object). -->
     <Menu>
       <MenuItem Name="OpenMenuItem" Header="{sgt:Localize Open, Context=Menu}" />
     </Menu>
@@ -29,7 +29,7 @@
         <sgt:LocalizeExtension Text="Cancel" />
       </Button.Content>
     </Button>
-    <!-- A4: attached AutomationProperties.Name and ToolTip.Tip; A10: PlaceholderText (the plan's Watermark is obsolete in Avalonia 12). -->
+    <!-- A4: attached AutomationProperties.Name and ToolTip.Tip; A10: PlaceholderText (Watermark is obsolete in Avalonia 12). -->
     <TextBox Name="SearchBox" AutomationProperties.Name="{sgt:Localize 'Search box'}" ToolTip.Tip="{sgt:Localize 'Save the document'}" PlaceholderText="{sgt:Localize Search}" />
     <!-- A5: own control; A6: library control with the app's text (D3: its template shows the library's footer). -->
     <controls:Card Name="OwnCard" Title="{sgt:Localize Summary}" />
@@ -45,7 +45,7 @@
         <sgt:Localize Text="Cancel" />
       </TextBlock.Text>
     </TextBlock>
-    <!-- B1, B2: {Binding Source={sgt:Localize}} (decision 20). -->
+    <!-- B1, B2: {Binding Source={sgt:Localize}}. -->
     <TextBlock Name="SourceBlock" Text="{Binding Source={sgt:Localize Open}}" />
     <TextBox Name="SourceBox" Text="{Binding Source={sgt:Localize Open, Context=Menu}}" />
     <!-- D6b: Domain= in app XAML. -->

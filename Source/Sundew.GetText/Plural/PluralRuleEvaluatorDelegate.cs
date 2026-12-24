@@ -8,8 +8,8 @@
 namespace Sundew.GetText.Plural;
 
 /// <summary>
-/// Represents a plural rule evaluation delegate used in the DefaultPluralRule.
+/// Evaluates a number to a plural form index; used by <see cref="PluralRule"/>.
 /// </summary>
-/// <param name="number">Number whitch needs to be evaluated.</param>
+/// <param name="number">The number to evaluate.</param>
 /// <returns>Plural form index.</returns>
 public delegate int PluralRuleEvaluatorDelegate(long number);

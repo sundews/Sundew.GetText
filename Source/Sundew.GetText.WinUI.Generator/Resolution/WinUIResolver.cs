@@ -15,6 +15,7 @@ using System.Threading;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Sundew.GetText.Generator.Model;
+using Sundew.GetText.Internal;
 using Sundew.GetText.WinUI.Generator.Model;
 using Sundew.GetText.WinUI.Generator.Xaml;
 
@@ -233,6 +234,8 @@ internal static class WinUIResolver
                 var equals = bound.IndexOf('=');
                 diagnostics.Add(DiagnosticInfo.At(Diagnostics.BindingInExtension, filePath, usage.Line, usage.Column, bound.Substring(equals + 1), usage.Extension.Name, bound.Substring(0, equals)));
             }
+
+            CheckConverter(filePath, element, usage, kind, usage.Values, diagnostics);
         }
 
         if (isBase && emitExtensions && options.IsLibrary)
@@ -252,14 +255,19 @@ internal static class WinUIResolver
         var outerIsBinding = usage.Outer is { } outer && outer.XmlNamespace == XamlNamespaces.Presentation && outer.Name == "Binding";
         if (outerIsBinding && usage.OuterProperty == "Source")
         {
-            // Decision 20: {Binding Source={sgt:Localize ...}} is supported, except in a Setter.
+            // {Binding Source={sgt:Localize ...}} is supported, except in a Setter.
             if (usage.InSetter)
             {
                 diagnostics.Add(DiagnosticInfo.At(Diagnostics.BindingInSetter, filePath, usage.Line, usage.Column, usage.Extension.Name));
             }
             else
             {
+                var count = diagnostics.Count;
                 CheckSource(filePath, element, usage, kind, text, diagnostics);
+                if (diagnostics.Count == count && kind == ExtensionKind.Localize && usage.Values is { HasConverter: true, BoundProperties.Count: 0 })
+                {
+                    diagnostics.Add(DiagnosticInfo.At(Diagnostics.ConverterWithoutValue, filePath, usage.Line, usage.Column, "{" + usage.Extension.Name + "}", "as the Source of a binding it gets no Value of its element", "set the property to {" + usage.Extension.Name + " ...} itself"));
+                }
             }
 
             return false;
@@ -267,6 +275,70 @@ internal static class WinUIResolver
 
         diagnostics.Add(DiagnosticInfo.At(Diagnostics.NestedExtension, filePath, usage.Line, usage.Column, usage.Extension.Name, usage.Outer?.Name ?? "?"));
         return false;
+    }
+
+    private static void CheckConverter(string filePath, XamlElementScan element, ExtensionUsage usage, ExtensionKind kind, ExtensionValues values, List<DiagnosticInfo> diagnostics)
+    {
+        var extension = "{" + usage.Extension.Name + "}";
+        if (kind == ExtensionKind.Plural)
+        {
+            const string Advice = "the x:Bind of sgt:Localizations.Count";
+            if (values.HasConverter)
+            {
+                diagnostics.Add(DiagnosticInfo.At(Diagnostics.ConverterOnPlural, filePath, usage.Line, usage.Column, extension, "Converter", Advice));
+            }
+
+            if (values.HasConverterParameter)
+            {
+                diagnostics.Add(DiagnosticInfo.At(Diagnostics.ConverterOnPlural, filePath, usage.Line, usage.Column, extension, "ConverterParameter", Advice));
+            }
+
+            return;
+        }
+
+        if (values.HasConverterParameter && !values.HasConverter)
+        {
+            diagnostics.Add(DiagnosticInfo.At(Diagnostics.ConverterParameterWithoutConverter, filePath, usage.Line, usage.Column, extension));
+        }
+
+        // Not nested, which CheckSource and SGT3103 cover.
+        if (values.HasConverter && usage.Kind != UsageKind.Nested && GetUnusedValue(element, usage, values) is { } unused)
+        {
+            diagnostics.Add(DiagnosticInfo.At(Diagnostics.ConverterWithoutValue, filePath, usage.Line, usage.Column, extension, unused.Reason, unused.Advice));
+        }
+    }
+
+    private static (string Reason, string Advice)? GetUnusedValue(XamlElementScan element, ExtensionUsage usage, ExtensionValues values)
+    {
+        // In a Setter the styled elements set the Value and the arguments, so only the text is checked there.
+        var isSetter = usage.Kind == UsageKind.SetterValue;
+        if (!isSetter && !element.Arguments.Any(x => x.Index == ArgumentUse.ValueIndex))
+        {
+            return ("<" + element.Type.Name + "> sets no sgt:Localizations.Value", "set sgt:Localizations.Value on the element");
+        }
+
+        if (string.IsNullOrEmpty(values.Text) || values.TextIsMarkup)
+        {
+            return null;
+        }
+
+        // The run time converts the Value only where {0} takes it (LocalizationRequest): a numbered text with a hole, or a named one with {0},
+        // when no argument 0 is set. A misplaced text is reported by the format checks.
+        var names = new List<string>();
+        var layout = NamedHoles.GetArgumentNames(values.Text!, null, names);
+        if (layout is not (NamedLayout.Numbered or NamedLayout.Named))
+        {
+            return null;
+        }
+
+        if (layout == NamedLayout.Numbered ? names.Count == 0 : !names.Any(x => NamedHoles.TryParseIndex(x, out var number) && number == 0))
+        {
+            return ("its text '" + values.Text + "' has no {0} that shows sgt:Localizations.Value", "add {0} to the text, or remove the text to show the Value alone");
+        }
+
+        return !isSetter && element.Arguments.Any(x => x.Index == 0 && x.Owner.Name == "Localizations")
+            ? ("sgt:Localizations.Argument0 of <" + element.Type.Name + "> fills {0} instead of the Value", "remove Argument0, or the Value and the Converter")
+            : null;
     }
 
     private static void CheckSource(string filePath, XamlElementScan element, ExtensionUsage usage, ExtensionKind kind, TextUsage? text, List<DiagnosticInfo> diagnostics)
@@ -308,7 +380,7 @@ internal static class WinUIResolver
         }
         else
         {
-            // A constant text: the supported case of decision 20.
+            // A constant text: the supported case of a binding's Source.
             return;
         }
 

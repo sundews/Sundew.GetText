@@ -18,7 +18,7 @@ using Sundew.GetText.Extractor.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// <c>sgx stats</c> (section 10): the counts from sgx's reader, plural form problems, out of step with the .pot, <c>--json</c> and
+/// <c>sgx stats</c>: the counts from sgx's reader, plural form problems, out of step with the .pot, <c>--json</c> and
 /// <c>--check</c> with a fake msgfmt.
 /// </summary>
 public class StatsCommandTest

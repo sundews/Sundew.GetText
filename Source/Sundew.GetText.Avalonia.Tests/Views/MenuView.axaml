@@ -1,0 +1,34 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sgt="https://github.com/sundews/Sundew.GetText"
+             xmlns:core="using:Sundew.GetText"
+             xmlns:globalization="using:System.Globalization"
+             xmlns:infrastructure="using:Sundew.GetText.Tests.Infrastructure"
+             xmlns:local="using:Sundew.GetText.Avalonia.Tests.Infrastructure"
+             x:Class="Sundew.GetText.Avalonia.Tests.Views.MenuView"
+             x:DataType="local:ViewModel">
+  <!-- The language menu and the indicator for the catalog mode of an application, bound to LocalizationManager.Default. -->
+  <StackPanel>
+    <ComboBox Name="Menu"
+              ItemsSource="{Binding AvailableCultures, Source={x:Static core:LocalizationManager.Default}}"
+              SelectedItem="{Binding Culture, Source={x:Static core:LocalizationManager.Default}}">
+      <ComboBox.ItemTemplate>
+        <DataTemplate x:DataType="globalization:CultureInfo">
+          <TextBlock Text="{Binding NativeName}" />
+        </DataTemplate>
+      </ComboBox.ItemTemplate>
+    </ComboBox>
+    <ComboBox Name="ViewModelMenu" x:DataType="infrastructure:LanguageMenu" ItemsSource="{Binding Languages}" SelectedItem="{Binding Selected, Mode=TwoWay}">
+      <ComboBox.ItemTemplate>
+        <DataTemplate x:DataType="globalization:CultureInfo">
+          <TextBlock Text="{Binding NativeName}" />
+        </DataTemplate>
+      </ComboBox.ItemTemplate>
+    </ComboBox>
+    <Border Name="Indicator"
+            IsVisible="{Binding CatalogMode, Source={x:Static core:LocalizationManager.Default}, Converter={x:Static ObjectConverters.NotEqual}, ConverterParameter={x:Static core:CatalogMode.Compiled}}">
+      <TextBlock Name="Mode" Text="{Binding CatalogMode, Source={x:Static core:LocalizationManager.Default}, StringFormat='Catalogs: {0}'}" />
+    </Border>
+    <TextBlock Name="Open" Text="{sgt:Localize Open, Domain=AvMenu}" />
+  </StackPanel>
+</UserControl>

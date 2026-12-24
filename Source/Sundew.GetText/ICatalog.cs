@@ -38,9 +38,15 @@ public interface ICatalog
     string GetString(string text, params object?[] args);
 
     /// <summary>
-    /// Returns the plural form for <paramref name="n"/> of the translation of <paramref name="text"/>.
-    /// Similar to <c>gettext</c> function.
+    /// Returns the plural form for <paramref name="n"/> of the translation of <paramref name="text"/>, formatted with <paramref name="n"/>.
+    /// Similar to <c>ngettext</c> function.
     /// </summary>
+    /// <remarks>
+    /// <c>{0}</c> in the text is <paramref name="n"/>. For a text with other arguments, pass them to
+    /// <see cref="GetPluralString(string, string, long, object[])"/>.
+    /// A translation that is not a valid composite format for one argument does not throw: the untranslated text is formatted instead, and
+    /// when that is not valid either, the translation is returned unformatted.
+    /// </remarks>
     /// <param name="text">Singular form of message to translate.</param>
     /// <param name="pluralText">Plural form of message to translate.</param>
     /// <param name="n">Value that determines the plural form.</param>
@@ -49,7 +55,7 @@ public interface ICatalog
 
     /// <summary>
     /// Returns the plural form for <paramref name="n"/> of the translation of <paramref name="text"/>.
-    /// Similar to <c>gettext</c> function.
+    /// Similar to <c>ngettext</c> function.
     /// </summary>
     /// <param name="text">Singular form of message to translate.</param>
     /// <param name="pluralText">Plural form of message to translate.</param>
@@ -59,7 +65,7 @@ public interface ICatalog
 
     /// <summary>
     /// Returns the plural form for <paramref name="n"/> of the translation of <paramref name="text"/>.
-    /// Similar to <c>gettext</c> function.
+    /// Similar to <c>ngettext</c> function.
     /// </summary>
     /// <param name="text">Singular form of message to translate.</param>
     /// <param name="pluralText">Plural form of message to translate.</param>
@@ -97,9 +103,16 @@ public interface ICatalog
     string GetParticularString(string context, string text, params object?[] args);
 
     /// <summary>
-    /// Returns the plural form for <paramref name="n"/> of the translation of <paramref name="text"/> using given <paramref name="context"/>.
+    /// Returns the plural form for <paramref name="n"/> of the translation of <paramref name="text"/> using given <paramref name="context"/>,
+    /// formatted with <paramref name="n"/>.
     /// Similar to <c>npgettext</c> function.
     /// </summary>
+    /// <remarks>
+    /// <c>{0}</c> in the text is <paramref name="n"/>. For a text with other arguments, pass them to
+    /// <see cref="GetParticularPluralString(string, string, string, long, object[])"/>.
+    /// A translation that is not a valid composite format for one argument does not throw: the untranslated text is formatted instead, and
+    /// when that is not valid either, the translation is returned unformatted.
+    /// </remarks>
     /// <param name="context">Context.</param>
     /// <param name="text">Singular form of message to translate.</param>
     /// <param name="pluralText">Plural form of message to translate.</param>

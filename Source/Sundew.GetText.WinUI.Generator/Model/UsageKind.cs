@@ -24,7 +24,7 @@ internal enum UsageKind
     /// <summary>An object element as content: the element's [ContentProperty].</summary>
     ContentProperty,
 
-    /// <summary>The Value of a Style Setter (decision 20).</summary>
+    /// <summary>The Value of a Style Setter.</summary>
     SetterValue,
 
     /// <summary>Inside another markup extension.</summary>

@@ -16,8 +16,8 @@ using Sundew.GetText.Xaml.Generator.Resolution;
 using Sundew.GetText.Xaml.Generator.Xaml;
 
 /// <summary>
-/// The incremental pipeline of the WPF and Avalonia generators: the options, each XAML file, the project facts, and the result, which
-/// holds the diagnostics and what to emit.
+/// The incremental pipeline of the WPF and Avalonia generators: the options, each XAML file, the project facts, the targets that
+/// are translated once, and the result, which holds the diagnostics and what to emit.
 /// </summary>
 internal static class XamlGeneratorPipeline
 {
@@ -29,6 +29,9 @@ internal static class XamlGeneratorPipeline
 
     /// <summary>The tracking name of the project step.</summary>
     public const string ProjectStep = "Project";
+
+    /// <summary>The tracking name of the step that finds the targets that are translated once.</summary>
+    public const string OnceTargetsStep = "OnceTargets";
 
     /// <summary>The tracking name of the result step.</summary>
     public const string ResultStep = "Result";
@@ -54,10 +57,16 @@ internal static class XamlGeneratorPipeline
             .Combine(options)
             .Select(static (input, cancellationToken) => ProjectFactsReader.Read(input.Left, input.Right, cancellationToken))
             .WithTrackingName(ProjectStep);
-        var result = files.Collect()
+        var allFiles = files.Collect();
+        var onceTargets = allFiles
+            .Combine(context.CompilationProvider)
+            .Select((input, cancellationToken) => OnceTargetResolver.Resolve(input.Left, input.Right, dialect, cancellationToken))
+            .WithTrackingName(OnceTargetsStep);
+        var result = allFiles
+            .Combine(onceTargets)
             .Combine(project)
             .Combine(options)
-            .Select((input, cancellationToken) => XamlResolver.Resolve(input.Left.Left, input.Left.Right, input.Right, dialect, cancellationToken))
+            .Select((input, cancellationToken) => XamlResolver.Resolve(input.Left.Left.Left, input.Left.Left.Right, input.Left.Right, input.Right, dialect, cancellationToken))
             .WithTrackingName(ResultStep);
 
         context.RegisterSourceOutput(result, (productionContext, generation) => Emit(productionContext, generation, platform));

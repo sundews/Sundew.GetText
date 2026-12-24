@@ -17,7 +17,7 @@ using Sundew.GetText.Generator.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// The generated shorthand compiled and run, and the overload binding of decision 2.
+/// The generated shorthand compiled and run, and which overload of the shorthand each kind of text binds.
 /// </summary>
 public class TextsRuntimeTest
 {
@@ -81,7 +81,7 @@ public class TextsRuntimeTest
     [Test]
     public void Shorthand_When_CountIsSet_Then_TheHoleWrittenLikeTheCountIsReplaced()
     {
-        // Decision 3: the generated LN passes the compiler's text of the count on; without it the core would see the text "count".
+        // The generated LN passes the compiler's text of the count on; without it the core would see the text "count".
         var project = new TestProject("""
             namespace Probe;
 
@@ -112,9 +112,9 @@ public class TextsRuntimeTest
             particular.Count = 9;
 
             plural.Arguments.Should().Equal(2, 9);
-            plural.Value.Should().Be("2 af 9 filer");
+            plural.Text.Should().Be("2 af 9 filer");
             particular.Arguments.Should().Equal(2, 9);
-            particular.Value.Should().Be("2 af 9 diskfiler");
+            particular.Text.Should().Be("2 af 9 diskfiler");
         }
         finally
         {
@@ -129,7 +129,7 @@ public class TextsRuntimeTest
     [Arguments("LNC(\"Disk\", \"One file\", $\"{n} files\", n)", "LNC(string, string, Sundew.GetText.LocalizeFormat, long, string?)")]
     [Arguments("L($\"Hello {n}\")", "L(Sundew.GetText.LocalizeFormat)")]
     [Arguments("L($\"Nested {\"constant\"} text\")", "L(string)")]
-    public void Binding_When_Called_Then_TheDecision2OverloadIsChosen(string call, string expected)
+    public void Binding_When_Called_Then_TheExpectedOverloadIsChosen(string call, string expected)
     {
         var result = GeneratorHarness.Run(new TestProject("namespace Probe; public static class Usage { public static object Run(int n) => " + call + "; }"));
 

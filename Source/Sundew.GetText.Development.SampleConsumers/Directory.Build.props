@@ -10,4 +10,6 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
+  <!-- The settings of one developer, such as SundewGetTextPoCatalogs, as the README describes; Test-Package.ps1 writes and deletes the file. -->
+  <Import Project="Directory.Build.props.user" Condition="Exists('Directory.Build.props.user')" />
 </Project>

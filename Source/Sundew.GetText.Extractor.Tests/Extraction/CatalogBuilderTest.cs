@@ -17,7 +17,7 @@ using Sundew.GetText.Extractor.Po;
 using TUnit.Core;
 
 /// <summary>
-/// The .pot of a domain (5.4): sorted keys, merged references and comments, the format flag of 4.3 and the stable header.
+/// The .pot of a domain: sorted keys, merged references and comments, the format flag and the stable header.
 /// </summary>
 public class CatalogBuilderTest
 {

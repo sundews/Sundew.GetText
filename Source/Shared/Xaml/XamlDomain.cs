@@ -13,7 +13,7 @@ using System.Reflection;
 using System.Threading;
 
 /// <summary>
-/// Finds the catalog domain of a XAML usage (decision 25): <c>Domain=</c>, else the library's generated extension, else the assembly of the
+/// Finds the catalog domain of a XAML usage: <c>Domain=</c>, else the library's generated extension, else the assembly of the
 /// XAML file (its URI, or on WPF the XAML writer's assembly), else the application's domain, else the entry assembly's name.
 /// </summary>
 internal static class XamlDomain
@@ -124,7 +124,7 @@ internal static class XamlDomain
     }
 
     /// <summary>
-    /// Resolves the domain of a usage in the order of decision 25.
+    /// Resolves the domain of a usage in the order the class summary gives.
     /// </summary>
     /// <param name="domain">The explicit domain (<c>Domain=</c>), or <see langword="null"/>.</param>
     /// <param name="assemblyDomain">The domain of the library's generated extension, or <see langword="null"/>.</param>

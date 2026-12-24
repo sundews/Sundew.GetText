@@ -30,10 +30,10 @@ internal sealed class LocalizationMethods
     /// <summary>The parameter name of a count.</summary>
     public const string CountParameter = "count";
 
-    /// <summary>The parameter name of the count's source text, which the compiler fills in through [CallerArgumentExpression] (decision 3).</summary>
+    /// <summary>The parameter name of the count's source text, which the compiler fills in through [CallerArgumentExpression].</summary>
     public const string CountExpressionParameter = "countExpression";
 
-    /// <summary>The parameter name of a hole's source text in the AppendFormatted methods of LocalizeFormat (decision 3).</summary>
+    /// <summary>The parameter name of a hole's source text in the AppendFormatted methods of LocalizeFormat.</summary>
     public const string HoleExpressionParameter = "expression";
 
     private const string GeneratedCodeAttributeName = "System.CodeDom.Compiler.GeneratedCodeAttribute";

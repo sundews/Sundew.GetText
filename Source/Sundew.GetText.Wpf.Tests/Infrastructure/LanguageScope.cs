@@ -11,7 +11,7 @@ using System;
 using System.Globalization;
 
 /// <summary>
-/// Sets the language of <see cref="LocalizationManager.Default"/>, which XAML uses, and restores it.
+/// Sets the language of <see cref="LocalizationManager.Default"/>, which XAML uses outside a scope, and restores it.
 /// </summary>
 public sealed class LanguageScope : IDisposable
 {

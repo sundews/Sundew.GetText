@@ -14,8 +14,8 @@ using AwesomeAssertions;
 using TUnit.Core;
 
 /// <summary>
-/// The CatalogManager fixes of phase 1: catalogs are cached per UI culture and loaded for it (decision 6), the default folder is the
-/// application folder, and the domain can be given explicitly (NativeAOT section of the plan).
+/// The CatalogManager fixes over GetText.NET: catalogs are cached per UI culture and loaded for it, the default folder is the
+/// application folder, and the domain can be given explicitly.
 /// </summary>
 [NotInParallel("ProcessWideState")]
 public class CatalogManagerTest

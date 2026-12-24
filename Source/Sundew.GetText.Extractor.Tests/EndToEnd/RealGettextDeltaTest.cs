@@ -19,7 +19,7 @@ using Sundew.GetText.Extractor.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// <c>sgx import</c> with GNU gettext [plan: "a file that sgx import changed does not change again on the next sgx update"]: every kind of
+/// <c>sgx import</c> with GNU gettext: a file that import changed does not change again on the next <c>sgx update</c>. Every kind of
 /// imported entry (translated, still fuzzy with <c>#|</c>, machine-translated fuzzy without <c>#|</c>, a partial plural, a cleared guess, a
 /// translator comment, a newer header) is written so that msgmerge leaves it as it is, and <c>msgfmt -c</c> passes on the result.
 /// </summary>

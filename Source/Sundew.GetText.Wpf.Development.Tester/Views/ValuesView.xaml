@@ -39,7 +39,7 @@
         <TextBlock x:Name="ArgElement">
             <TextBlock.Text>
                 <sgt:Localize Text="{}{Who} signed in">
-                    <sgt:Arg Name="Who" Value="{Binding UserName}" />
+                    <sgt:Arg Placeholder="Who" Value="{Binding UserName}" />
                 </sgt:Localize>
             </TextBlock.Text>
         </TextBlock>
@@ -54,5 +54,32 @@
         <TextBlock x:Name="Mismatch" Text="{sgt:Localize '{}{Done} files', {Binding Done}}" />
         <!-- P9: a plural shows its NullText while its count is null. -->
         <TextBlock x:Name="PluralNullText" Text="{sgt:Plural '{}{0} file', '{}{0} files', Count={Binding NullableCount}, NullText='No count yet'}" />
+        <!-- Q: converters. The converter maps the Value to the text to translate (Localizable), the extension translates it and runs the
+             converter again after a language change, with the new culture. -->
+        <TextBlock x:Name="QStatus" Text="{sgt:Localize Value={Binding Status}, Converter={StaticResource StatusToText}}" />
+        <TextBlock x:Name="QShort" Text="{sgt:Localize Value={Binding Status}, Converter={StaticResource StatusToText}, ConverterParameter=Short}" />
+        <TextBlock x:Name="QFormat" Text="{sgt:Localize 'Status: {0}', Value={Binding Status}, Converter={StaticResource StatusToText}}" />
+        <TextBlock x:Name="QCulture" Text="{sgt:Localize 'Total: {0}', Value={Binding Balance}, Converter={StaticResource CultureNumber}}" />
+        <TextBlock x:Name="QSetter">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Setter Property="Text" Value="{sgt:Localize Value={Binding Status}, Converter={StaticResource StatusToText}}" />
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+        <TextBlock x:Name="QSource" Text="{Binding Source={sgt:Localize Value=Done, Converter={StaticResource StatusToText}}}" />
+        <!-- FL: a live text that reaches the extension is shown as its text and followed: as the Value (SignedIn, a LocalizedFormat whose
+             value changes by index), as the Converter's result (the LocalizedPlural of the bound job), as {0} and in style setters. -->
+        <TextBlock x:Name="LiveValue" Text="{sgt:Localize Value={Binding SignedIn}}" />
+        <TextBlock x:Name="LiveConverter" Text="{sgt:Localize Value={Binding Job}, Converter={StaticResource JobProgress}}" />
+        <TextBlock x:Name="LiveFormat" Text="{sgt:Localize 'Status: {0}', Value={Binding SignedIn}}" />
+        <TextBlock x:Name="LiveSetter">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Setter Property="Text" Value="{sgt:Localize Value={Binding SignedIn}}" />
+                    <Setter Property="ToolTip" Value="{sgt:Localize Value={Binding Job}, Converter={StaticResource JobProgress}}" />
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
     </StackPanel>
 </UserControl>

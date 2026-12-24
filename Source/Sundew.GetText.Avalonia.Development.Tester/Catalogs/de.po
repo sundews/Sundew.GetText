@@ -10,11 +10,11 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: ../App.axaml:16 ../App.axaml:26
+#: ../App.axaml:22 ../App.axaml:32
 msgid "App hint"
 msgstr "App-Hinweis"
 
-#: ../Leak/LeakControl.axaml:29 ../Views/ValuesView.axaml:30
+#: ../Leak/LeakControl.axaml:30 ../Views/ValuesView.axaml:30
 #, csharp-format
 msgid "Balance: {0:N2}"
 msgstr "Kontostand: {0:N2}"
@@ -33,6 +33,10 @@ msgstr "Beschäftigt"
 msgid "Cancel"
 msgstr "Abbrechen"
 
+#: ../Converters/StatusToTextConverter.cs:27
+msgid "Finished"
+msgstr "Abgeschlossen"
+
 #: ../Views/ValuesView.axaml:69
 msgid "No count yet"
 msgstr "Noch keine Anzahl"
@@ -41,7 +45,7 @@ msgstr "Noch keine Anzahl"
 msgid "Notes"
 msgstr "Notizen"
 
-#: ../Leak/LeakControl.axaml:30 ../Views/TextsView.axaml:13
+#: ../Leak/LeakControl.axaml:31 ../Views/TextsView.axaml:13
 #: ../Views/TextsView.axaml:49 ../Views/ValuesView.axaml:67
 msgid "Open"
 msgstr "Öffnen"
@@ -70,16 +74,18 @@ msgstr "Suchen"
 msgid "Search box"
 msgstr "Suchfeld"
 
-#: ../Leak/LeakControl.axaml:33 ../Views/TextsView.axaml:18
+#: ../Leak/LeakControl.axaml:34 ../Views/TextsView.axaml:18
 msgid "Signed in as"
 msgstr "Angemeldet als"
 
-#: ../Views/ValuesView.axaml:29 ../Views/ValuesView.axaml:33
+#: ../ViewModels/MainViewModel.cs:146 ../Views/ValuesView.axaml:29
+#: ../Views/ValuesView.axaml:33
 #, python-brace-format
 msgid "Signed in as {0}"
 msgstr "Angemeldet als {0}"
 
-#: ../Views/ValuesView.axaml:19
+#: ../Views/ValuesView.axaml:19 ../Views/ValuesView.axaml:74
+#: ../Views/ValuesView.axaml:88
 #, python-brace-format
 msgid "Status: {0}"
 msgstr "Zustand: {0}"
@@ -94,7 +100,7 @@ msgstr "Zusammenfassung"
 msgid "Template text"
 msgstr "Vorlagentext"
 
-#: ../MainWindow.axaml:6
+#: ../MainWindow.axaml:7
 msgid "Tester window"
 msgstr "Testfenster"
 
@@ -104,13 +110,27 @@ msgstr "Testfenster"
 msgid "Total: {0:N2}"
 msgstr "Kontostand: {0:N2}"
 
+#: ../Views/ValuesView.axaml:75
+#, fuzzy, python-brace-format
+#| msgid "Balance: {0:N2}"
+msgid "Total: {0}"
+msgstr "Kontostand: {0:N2}"
+
+#: ../Converters/StatusToTextConverter.cs:29
+msgid "Unknown"
+msgstr "Unbekannt"
+
 #: ../Views/TemplatesView.axaml:67
 msgid "Unnamed"
 msgstr "Unbenannt"
 
-#: ../Leak/LeakControl.axaml:27 ../Views/ValuesView.axaml:9
-#: ../Views/ValuesView.axaml:12 ../Views/ValuesView.axaml:13
-#: ../Views/ValuesView.axaml:69
+#: ../Converters/StatusToTextConverter.cs:28
+msgid "Waiting"
+msgstr "Wartet"
+
+#: ../Leak/LeakControl.axaml:27 ../ViewModels/LiveJob.cs:21
+#: ../Views/ValuesView.axaml:9 ../Views/ValuesView.axaml:12
+#: ../Views/ValuesView.axaml:13 ../Views/ValuesView.axaml:69
 #, python-brace-format
 msgid "{0} file"
 msgid_plural "{0} files"
@@ -220,6 +240,11 @@ msgctxt "Menu"
 msgid "Open"
 msgstr "Öffnen (Menü)"
 
+#: ../Converters/StatusToTextConverter.cs:25
+msgctxt "Short"
+msgid "Busy"
+msgstr "Beschäftigt"
+
 #: ../ViewModels/JobStatus.cs:24
 msgctxt "Short"
 msgid "Done"
@@ -237,3 +262,8 @@ msgstr "Untätig"
 msgctxt "Short"
 msgid "In progress"
 msgstr "Läuft"
+
+#: ../Converters/StatusToTextConverter.cs:26
+msgctxt "Status"
+msgid "Working…"
+msgstr "In Arbeit…"

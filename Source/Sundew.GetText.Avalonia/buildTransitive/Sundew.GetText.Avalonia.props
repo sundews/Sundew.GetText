@@ -2,7 +2,7 @@
   <!--
     Imported for every project that references Sundew.GetText.Avalonia, directly or transitively: the XAML scan of the Avalonia generator.
     SundewGetTextXaml=false turns the scan off (no XAML checks, no per-library extensions).
-    SundewGetTextXamlExtensions=false stops the per-library {l:Localize} and {l:Plural} (decision 25).
+    SundewGetTextXamlExtensions=false stops the per-library {l:Localize} and {l:Plural}.
     Avalonia gives the generator the .axaml files itself (AdditionalFiles with SourceItemGroup=AvaloniaXaml), so there is no targets file.
     PublishAot and IsAotCompatible tell the generator that a {ReflectionBinding} argument would be empty (SGT3301).
   -->

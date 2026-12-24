@@ -15,7 +15,7 @@ using Sundew.GetText.Internal;
 using TUnit.Core;
 
 /// <summary>
-/// The shared translation rules with the argument arrays WPF passes, which are as long as the arguments given (spec F19).
+/// The shared translation rules with the argument arrays WPF passes, which are as long as the arguments given.
 /// </summary>
 public class ArgumentAssemblerTest
 {

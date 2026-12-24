@@ -14,14 +14,15 @@ using System.Threading;
 using Microsoft.UI.Xaml;
 
 /// <summary>
-/// Keeps Style Setters live on WinUI (decision 20): <c>Value="{sgt:Localize Text=...}"</c> points the Setter at an attached slot property
+/// Keeps Style Setters live on WinUI: <c>Value="{sgt:Localize Text=...}"</c> points the Setter at an attached slot property
 /// registered at run time, and the slot's callback, which runs on every styled element, keeps the original property of that element live.
 /// </summary>
 /// <remarks>
 /// <para>
 /// Setting Setter.Value later changes neither styled elements nor elements styled afterwards, so the Setter's value cannot follow a
 /// language change itself. A local value on an element wins over the style, as it does in WinUI. One slot is registered per original
-/// property and translation, so a dictionary loaded per page does not register a property each time.
+/// property and translation, not per Converter (<see cref="SetterSlotKey"/>), so a dictionary loaded per page does not register a
+/// property each time.
 /// </para>
 /// <para>
 /// The translation is written as a local value, so when the element's style changes (another style, a ThemeResource style after a theme
@@ -35,7 +36,7 @@ using Microsoft.UI.Xaml;
 /// </remarks>
 internal static class SetterRedirects
 {
-    private static readonly Dictionary<SlotKey, DependencyProperty> Slots = new Dictionary<SlotKey, DependencyProperty>();
+    private static readonly Dictionary<SetterSlotKey, DependencyProperty> Slots = new Dictionary<SetterSlotKey, DependencyProperty>();
     private static int slotNumber;
 
     /// <summary>
@@ -80,7 +81,7 @@ internal static class SetterRedirects
 
     private static DependencyProperty GetSlot(DependencyProperty original, LocalizationRequest request)
     {
-        var key = new SlotKey(original, request.Domain, request.Context, request.Text, request.PluralText, request.CountName, request.NullText);
+        var key = new SetterSlotKey(original, request);
         lock (Slots)
         {
             if (!Slots.TryGetValue(key, out var slot))
@@ -117,51 +118,5 @@ internal static class SetterRedirects
         var target = new LocalizationTarget(element, TargetProperty.For(redirect.Property, redirect.PropertyName), redirect.Request, redirect.Manager, null, slot);
         target.Attach(element);
         target.Refresh();
-    }
-
-    /// <summary>
-    /// The key of a slot: the original property and the translation.
-    /// </summary>
-    private readonly struct SlotKey : IEquatable<SlotKey>
-    {
-        private readonly DependencyProperty property;
-        private readonly string domain;
-        private readonly string? context;
-        private readonly string text;
-        private readonly string? pluralText;
-        private readonly string? countName;
-        private readonly string? nullText;
-
-        public SlotKey(DependencyProperty property, string domain, string? context, string text, string? pluralText, string? countName, string? nullText)
-        {
-            this.property = property;
-            this.domain = domain;
-            this.context = context;
-            this.text = text;
-            this.pluralText = pluralText;
-            this.countName = countName;
-            this.nullText = nullText;
-        }
-
-        public bool Equals(SlotKey other)
-        {
-            return ReferenceEquals(this.property, other.property)
-                && string.Equals(this.domain, other.domain, StringComparison.Ordinal)
-                && string.Equals(this.context, other.context, StringComparison.Ordinal)
-                && string.Equals(this.text, other.text, StringComparison.Ordinal)
-                && string.Equals(this.pluralText, other.pluralText, StringComparison.Ordinal)
-                && string.Equals(this.countName, other.countName, StringComparison.Ordinal)
-                && string.Equals(this.nullText, other.nullText, StringComparison.Ordinal);
-        }
-
-        public override bool Equals(object? obj)
-        {
-            return obj is SlotKey other && this.Equals(other);
-        }
-
-        public override int GetHashCode()
-        {
-            return HashCode.Combine(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this.property), this.domain, this.context, this.text, this.pluralText, this.countName, this.nullText);
-        }
     }
 }

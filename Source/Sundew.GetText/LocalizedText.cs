@@ -15,12 +15,12 @@ using Sundew.Base.Notifications;
 using Sundew.GetText.Internal;
 
 /// <summary>
-/// A live translation of a text (gettext, or pgettext with a context): <see cref="Value"/> follows the language of its <see cref="Manager"/>.
+/// A live translation of a text (gettext, or pgettext with a context): <see cref="Text"/> follows the language of its <see cref="Manager"/>.
 /// </summary>
 /// <remarks>
 /// The text is formatted with the manager's culture if and only if it comes from an interpolated string: its arguments are its distinct
 /// holes, in order of first appearance, whose named msgid is looked up and whose translation is converted to an indexed format once per
-/// catalog entry (see <see cref="LocalizeFormat.MsgId"/>). An interpolated string without holes is formatted too, so the literal braces
+/// catalog entry (see <see cref="LocalizeFormat.Id"/>). An interpolated string without holes is formatted too, so the literal braces
 /// that its msgid doubles show single. Created by <see cref="LocalizationManager.Text(string, string)"/> and its overloads, or by the generated <c>L</c> and <c>LC</c> shorthand.
 /// </remarks>
 public sealed partial class LocalizedText : ILocalized, INotificationOwner, ILiveValueOwner
@@ -44,14 +44,14 @@ public sealed partial class LocalizedText : ILocalized, INotificationOwner, ILiv
         this.Manager = manager;
         this.Domain = domain;
         this.Context = context;
-        this.Text = text;
+        this.Id = text;
         this.shape = shape;
         this.arguments = arguments;
         this.liveValue = new LiveValue(this, manager);
     }
 
     /// <summary>
-    /// Occurs when <see cref="Value"/> changes, which it does on every culture change of its manager and when the catalogs of a domain it uses change.
+    /// Occurs when <see cref="Text"/> changes, which it does on every culture change of its manager and when the catalogs of a domain it uses change.
     /// </summary>
     /// <remarks>The translation subscribes to its manager while this event or an observer has a listener.</remarks>
     public event PropertyChangedEventHandler? PropertyChanged
@@ -74,9 +74,9 @@ public sealed partial class LocalizedText : ILocalized, INotificationOwner, ILiv
     public string? Context { get; }
 
     /// <summary>
-    /// Gets the text (msgid); the named msgid when the text has arguments, such as <c>{done} of {total} files</c>.
+    /// Gets the msgid; the named msgid when the text has arguments, such as <c>{done} of {total} files</c>.
     /// </summary>
-    public string Text { get; }
+    public string Id { get; }
 
     /// <summary>
     /// Gets the format arguments: the distinct holes of the interpolated text, in order of first appearance; empty when the text is not formatted.
@@ -100,7 +100,7 @@ public sealed partial class LocalizedText : ILocalized, INotificationOwner, ILiv
     /// <summary>
     /// Gets the current translation.
     /// </summary>
-    public string Value => this.liveValue.Value;
+    public string Text => this.liveValue.Value;
 
     /// <summary>
     /// Gets the subscriptions this translation keeps alive; created on the first subscription, so a translation used once as a string never allocates them.
@@ -108,13 +108,13 @@ public sealed partial class LocalizedText : ILocalized, INotificationOwner, ILiv
     Subscriptions INotificationOwner.TargetSubscriptions => LiveValue.GetOrCreate(ref this.targetSubscriptions);
 
     /// <summary>
-    /// Converts the translation to its current <see cref="Value"/>.
+    /// Converts the translation to its current <see cref="Text"/>.
     /// </summary>
     /// <param name="text">The translation.</param>
     [return: NotNullIfNotNull(nameof(text))]
     public static implicit operator string?(LocalizedText? text)
     {
-        return text?.Value;
+        return text?.Text;
     }
 
     /// <inheritdoc/>
@@ -124,18 +124,18 @@ public sealed partial class LocalizedText : ILocalized, INotificationOwner, ILiv
     }
 
     /// <summary>
-    /// Returns the current <see cref="Value"/>.
+    /// Returns the current <see cref="Text"/>.
     /// </summary>
     /// <returns>The current translation.</returns>
     public override string ToString()
     {
-        return this.Value;
+        return this.Text;
     }
 
     string ILiveValueOwner.Compute(LanguageState state)
     {
         return this.shape is null
-            ? this.Manager.Translate(state, this.Domain, this.Context, this.Text)
+            ? this.Manager.Translate(state, this.Domain, this.Context, this.Id)
             : this.Manager.TranslateShaped(state, this.Domain, this.Context, this.shape, this.arguments);
     }
 }

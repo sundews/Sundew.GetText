@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    netstandard2.1 at C# 10 (decision 5) with PolySharp: PolySharp generates ModuleInitializerAttribute and CallerArgumentExpressionAttribute,
+    netstandard2.1 at C# 10 (the minimum) with PolySharp: PolySharp generates ModuleInitializerAttribute and CallerArgumentExpressionAttribute,
     so Sundew.GetText generates neither. Built with -warnaserror and no warning at all.
   -->
   <PropertyGroup>

@@ -17,13 +17,13 @@ using Sundew.GetText.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// Flows and tests that switch their own manager at the same time do not affect each other (the plan's "Parallel tests", design 8.2).
+/// Flows and tests that switch their own manager at the same time do not affect each other.
 /// </summary>
 public class ParallelIsolationTest
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
-    private static readonly TaskCompletionSource<bool> DanishArrived = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private static readonly TaskCompletionSource<bool> FrenchArrived = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private static readonly Partner Danish = new();
+    private static readonly Partner French = new();
 
     [Test]
     public async Task Use_When_FourFlowsSwitchAtTheSameTime_Then_EachSeesOnlyItsOwnLanguage()
@@ -43,19 +43,21 @@ public class ParallelIsolationTest
     [Test]
     public async Task GlobalHook_When_ThisTestSwitchesToDanish_Then_ThePartnerTestsFrenchDoesNotReachIt()
     {
-        await MeetPartner(Cultures.Danish, DanishArrived, FrenchArrived);
-
-        LocalizationManager.Current.Culture.Should().BeSameAs(Cultures.Danish);
-        L("Open").Value.Should().Be("Åbn");
+        await CheckBesidePartner(Cultures.Danish, Danish, French, () =>
+        {
+            LocalizationManager.Current.Culture.Should().BeSameAs(Cultures.Danish);
+            L("Open").Text.Should().Be("Åbn");
+        });
     }
 
     [Test]
     public async Task GlobalHook_When_ThisTestSwitchesToFrench_Then_ThePartnerTestsDanishDoesNotReachIt()
     {
-        await MeetPartner(Cultures.French, FrenchArrived, DanishArrived);
-
-        LocalizationManager.Current.Culture.Should().BeSameAs(Cultures.French);
-        L("Open").Value.Should().Be("Ouvrir");
+        await CheckBesidePartner(Cultures.French, French, Danish, () =>
+        {
+            LocalizationManager.Current.Culture.Should().BeSameAs(Cultures.French);
+            L("Open").Text.Should().Be("Ouvrir");
+        });
     }
 
     private static string Switch(Barrier barrier, string first, string second)
@@ -64,15 +66,15 @@ public class ParallelIsolationTest
         var open = L("Open");
         var count = 1;
         var files = LN($"{count} file", $"{count} files", count);
-        var openBefore = open.Value;
-        var filesBefore = files.Value;
+        var openBefore = open.Text;
+        var filesBefore = files.Text;
         Rendezvous(barrier, "created");
 
         LocalizationManager.Current.Culture = Cultures.Get(second);
         Rendezvous(barrier, "switched");
 
         LocalizationManager.Current.Culture.Name.Should().Be(second);
-        return $"{first}→{second}: {openBefore} then {open.Value}, {filesBefore} then {files.Value}";
+        return $"{first}→{second}: {openBefore} then {open.Text}, {filesBefore} then {files.Text}";
     }
 
     private static void Rendezvous(Barrier barrier, string step)
@@ -83,14 +85,31 @@ public class ParallelIsolationTest
         }
     }
 
-    private static async Task MeetPartner(CultureInfo culture, TaskCompletionSource<bool> arrived, TaskCompletionSource<bool> partner)
+    private static async Task CheckBesidePartner(CultureInfo culture, Partner self, Partner partner, Action check)
     {
+        // Two rendezvous: the partner has switched its culture before this test checks, and it stays in its test (its scope open) until this
+        // test has checked. With only the first one, a partner that came and went (the runner ran the tests apart) still counted as arrived,
+        // and the later test passed without anything switching beside it.
         LocalizationManager.Current.Culture = culture;
-        arrived.TrySetResult(true);
+        await Meet(self.Arrived, partner.Arrived, "did not run at the same time", "a filter selected one test, or the runner ran them apart");
+        check();
+        await Meet(self.Checked, partner.Checked, "did not finish its checks", "it failed, or the runner ran the tests apart");
+    }
+
+    private static async Task Meet(TaskCompletionSource<bool> self, TaskCompletionSource<bool> partner, string what, string why)
+    {
+        self.TrySetResult(true);
         var completed = await Task.WhenAny(partner.Task, Task.Delay(Timeout));
         if (completed != partner.Task)
         {
-            Skip.Test($"The partner test did not run at the same time within {Timeout.TotalSeconds} s (a filter selected one test, or the runner ran them apart).");
+            Skip.Test($"The partner test {what} within {Timeout.TotalSeconds} s ({why}).");
         }
+    }
+
+    private sealed class Partner
+    {
+        public TaskCompletionSource<bool> Arrived { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource<bool> Checked { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 }

@@ -15,7 +15,7 @@ using Sundew.GetText.Extractor.Po;
 using TUnit.Core;
 
 /// <summary>
-/// The post-processing of msgmerge's output (8.2, 8.3) on recorded merges: the length-ratio guard and the placeholder-only rename, only on
+/// The post-processing of msgmerge's output on recorded merges: the length-ratio guard and the placeholder-only rename, only on
 /// the fuzzy guesses of this run.
 /// </summary>
 public class MergePostProcessorTest

@@ -14,6 +14,7 @@ namespace Sundew.GetText.Xaml.Generator.Resolution;
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Sundew.GetText.Internal;
 #if SUNDEW_GETTEXT_WINUI_GENERATOR
@@ -23,8 +24,8 @@ using Sundew.GetText.Xaml.Generator.Model;
 #endif
 
 /// <summary>
-/// Checks the formats written in a XAML text (SGT3014, SGT3015): in XAML the msgid is the only place for them, and the run time applies
-/// them as .NET format strings, the first spec of each name to every hole of that name.
+/// Checks that a XAML text can be formatted (SGT3024), and checks the formats written in it (SGT3014, SGT3015). In XAML the msgid is the
+/// only place for a format, and the run time applies it as a .NET format string: the first spec of each name to every hole of that name.
 /// </summary>
 internal static class FormatChecks
 {
@@ -38,6 +39,13 @@ internal static class FormatChecks
     /// <param name="diagnostics">The diagnostics to add to.</param>
     public static void Check(string filePath, TextUsage text, List<DiagnosticInfo> diagnostics)
     {
+        if (text.Layout == NamedLayout.Misplaced)
+        {
+            var place = NamedHoles.FindMisplaced(text.Names);
+            diagnostics.Add(DiagnosticInfo.At(Diagnostics.MisplacedNumber, filePath, text.Usage.Line, text.Usage.Column, text.Where, text.Names[place], place.ToString(CultureInfo.InvariantCulture)));
+            return;
+        }
+
         if (text.Layout != NamedLayout.Named && text.Layout != NamedLayout.Numbered)
         {
             return;

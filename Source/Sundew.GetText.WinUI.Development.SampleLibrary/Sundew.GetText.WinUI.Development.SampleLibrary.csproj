@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    A WinUI library localized on its own (decision 25), used by Sundew.GetText.WinUI.Development.Tester: its XAML writes {l:Localize} with
+    A WinUI library localized on its own, used by Sundew.GetText.WinUI.Development.Tester: its XAML writes {l:Localize} with
     xmlns:l="using:Sundew.GetText.WinUI.Development.SampleLibrary", the extension the WinUI generator emits into this root namespace, so its texts
     come from this library's catalogs. It holds the cases only a library has: a UserControl, a templated control in Themes/Generic.xaml, a
     dependency property and a CLR property set from app XAML, and Views/Twin.xaml, which has the same relative path as a file of the app.

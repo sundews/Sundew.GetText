@@ -18,7 +18,7 @@ internal enum XamlUsageContext
     /// <summary>The Value of a Style Setter.</summary>
     SetterValue,
 
-    /// <summary>The Source of a <c>{Binding}</c> (decision 20).</summary>
+    /// <summary>The Source of a <c>{Binding}</c>.</summary>
     BindingSource,
 
     /// <summary>Inside another markup extension, such as an argument.</summary>

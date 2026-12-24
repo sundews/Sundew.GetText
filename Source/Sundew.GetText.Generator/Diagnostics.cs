@@ -151,7 +151,7 @@ internal static class Diagnostics
         DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
-    /// <summary>SGT1003: the language version is below C# 10, which Sundew.GetText requires (decision 5).</summary>
+    /// <summary>SGT1003: the language version is below C# 10, which Sundew.GetText requires.</summary>
     public static readonly DiagnosticDescriptor RequiresCSharp10 = new DiagnosticDescriptor(
         "SGT1003",
         "Sundew.GetText requires C# 10 or later",
@@ -160,6 +160,16 @@ internal static class Diagnostics
         DiagnosticSeverity.Error,
         isEnabledByDefault: true,
         description: "The generated shorthand relies on interpolated string handlers, global usings and [CallerArgumentExpression], which C# 10 introduced.");
+
+    /// <summary>SGT1004: a referenced assembly registers catalogs, but this assembly cannot name a type of it to run its module initializer.</summary>
+    public static readonly DiagnosticDescriptor ReferencedCatalogsWithoutType = new DiagnosticDescriptor(
+        "SGT1004",
+        "The catalogs of a referenced assembly are registered late",
+        "'{0}' registers catalogs, but this assembly cannot name a public type of it, so its catalogs are registered only when its own code first runs",
+        Category,
+        DiagnosticSeverity.Info,
+        isEnabledByDefault: true,
+        description: "The module initializer of an assembly that uses Sundew.GetText runs the module initializers of the referenced assemblies that register catalogs, so that a lookup in their domains is translated before their own code runs. It names each such assembly by a public, non-generic type that is not obsolete or experimental and whose name no other assembly uses. A referenced assembly with no such type, or one referenced only through an extern alias, is left to register its catalogs when its own code first runs.");
 
     /// <summary>SGT1101: a localized enum is nested in a generic type.</summary>
     public static readonly DiagnosticDescriptor EnumInGenericType = new DiagnosticDescriptor(
@@ -240,6 +250,7 @@ internal static class Diagnostics
         TextsNotPartial,
         InvalidDomain,
         RequiresCSharp10,
+        ReferencedCatalogsWithoutType,
         EnumInGenericType,
         LocalizedWithoutLocalizedEnum,
         ConflictingTexts,

@@ -6,7 +6,7 @@
              x:Class="Sundew.GetText.Avalonia.Development.Tester.Views.TemplatesView"
              x:DataType="vm:MainViewModel">
   <UserControl.Resources>
-    <!-- T2-T5, N6: a ControlTemplate in a ControlTheme; its texts get Template priority (decision 17). -->
+    <!-- T2-T5, N6: a ControlTemplate in a ControlTheme; its texts get Template priority, so a style trigger can override them. -->
     <ControlTheme x:Key="TemplatedCardTheme" TargetType="controls:TemplatedCard">
       <Setter Property="Template">
         <ControlTemplate>
@@ -44,7 +44,7 @@
     <Style Selector="TextBlock.pluralSetter" x:DataType="vm:MainViewModel">
       <Setter Property="Text" Value="{sgt:Plural '{}{Done} of {Total} file', '{}{Done} of {Total} files', {Binding Done}, {Binding Total}, Count=Total}" />
     </Style>
-    <!-- T4a: a style trigger outside the theme overrides the template's text (decision 17). -->
+    <!-- T4a: a style trigger outside the theme overrides the template's text. -->
     <Style Selector="controls|TemplatedCard.hot /template/ TextBlock#PART_Text">
       <Setter Property="Text" Value="OVERRIDE" />
     </Style>

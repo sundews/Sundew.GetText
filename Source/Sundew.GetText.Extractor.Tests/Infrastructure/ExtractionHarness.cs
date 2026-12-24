@@ -48,13 +48,32 @@ internal static class ExtractionHarness
     /// </summary>
     /// <param name="xaml">The XAML.</param>
     /// <param name="platform">The platform.</param>
-    /// <param name="getNamespaceDomain">Gets the domain of a library's CLR namespace.</param>
+    /// <param name="getNamespaceDomain">
+    /// Gets the domain of a library's CLR namespace: <see langword="null"/> for the project's own, <see cref="string.Empty"/> for no input
+    /// project.
+    /// </param>
     /// <returns>The texts and diagnostics.</returns>
     public static ExtractionResult ExtractXaml(string xaml, XamlPlatformKind platform, Func<string, string?>? getNamespaceDomain = null)
     {
+        return ExtractXaml(xaml, platform, (xmlNamespace, _) =>
+        {
+            var domain = getNamespaceDomain?.Invoke(Sundew.GetText.Xaml.Generator.Xaml.XamlNamespaces.GetClrNamespace(xmlNamespace) ?? string.Empty);
+            return domain is null ? ExtensionOwner.Own : domain.Length == 0 ? ExtensionOwner.Unknown : ExtensionOwner.Library(domain);
+        });
+    }
+
+    /// <summary>
+    /// Extracts the texts of a XAML file, with the owners of library extensions found by a function.
+    /// </summary>
+    /// <param name="xaml">The XAML.</param>
+    /// <param name="platform">The platform.</param>
+    /// <param name="findOwner">Finds the project a library's extension comes from, by its XML namespace and the platform.</param>
+    /// <returns>The texts and diagnostics.</returns>
+    public static ExtractionResult ExtractXaml(string xaml, XamlPlatformKind platform, Func<string, XamlPlatformKind, ExtensionOwner> findOwner)
+    {
         var texts = new List<ExtractedText>();
         var diagnostics = new List<SgxDiagnostic>();
-        var extractor = new XamlExtractor(getNamespaceDomain ?? (_ => null), texts, diagnostics);
+        var extractor = new XamlExtractor(findOwner, texts, diagnostics);
         var path = Path.Combine(Path.GetTempPath(), "sgx-harness", platform == XamlPlatformKind.Avalonia ? "View.axaml" : "View.xaml");
         extractor.Extract(path, xaml.ReplaceLineEndings("\n"), platform);
         ExtractionRun.AddEnumTexts(texts, new List<EnumText>(), extractor.EnumLookups.Select(x => x.Context));

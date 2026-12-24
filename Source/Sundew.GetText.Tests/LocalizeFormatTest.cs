@@ -12,8 +12,8 @@ using AwesomeAssertions;
 using TUnit.Core;
 
 /// <summary>
-/// The interpolated string handler that turns <c>$"..."</c> into a msgid and arguments (design 2.3; the extractor shares the msgid rule, 12.9):
-/// the named <see cref="LocalizeFormat.MsgId"/> of the C# shorthand and the numbered <see cref="LocalizeFormat.Format"/> of the legacy catalog API.
+/// The interpolated string handler that turns <c>$"..."</c> into a msgid and arguments (the extractor shares the msgid rule):
+/// the named <see cref="LocalizeFormat.Id"/> of the C# shorthand and the numbered <see cref="LocalizeFormat.Format"/> of the legacy catalog API.
 /// </summary>
 public class LocalizeFormatTest
 {
@@ -25,7 +25,7 @@ public class LocalizeFormatTest
 
         LocalizeFormat format = $"{name} has {count} files";
 
-        format.MsgId.Should().Be("{name} has {count} files");
+        format.Id.Should().Be("{name} has {count} files");
         format.Format.Should().Be("{0} has {1} files");
         format.Arguments.Should().Equal("Kim", 3);
         format.ToString().Should().Be("{0} has {1} files");
@@ -40,7 +40,7 @@ public class LocalizeFormatTest
         LocalizeFormat format = $"{amount,10:N2} {amount,-5} {date:yyyy-MM-dd}";
 
         format.Format.Should().Be("{0,10:N2} {1,-5} {2:yyyy-MM-dd}");
-        format.MsgId.Should().Be("{amount} {1} {date}");
+        format.Id.Should().Be("{amount} {1} {date}");
         format.Arguments.Should().Equal(amount, amount, date);
     }
 
@@ -52,7 +52,7 @@ public class LocalizeFormatTest
         LocalizeFormat format = $"{{literal}} {value} }}";
 
         format.Format.Should().Be("{{literal}} {0} }}");
-        format.MsgId.Should().Be("{{literal}} {value} }}");
+        format.Id.Should().Be("{{literal}} {value} }}");
         string.Format(System.Globalization.CultureInfo.InvariantCulture, format.Format, format.Arguments[0]).Should().Be("{literal} 1 }");
     }
 
@@ -75,7 +75,7 @@ public class LocalizeFormatTest
         var named = LocalizeFormat.FromString("Use {x}");
 
         converted.Format.Should().Be("Use {x}");
-        converted.MsgId.Should().Be("Use {x}");
+        converted.Id.Should().Be("Use {x}");
         converted.Arguments.Should().BeEmpty();
         named.Format.Should().Be("Use {x}");
     }
@@ -86,7 +86,7 @@ public class LocalizeFormatTest
         var format = default(LocalizeFormat);
 
         format.Format.Should().BeEmpty();
-        format.MsgId.Should().BeEmpty();
+        format.Id.Should().BeEmpty();
         format.Arguments.Should().BeEmpty();
     }
 
@@ -100,12 +100,12 @@ public class LocalizeFormatTest
 #pragma warning restore SGT0010
         LocalizeFormat format = $"Nested {nested} param";
 
-        // The msgid rule the extractor must share (design 12.9): a constant interpolation binds L(string) with the folded text,
+        // The msgid rule the extractor must share: a constant interpolation binds L(string) with the folded text,
         // while a handler that is the only target still gets a hole.
-        text.Text.Should().Be("Nested Literal string param");
+        text.Id.Should().Be("Nested Literal string param");
         text.Arguments.Should().BeEmpty();
         format.Format.Should().Be("Nested {0} param");
-        format.MsgId.Should().Be("Nested {nested} param");
+        format.Id.Should().Be("Nested {nested} param");
         format.Arguments.Should().Equal("Literal string");
     }
 
@@ -140,7 +140,7 @@ public class LocalizeFormatTest
         }
 
         format.Format.Should().Be(" {0} {1} {2} {3} {4} {5} {6} {7} {8}");
-        format.MsgId.Should().Be(" {hole0} {hole1} {hole2} {hole3} {hole4} {hole5} {hole6} {hole7} {hole8}");
+        format.Id.Should().Be(" {hole0} {hole1} {hole2} {hole3} {hole4} {hole5} {hole6} {hole7} {hole8}");
         format.Arguments.Should().Equal(0, 1, 2, 3, 4, 5, 6, 7, 8);
         format.GetExpression(0).Should().Be("hole0");
         format.GetExpression(8).Should().Be("hole8");
@@ -156,7 +156,7 @@ public class LocalizeFormatTest
         LocalizeFormat format = $"{total}: {done} of {checked(total)}";
         var shape = format.GetShape()!;
 
-        format.MsgId.Should().Be("{total}: {done} of {total}");
+        format.Id.Should().Be("{total}: {done} of {total}");
         shape.FindCountArguments("total").Should().Be(0b01UL);
         shape.FindCountArguments("done").Should().Be(0b10UL);
         shape.FindCountArguments("other").Should().Be(0UL);

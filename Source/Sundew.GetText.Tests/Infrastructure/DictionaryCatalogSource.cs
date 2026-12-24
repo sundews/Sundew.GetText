@@ -27,7 +27,7 @@ public sealed class DictionaryCatalogSource : ICatalogSource
     public int LoadCount => Volatile.Read(ref this.loadCount);
 
     /// <summary>
-    /// Gets or sets an exception that <see cref="TryLoad"/> throws, to simulate a broken catalog.
+    /// Gets or sets an exception that <see cref="TryLoad"/> and <see cref="GetCultureNames"/> throw, to simulate a broken catalog.
     /// </summary>
     public Exception? Failure { get; set; }
 
@@ -78,5 +78,11 @@ public sealed class DictionaryCatalogSource : ICatalogSource
         }
 
         return catalog;
+    }
+
+    /// <inheritdoc/>
+    public IReadOnlyCollection<string> GetCultureNames(string domain)
+    {
+        return this.Failure is null ? new List<string>(this.cultures.Keys) : throw this.Failure;
     }
 }

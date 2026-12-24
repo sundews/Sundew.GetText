@@ -10,7 +10,7 @@ namespace Sundew.GetText.Plural;
 using System;
 
 /// <summary>
-/// Default plural rule implementation which uses a evaluation delegate instance to evaluate a plural form.
+/// Default plural rule implementation which uses an evaluation delegate instance to evaluate a plural form.
 /// </summary>
 public class PluralRule : IPluralRule
 {

@@ -14,7 +14,7 @@ using Microsoft.CodeAnalysis.Diagnostics;
 /// The MSBuild properties the WinUI generator reads (buildTransitive/Sundew.GetText.WinUI.props makes them compiler visible).
 /// </summary>
 /// <param name="Xaml">SundewGetTextXaml: whether the XAML is scanned; only <c>false</c> turns it off.</param>
-/// <param name="Extensions">SundewGetTextXamlExtensions: whether a library gets its own Localize and Plural (decision 25); only <c>false</c> turns it off.</param>
+/// <param name="Extensions">SundewGetTextXamlExtensions: whether a library gets its own Localize and Plural; only <c>false</c> turns it off.</param>
 /// <param name="OutputType">The OutputType property; empty when not visible.</param>
 /// <param name="RootNamespace">The RootNamespace property, unsanitized; empty when not set.</param>
 /// <param name="ProjectDirectory">The ProjectDir property (visible by default); empty when not visible.</param>

@@ -71,6 +71,34 @@ public class PluralExtensionTest
     }
 
     [Test]
+    [Arguments("{sgt:Plural '{}{Count} file', '{}{Count} files', {Binding}, Domain=WpfOnlyUnnamed}", "{Count} file", "{Count} files")]
+    [Arguments("{sgt:Plural '{}{0} file', '{}{0} files', {Binding}, Domain=WpfOnlyUnnamed}", "1 file", "5 files")]
+    [Arguments("{sgt:Plural 'One file', 'Many files', {Binding}, Domain=WpfOnlyUnnamed}", "One file", "Many files")]
+    public async Task Plural_When_TheOnlyArgumentHasNoName_Then_ItCountsButFillsOnlyTheHoleWithItsNumber(string usage, string one, string many)
+    {
+        using var language = new LanguageScope("en");
+        var block = WpfXaml.Parse<TextBlock>("<TextBlock Text=\"" + usage + "\" />");
+        block.DataContext = 1;
+        await WpfXaml.Pump();
+
+        block.Text.Should().Be(one);
+        block.DataContext = 5;
+        await WpfXaml.Pump();
+
+        block.Text.Should().Be(many);
+    }
+
+    [Test]
+    public async Task Plural_When_TheCountIsNamedAfterAnArgumentWithoutThatName_Then_ThereIsNoCount()
+    {
+        using var language = new LanguageScope("en");
+        var block = WpfXaml.Parse<TextBlock>("""<TextBlock Text="{sgt:Plural '{}{Done} of {Total} file', '{}{Done} of {Total} files', 2, 5, Count=Total, NullText='No count', Domain=WpfCountUnnamed}" />""");
+        await WpfXaml.Pump();
+
+        block.Text.Should().Be("No count");
+    }
+
+    [Test]
     public async Task Plural_When_TheCountIsBoundAndNamedInTheText_Then_TheHoleShowsIt()
     {
         using var language = new LanguageScope("en");

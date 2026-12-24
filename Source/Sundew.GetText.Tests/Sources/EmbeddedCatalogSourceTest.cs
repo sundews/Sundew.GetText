@@ -15,7 +15,7 @@ using Sundew.GetText.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// Resource names and matching of <see cref="EmbeddedCatalogSource"/> (design 1.5 and 2.7). This assembly embeds Catalogs/*.mo and Sources/Catalogs/**.
+/// Resource names and matching of <see cref="EmbeddedCatalogSource"/>. This assembly embeds Catalogs/*.mo and Sources/Catalogs/**.
 /// </summary>
 public class EmbeddedCatalogSourceTest
 {
@@ -32,7 +32,11 @@ public class EmbeddedCatalogSourceTest
             "Sundew.GetText.Catalogs/Catalogs/fr.mo",
             "Sundew.GetText.Catalogs/Catalogs/ru.mo",
             "Sundew.GetText.Catalogs/Sources/Catalogs/Locales/da/Messages.mo",
-            "Sundew.GetText.Catalogs/Sources/Catalogs/Gnu/fr_CA/LC_MESSAGES/Messages.mo");
+            "Sundew.GetText.Catalogs/Sources/Catalogs/Gnu/fr_CA/LC_MESSAGES/Messages.mo",
+            "Sundew.GetText.Catalogs/Locales/da/Both.mo",
+            "Sundew.GetText.Catalogs/Locales/da/Both.po",
+            "Sundew.GetText.Catalogs/Locales/fr_CA/LC_MESSAGES/Both.po",
+            "Sundew.GetText.Catalogs/Live/da/Live.po");
     }
 
     [Test]
@@ -61,6 +65,32 @@ public class EmbeddedCatalogSourceTest
     {
         Source.TryLoad(TestCatalogData.TestDomain, "ja").Should().BeNull();
         new EmbeddedCatalogSource(typeof(LocalizationManager).Assembly).TryLoad("Sundew.GetText", "da").Should().BeNull();
+    }
+
+    [Test]
+    [Arguments("Both", "da", "Åbn (po)")]
+    [Arguments("Both", "fr-CA", "Ouvrir (po, fr-CA)")]
+    public void TryLoad_When_APoIsEmbedded_Then_ItIsFoundAtTheSamePlacesAndBeforeTheMo(string domain, string cultureName, string expected)
+    {
+        Source.TryLoad(domain, cultureName)!.GetString("Open").Should().Be(expected);
+    }
+
+    [Test]
+    public void TryLoad_When_ThePoIsNamedAfterTheCulture_Then_ItIsUsedForAnyDomain()
+    {
+        var assembly = new FakeAssembly("en", "Locales/sv.po");
+
+        new EmbeddedCatalogSource(assembly).TryLoad("Any", "sv")!.GetString("Open").Should().Be("Locales/sv.po");
+        GC.KeepAlive(assembly);
+    }
+
+    [Test]
+    [Arguments(TestCatalogData.TestDomain, "da de fr ru")]
+    [Arguments(TestCatalogData.MessagesDomain, "da de fr fr-CA ru")]
+    [Arguments("Both", "da de fr fr-CA ru")]
+    public void GetCultureNames_When_CatalogsAreEmbedded_Then_ThoseOfTheDomainAndThoseForAnyDomainAreNamed(string domain, string expected)
+    {
+        Source.GetCultureNames(domain).Should().Equal(expected.Split(' '));
     }
 
     [Test]

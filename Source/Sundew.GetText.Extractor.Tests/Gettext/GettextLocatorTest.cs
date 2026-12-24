@@ -15,7 +15,7 @@ using Sundew.GetText.Extractor.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// sgx finds msgmerge and msgfmt in the folder of <c>--gettext</c>, then in the newest Gettext.Tools package (Windows), then on PATH (7.1).
+/// sgx finds msgmerge and msgfmt in the folder of <c>--gettext</c>, then in the newest Gettext.Tools package (Windows), then on PATH.
 /// </summary>
 public class GettextLocatorTest
 {

@@ -13,7 +13,7 @@ using Sundew.GetText.WinUI.Generator.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// The argument names of each XAML file (route 1): derived from binding paths, checked, and registered per file.
+/// The argument names of each XAML file: derived from binding paths, checked, and registered per file.
 /// </summary>
 public class ArgumentNamesTest
 {
@@ -59,7 +59,99 @@ public class ArgumentNamesTest
         result.Ids.Should().Equal("SGT3006");
         var diagnostic = result.GeneratorDiagnostics.Single();
         diagnostic.Severity.Should().Be(Microsoft.CodeAnalysis.DiagnosticSeverity.Warning);
-        diagnostic.GetMessage().Should().Contain(reason);
+        diagnostic.GetMessage().Should().Contain(reason).And.EndWith("; it fills only the hole {0}, and a named hole without its argument stays visible, so name it with <sgt:Arg Placeholder=\"...\" Value=\"...\"/>");
+    }
+
+    [Test]
+    public void Run_When_ANumberedHoleIsNotAtItsNumber_Then_SGT3024SaysThatTheTextIsShownAsWritten()
+    {
+        var project = new WinUITestProject().AddPage("Main", """<TextBlock Text="{sgt:Localize Text='{Title} by {0}'}" sgt:Localizations.Argument0="Carol" />""");
+
+        var result = WinUIGeneratorHarness.Run(project);
+
+        result.Ids.Should().Equal("SGT3024");
+        result.GeneratorDiagnostics.Single().GetMessage().Should().Be("'{Title} by {0}' is shown as written, with its holes unfilled: {0} is hole 1 of the text, counted from 0; name it, or give it that number for an argument without a name");
+    }
+
+    [Test]
+    public void Run_When_AMisplacedNumberHasASpace_Then_SGT3024NamesIt()
+    {
+        var project = new WinUITestProject().AddPage("Main", """<TextBlock Text="{sgt:Localize Text='{Title} by {0 }'}" sgt:Localizations.Argument0="Carol" />""");
+
+        var result = WinUIGeneratorHarness.Run(project);
+
+        result.Ids.Should().Equal("SGT3024");
+        result.GeneratorDiagnostics.Single().GetMessage().Should().Contain(": {0 } is hole 1 of the text");
+    }
+
+    [Test]
+    [Arguments("{0} by {Author}", """sgt:Localizations.Argument0="{x:Bind ViewModel.Title}" sgt:Localizations.Argument1="{x:Bind ViewModel.Author}" """, "")]
+    [Arguments("{0} by {Author}", """sgt:Localizations.Value="{x:Bind ViewModel.Title}" sgt:Localizations.Argument1="{x:Bind ViewModel.Author}" """, "")]
+    [Arguments("{Author} wrote {1}", """sgt:Localizations.Argument0="{x:Bind ViewModel.Author}" sgt:Localizations.Argument1="{x:Bind ViewModel.Title}" """, "")]
+    [Arguments("{0} by {Author}", "", """<sgt:Arg Placeholder="0" Value="{x:Bind ViewModel.Title}" /><sgt:Arg Placeholder="Author" Value="Carol" />""")]
+    [Arguments("{0} by {Author}", """sgt:Localizations.Argument0="{x:Bind ViewModel.Title}" """, """<sgt:Arg Placeholder=" Author " Value="Carol" />""")]
+    [Arguments("{0} by {1}", "", "")]
+    public void Run_When_ATextMixesNamedAndNumberedHoles_Then_TheArgumentWithTheNumberFillsIt(string text, string attributes, string arguments)
+    {
+        var project = new WinUITestProject().AddPage("Main", CreateBlock("Localize Text='" + text + "'", attributes, arguments));
+
+        var result = WinUIGeneratorHarness.Run(project);
+
+        result.GeneratorDiagnostics.Should().BeEmpty(WinUIHarnessResult.Describe(result.GeneratorDiagnostics));
+        result.CompileDiagnostics.Should().BeEmpty(WinUIHarnessResult.Describe(result.CompileDiagnostics));
+    }
+
+    [Test]
+    [Arguments("Localize Text='{Title} by {1}'", """sgt:Localizations.Argument0="{x:Bind ViewModel.Title}" """, "{1} in '{Title} by {1}' has no argument, so it shows nothing; set sgt:Localizations.ArgumentN with its number, or name it")]
+    [Arguments("Localize Text='{0} by {1}'", """sgt:Localizations.Argument0="{x:Bind ViewModel.Title}" """, "{1} in '{0} by {1}' has no argument, so it shows nothing; set sgt:Localizations.ArgumentN with its number, or name it")]
+    [Arguments("Localize Text='{0} by {Author}'", """sgt:Localizations.Argument0="{x:Bind ViewModel.Author}" """, "{0} in '{0} by {Author}' shows Localizations.Argument0=\"{x:Bind ViewModel.Author}\", which {Author} shows too; set sgt:Localizations.ArgumentN with its number, or name it")]
+    [Arguments("Plural Text='{0} of {1} file', PluralText='{0} of {1} files'", """sgt:Localizations.Count="{x:Bind ViewModel.Total}" """, "{1} in '{0} of {1} file'/'{0} of {1} files' has no argument, so the text is shown as written; the count is {0} only in a plural without arguments and names, so write {Total} for it, and name the other holes")]
+    [Arguments("Plural Text='{0} file in {Folder}', PluralText='{0} files in {Folder}'", """sgt:Localizations.Argument0="{x:Bind ViewModel.Folder}" sgt:Localizations.Count="{x:Bind ViewModel.Items[0]}" """, "which {Folder} shows too; the count is {0} only in a plural without arguments and names, so write {Count} for it, with <sgt:Arg Placeholder=\"Count\" Value=\"...\"/>, and name the other holes")]
+    public void Run_When_ANumberedHoleHasNoArgumentOfItsOwn_Then_SGT3025SaysWhatItShows(string usage, string attributes, string message)
+    {
+        var result = WinUIGeneratorHarness.Run(new WinUITestProject().AddPage("Main", CreateBlock(usage, attributes, string.Empty)));
+
+        result.Ids.Should().Equal("SGT3025");
+        result.GeneratorDiagnostics.Single().Severity.Should().Be(Microsoft.CodeAnalysis.DiagnosticSeverity.Warning);
+        result.GeneratorDiagnostics.Single().GetMessage().Should().Contain(message);
+    }
+
+    [Test]
+    public void Run_When_AnArgumentIsWrittenAsAPropertyElement_Then_ItFillsTheHoleWithItsNumber()
+    {
+        var project = new WinUITestProject().AddPage("Main", """
+            <TextBlock Text="{sgt:Localize Text='{0} by {1}'}" sgt:Localizations.Argument0="{x:Bind ViewModel.Title}">
+                <sgt:Localizations.Argument1>Carol</sgt:Localizations.Argument1>
+            </TextBlock>
+            """);
+
+        var result = WinUIGeneratorHarness.Run(project);
+
+        result.GeneratorDiagnostics.Should().BeEmpty(WinUIHarnessResult.Describe(result.GeneratorDiagnostics));
+    }
+
+    [Test]
+    [Arguments("""<sgt:Arg Placeholder="{x:Bind ViewModel.Name}" Value="Carol" />""")]
+    [Arguments("""<sgt:Arg Value="Carol"><sgt:Arg.Placeholder><StaticResource ResourceKey="Name" /></sgt:Arg.Placeholder></sgt:Arg>""")]
+    public void Run_When_ThePlaceholderIsNotAText_Then_SGT3006SaysThatTheBuildCannotCheckIt(string argument)
+    {
+        var project = new WinUITestProject().AddPage("Main", CreateBlock("Localize Text='{Done} files'", string.Empty, argument));
+
+        var result = WinUIGeneratorHarness.Run(project);
+
+        result.Ids.Should().Equal("SGT3006");
+        result.GeneratorDiagnostics.Single().GetMessage().Should().Be("No name for <Arg> in '{Done} files': its Placeholder is not a text; the build cannot check which hole it fills; write the name as a text, as in <sgt:Arg Placeholder=\"...\" Value=\"...\"/>");
+    }
+
+    [Test]
+    public void Run_When_TheUnnamedArgumentFillsANumberedHole_Then_TheNamedHoleIsReportedToo()
+    {
+        var project = new WinUITestProject().AddPage("Main", """<TextBlock Text="{sgt:Localize Text='{0} by {Author}'}" sgt:Localizations.Argument0="Carol" />""");
+
+        var result = WinUIGeneratorHarness.Run(project);
+
+        result.Ids.Should().BeEquivalentTo("SGT3006", "SGT3002");
+        result.GeneratorDiagnostics.Single(x => x.Id == "SGT3002").GetMessage().Should().StartWith("{Author} in ");
     }
 
     [Test]
@@ -68,8 +160,8 @@ public class ArgumentNamesTest
         var project = new WinUITestProject().AddPage("Main", """
             <TextBlock Text="{sgt:Localize Text='{Done} of {Total} files'}">
                 <sgt:Localizations.Arguments>
-                    <sgt:Arg Name="Done" Value="{x:Bind ViewModel.Done, Mode=OneWay}" />
-                    <sgt:Arg Name="Total" Value="{x:Bind ViewModel.Count, Mode=OneWay}" />
+                    <sgt:Arg Placeholder="Done" Value="{x:Bind ViewModel.Done, Mode=OneWay}" />
+                    <sgt:Arg Placeholder="Total" Value="{x:Bind ViewModel.Count, Mode=OneWay}" />
                 </sgt:Localizations.Arguments>
             </TextBlock>
             """);
@@ -78,6 +170,23 @@ public class ArgumentNamesTest
 
         result.GeneratorDiagnostics.Should().BeEmpty(WinUIHarnessResult.Describe(result.GeneratorDiagnostics));
         result.Result.Roots.Should().BeEmpty();
+    }
+
+    [Test]
+    public void Run_When_AnElementFormArgumentHasNoPlaceholder_Then_SGT3006SaysThatItFillsNoHole()
+    {
+        var project = new WinUITestProject().AddPage("Main", """
+            <TextBlock Text="{sgt:Localize Text='{Done} files'}">
+                <sgt:Localizations.Arguments>
+                    <sgt:Arg Value="{x:Bind ViewModel.Done, Mode=OneWay}" />
+                </sgt:Localizations.Arguments>
+            </TextBlock>
+            """);
+
+        var result = WinUIGeneratorHarness.Run(project);
+
+        result.Ids.Should().BeEquivalentTo("SGT3006", "SGT3002");
+        result.GeneratorDiagnostics.Single(x => x.Id == "SGT3006").GetMessage().Should().Be("No name for <Arg> in '{Done} files': it has no Placeholder; it fills no hole, so name it with <sgt:Arg Placeholder=\"...\" Value=\"...\"/>");
     }
 
     [Test]
@@ -117,7 +226,7 @@ public class ArgumentNamesTest
                 <TextBlock Text="{sgt:Localize Text='{Name} to {Name}'}" sgt:Localizations.Argument0="{x:Bind ViewModel.Source.Name}" sgt:Localizations.Argument1="{x:Bind ViewModel.Target.Name}" />
                 <TextBlock Text="{sgt:Localize Text='{Name}'}" sgt:Localizations.Argument0="{x:Bind ViewModel.Name}">
                     <sgt:Localizations.Arguments>
-                        <sgt:Arg Name="Name" Value="{x:Bind ViewModel.Other}" />
+                        <sgt:Arg Placeholder="Name" Value="{x:Bind ViewModel.Other}" />
                     </sgt:Localizations.Arguments>
                 </TextBlock>
             </StackPanel>
@@ -330,5 +439,11 @@ public class ArgumentNamesTest
 
         result.Ids.Should().Equal("SGT3001");
         result.GeneratorDiagnostics.Single().Location.GetLineSpan().StartLinePosition.Line.Should().Be(2);
+    }
+
+    private static string CreateBlock(string usage, string attributes, string arguments)
+    {
+        var elements = arguments.Length == 0 ? string.Empty : "<sgt:Localizations.Arguments>" + arguments + "</sgt:Localizations.Arguments>";
+        return "<TextBlock Text=\"{sgt:" + usage + "}\" " + attributes + ">" + elements + "</TextBlock>";
     }
 }

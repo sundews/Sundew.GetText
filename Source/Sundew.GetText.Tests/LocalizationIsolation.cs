@@ -14,7 +14,7 @@ using TUnit.Core;
 
 /// <summary>
 /// Gives every test its own <see cref="LocalizationManager"/>, so tests that switch <see cref="LocalizationManager.Current"/> run in parallel
-/// (the plan's "Parallel tests"). Tests never write <see cref="LocalizationManager.Default"/>.
+/// without affecting each other. Tests never write <see cref="LocalizationManager.Default"/>.
 /// </summary>
 public static class LocalizationIsolation
 {

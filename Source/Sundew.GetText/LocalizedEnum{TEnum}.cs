@@ -15,7 +15,7 @@ using Sundew.Base.Notifications;
 using Sundew.GetText.Internal;
 
 /// <summary>
-/// A live translation of an enum value: <see cref="Value"/> follows the language of its <see cref="Manager"/> and <see cref="Member"/>.
+/// A live translation of an enum value: <see cref="Text"/> follows the language of its <see cref="Manager"/> and <see cref="Member"/>.
 /// </summary>
 /// <remarks>
 /// The text of a member of an enum marked with <see cref="LocalizedEnumAttribute"/> is its <see cref="LocalizedAttribute"/> text or its name,
@@ -39,7 +39,7 @@ public sealed partial class LocalizedEnum<TEnum> : ILocalized, INotificationOwne
     }
 
     /// <summary>
-    /// Occurs when <see cref="Value"/> or <see cref="Member"/> changes; <see cref="Value"/> changes on every culture change of its manager and
+    /// Occurs when <see cref="Text"/> or <see cref="Member"/> changes; <see cref="Text"/> changes on every culture change of its manager and
     /// when the catalogs of a domain it uses change.
     /// </summary>
     /// <remarks>The translation subscribes to its manager while this event or an observer has a listener.</remarks>
@@ -58,7 +58,7 @@ public sealed partial class LocalizedEnum<TEnum> : ILocalized, INotificationOwne
     public string? Context { get; }
 
     /// <summary>
-    /// Gets or sets the enum value. Setting it raises <see cref="PropertyChanged"/> for <see cref="Member"/> and <see cref="Value"/> on the calling thread.
+    /// Gets or sets the enum value. Setting it raises <see cref="PropertyChanged"/> for <see cref="Member"/> and <see cref="Text"/> on the calling thread.
     /// </summary>
     public TEnum Member
     {
@@ -90,7 +90,7 @@ public sealed partial class LocalizedEnum<TEnum> : ILocalized, INotificationOwne
     /// <summary>
     /// Gets the current translation.
     /// </summary>
-    public string Value => this.liveValue.Value;
+    public string Text => this.liveValue.Value;
 
     /// <summary>
     /// Gets the subscriptions this translation keeps alive; created on the first subscription, so a translation used once as a string never allocates them.
@@ -98,13 +98,13 @@ public sealed partial class LocalizedEnum<TEnum> : ILocalized, INotificationOwne
     Subscriptions INotificationOwner.TargetSubscriptions => LiveValue.GetOrCreate(ref this.targetSubscriptions);
 
     /// <summary>
-    /// Converts the translation to its current <see cref="Value"/>.
+    /// Converts the translation to its current <see cref="Text"/>.
     /// </summary>
     /// <param name="text">The translation.</param>
     [return: NotNullIfNotNull(nameof(text))]
     public static implicit operator string?(LocalizedEnum<TEnum>? text)
     {
-        return text?.Value;
+        return text?.Text;
     }
 
     /// <inheritdoc/>
@@ -114,12 +114,12 @@ public sealed partial class LocalizedEnum<TEnum> : ILocalized, INotificationOwne
     }
 
     /// <summary>
-    /// Returns the current <see cref="Value"/>.
+    /// Returns the current <see cref="Text"/>.
     /// </summary>
     /// <returns>The current translation.</returns>
     public override string ToString()
     {
-        return this.Value;
+        return this.Text;
     }
 
     string ILiveValueOwner.Compute(LanguageState state)

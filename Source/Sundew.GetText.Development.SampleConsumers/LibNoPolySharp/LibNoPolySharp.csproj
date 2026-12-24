@@ -2,7 +2,7 @@
 
   <!--
     netstandard2.1 at C# 10 without PolySharp: Sundew.GetText generates ModuleInitializerAttribute, CallerArgumentExpressionAttribute and
-    Microsoft.CodeAnalysis.EmbeddedAttribute itself (decisions 3 and 5). Built with -warnaserror and no warning at all.
+    Microsoft.CodeAnalysis.EmbeddedAttribute itself. Built with -warnaserror and no warning at all.
   -->
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>

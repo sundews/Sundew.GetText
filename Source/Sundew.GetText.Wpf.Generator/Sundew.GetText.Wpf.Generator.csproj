@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <TargetFramework>netstandard2.0</TargetFramework>
-    <Description>Source generator of Sundew.GetText.Wpf: the per-library markup extensions (decision 25), the application's domain and the XAML checks.</Description>
+    <Description>Source generator of Sundew.GetText.Wpf: the per-library markup extensions, the application's domain and the XAML checks.</Description>
     <IsRoslynComponent>true</IsRoslynComponent>
     <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
     <!-- Shipped inside the Sundew.GetText.Wpf package as an analyzer, not as a package of its own. -->
@@ -26,6 +26,7 @@
     <Compile Include="..\Sundew.GetText\Internal\NamedLayout.cs" Link="Core\NamedLayout.cs" />
     <!-- The root namespace rule of the core generator, so {l:Localize} lands where its Texts does. -->
     <Compile Include="..\Sundew.GetText.Generator\Naming\IdentifierSanitizer.cs" Link="Core\IdentifierSanitizer.cs" />
+    <Compile Include="..\Sundew.GetText.Generator\Naming\ProjectNamespace.cs" Link="Core\ProjectNamespace.cs" />
     <!-- The core generator's equatable array, so the cached models of both generators compare alike. -->
     <Compile Include="..\Sundew.GetText.Generator\Model\EquatableArray{T}.cs" Link="Core\EquatableArray{T}.cs" />
   </ItemGroup>

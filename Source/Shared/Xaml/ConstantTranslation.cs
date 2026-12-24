@@ -12,13 +12,13 @@ using System.ComponentModel;
 using System.Threading;
 
 /// <summary>
-/// The live translation of a usage with constant values, such as <c>{Binding Source={sgt:Localize 'Signed in as {0}', Carol}}</c>
-/// (decision 20): formatted with its constants, a plural counted by its constant count, an enum or text Value translated, the same as
-/// the usage shows when it is not a Source; <see cref="Value"/> follows the language.
+/// The live translation of a usage with constant values, such as <c>{Binding Source={sgt:Localize 'Signed in as {0}', Carol}}</c>:
+/// formatted with its constants, a plural counted by its constant count, an enum or text Value translated, the same as
+/// the usage shows when it is not a Source; <see cref="Text"/> follows the language.
 /// </summary>
 internal sealed class ConstantTranslation : LocalizationNotifier, ILocalized
 {
-    private static readonly PropertyChangedEventArgs ValueChangedEventArgs = new PropertyChangedEventArgs(nameof(Value));
+    private static readonly PropertyChangedEventArgs TextChangedEventArgs = new PropertyChangedEventArgs(nameof(Text));
     private readonly LocalizationRequest request;
     private readonly ArgumentInput input;
     private readonly ArgumentNameEntry entry;
@@ -34,7 +34,7 @@ internal sealed class ConstantTranslation : LocalizationNotifier, ILocalized
     /// <param name="entry">The argument names.</param>
     /// <param name="uiThread">The UI thread to raise changes on.</param>
     public ConstantTranslation(LocalizationRequest request, LocalizationManager manager, ArgumentInput input, ArgumentNameEntry entry, IUiThread uiThread)
-        : base(uiThread, ValueChangedEventArgs)
+        : base(uiThread, TextChangedEventArgs)
     {
         this.request = request;
         this.Manager = manager;
@@ -49,7 +49,7 @@ internal sealed class ConstantTranslation : LocalizationNotifier, ILocalized
     /// <summary>
     /// Gets the current translation, translated again after the manager's texts were invalidated.
     /// </summary>
-    public string Value
+    public string Text
     {
         get
         {
@@ -82,17 +82,17 @@ internal sealed class ConstantTranslation : LocalizationNotifier, ILocalized
             Volatile.Write(ref this.observers, updated);
         }
 
-        observer.OnNext(this.Value);
+        observer.OnNext(this.Text);
         return new Unsubscriber(this, observer);
     }
 
     /// <summary>
-    /// Returns the current <see cref="Value"/>.
+    /// Returns the current <see cref="Text"/>.
     /// </summary>
     /// <returns>The current translation.</returns>
     public override string ToString()
     {
-        return this.Value;
+        return this.Text;
     }
 
     /// <inheritdoc/>
@@ -102,7 +102,7 @@ internal sealed class ConstantTranslation : LocalizationNotifier, ILocalized
         var observers = Volatile.Read(ref this.observers);
         if (observers.Length != 0)
         {
-            var value = this.Value;
+            var value = this.Text;
             foreach (var observer in observers)
             {
                 observer.OnNext(value);

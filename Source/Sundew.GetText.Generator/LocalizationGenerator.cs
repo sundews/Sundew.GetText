@@ -22,7 +22,8 @@ using Sundew.GetText.Generator.Po;
 
 /// <summary>
 /// Generates, in every project that references Sundew.GetText directly, the Texts class with its domain, the shorthand and the catalog registration,
-/// the global using static of it, the texts of [LocalizedEnum] enums and, optionally, C# methods for the plural formulas of the project's .po files.
+/// the global using static of it, the texts of [LocalizedEnum] enums, the registration of the referenced assemblies' catalogs and, optionally,
+/// C# methods for the plural formulas of the project's .po files.
 /// </summary>
 /// <remarks>
 /// Every pipeline turns symbols and files into records of strings before its output, so its steps cache; diagnostics travel as <see cref="DiagnosticInfo"/>.
@@ -141,8 +142,13 @@ public sealed class LocalizationGenerator : IIncrementalGenerator
             }
         }
 
-        // Texts, the enum texts and the plural formulas each register in a module initializer.
-        var emitModuleInitializer = project.EmitModuleInitializerPolyfill && (project.EmitTexts || generatesEnums || generatesPluralRules);
+        if (project.ReferencedCatalogs.Count != 0)
+        {
+            AddSource(context, ReferencedCatalogsEmitter.HintName, ReferencedCatalogsEmitter.Emit(project));
+        }
+
+        // Texts, the enum texts, the plural formulas and the referenced catalogs each register in a module initializer.
+        var emitModuleInitializer = project.EmitModuleInitializerPolyfill && (project.EmitTexts || generatesEnums || generatesPluralRules || project.ReferencedCatalogs.Count != 0);
         if (emitModuleInitializer)
         {
             AddSource(context, PolyfillEmitter.ModuleInitializerHintName, PolyfillEmitter.EmitModuleInitializer());

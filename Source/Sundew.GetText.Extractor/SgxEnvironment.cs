@@ -30,6 +30,7 @@ internal sealed class SgxEnvironment
         GetVariable = Environment.GetEnvironmentVariable,
         IsWindows = RuntimeInformation.IsOSPlatform(OSPlatform.Windows),
         ProcessRunner = new ProcessRunner(),
+        EvaluateProjects = true,
     };
 
     /// <summary>
@@ -66,6 +67,32 @@ internal sealed class SgxEnvironment
     /// Gets the process runner.
     /// </summary>
     public IProcessRunner ProcessRunner { get; init; } = new ProcessRunner();
+
+    /// <summary>
+    /// Gets a value indicating whether MSBuild evaluates each project (<c>dotnet msbuild -getProperty</c>), so values from
+    /// Directory.Build.props, imports and properties are seen; otherwise, and when the evaluation fails, the .csproj is read as XML. Tests
+    /// read the XML unless they set it.
+    /// </summary>
+    public bool EvaluateProjects { get; init; }
+
+    /// <summary>
+    /// Gets a copy of the environment that reads each .csproj as XML (<c>--no-evaluate</c>).
+    /// </summary>
+    /// <returns>The copy.</returns>
+    public SgxEnvironment WithoutEvaluation()
+    {
+        return new SgxEnvironment
+        {
+            Output = this.Output,
+            Error = this.Error,
+            CurrentDirectory = this.CurrentDirectory,
+            GetUtcNow = this.GetUtcNow,
+            GetVariable = this.GetVariable,
+            IsWindows = this.IsWindows,
+            ProcessRunner = this.ProcessRunner,
+            EvaluateProjects = false,
+        };
+    }
 
     /// <summary>
     /// Resolves a path against <see cref="CurrentDirectory"/>.

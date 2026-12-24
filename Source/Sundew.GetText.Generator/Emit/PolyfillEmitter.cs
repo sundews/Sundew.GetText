@@ -9,7 +9,7 @@ namespace Sundew.GetText.Generator.Emit;
 
 /// <summary>
 /// Emits the internal attributes the generated code needs on targets that lack them (netstandard2.1) when PolySharp will not generate them:
-/// ModuleInitializerAttribute for the registrations and CallerArgumentExpressionAttribute for the plurals of Texts (decision 3).
+/// ModuleInitializerAttribute for the registrations and CallerArgumentExpressionAttribute for the plurals of Texts.
 /// </summary>
 /// <remarks>
 /// The attributes are marked [Microsoft.CodeAnalysis.Embedded], as PolySharp marks its polyfills: an assembly that sees this one's internals

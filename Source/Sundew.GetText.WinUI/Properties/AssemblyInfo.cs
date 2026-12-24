@@ -10,5 +10,5 @@ using System.Runtime.CompilerServices;
 
 [assembly: CLSCompliant(false)]
 
-// The WinUI tester checks that removed elements and their translation targets are collected (spec 9.2, G1).
+// The WinUI tester checks that removed elements and their translation targets are collected.
 [assembly: InternalsVisibleTo("Sundew.GetText.WinUI.Development.Tester")]

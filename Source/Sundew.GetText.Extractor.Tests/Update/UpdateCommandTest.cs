@@ -19,7 +19,7 @@ using TUnit.Core;
 
 /// <summary>
 /// <c>sgx update</c> with a fake msgmerge (no gettext needed): the fixed options and environment, the temporary folder, writes only on a
-/// change, <c>--check</c>, the exit codes of 3.2 and the messages.
+/// change, <c>--check</c>, the exit codes and the messages.
 /// </summary>
 public class UpdateCommandTest
 {

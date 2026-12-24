@@ -19,7 +19,7 @@ using System.Text;
 /// </summary>
 /// <remarks>
 /// Keeps what msgcat keeps, so a file read and written again is what msgmerge would write. Uses only APIs of netstandard2.1, so the
-/// core can link it when it loads .po files at run time (decision 11).
+/// core can link it when it loads .po files at run time.
 /// </remarks>
 internal static class PoReader
 {

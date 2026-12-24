@@ -12,7 +12,7 @@ using Microsoft.UI.Xaml.Controls;
 
 /// <summary>
 /// A templated control whose template is in Themes/Generic.xaml, a theme dictionary loaded without Source: the file of a usage in it is
-/// found by the dictionary's keys (decision 25 never ran this case).
+/// found by the dictionary's keys.
 /// </summary>
 public sealed partial class LibraryCard : Control
 {

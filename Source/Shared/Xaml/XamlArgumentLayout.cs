@@ -35,11 +35,47 @@ internal sealed class XamlArgumentLayout
     }
 
     /// <summary>
-    /// Creates the input of a translation.
+    /// Determines whether a translation may show a live text, which is then followed: the Value or an argument is bound or a constant
+    /// live text, or the Value is converted (a Converter may return a live text). The count of a plural is never shown as a text.
+    /// </summary>
+    /// <param name="isConverted">Whether the Value has a Converter.</param>
+    /// <returns><see langword="true"/> when the translation may show a live text.</returns>
+    public bool MayShowLiveText(bool isConverted)
+    {
+        if (this.value != null && (isConverted || this.value.MayBeLive))
+        {
+            return true;
+        }
+
+        foreach (var argument in this.arguments)
+        {
+            if (!ReferenceEquals(argument, this.count) && argument.MayBeLive)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Creates the input of a translation, with every child of the MultiBinding resolved.
     /// </summary>
     /// <param name="readChild">Reads a child of the MultiBinding by its index in the converter's values.</param>
     /// <returns>The input.</returns>
     public ArgumentInput CreateInput(Func<int, object?> readChild)
+    {
+        return this.CreateInput(readChild, static _ => true);
+    }
+
+    /// <summary>
+    /// Creates the input of a translation.
+    /// </summary>
+    /// <param name="readChild">Reads a child of the MultiBinding by its index in the converter's values.</param>
+    /// <param name="isChildSet">Determines whether a child of the MultiBinding is resolved (bound, with a DataContext), by its index; a Value
+    /// that is not resolved is not set, so a Converter is not called for it.</param>
+    /// <returns>The input.</returns>
+    public ArgumentInput CreateInput(Func<int, object?> readChild, Func<int, bool> isChildSet)
     {
         // At least as many slots as WinUI passes, so a numbered plural whose arguments are not set is formatted with its count, as there.
         var values = new object?[Math.Max(ArgumentInput.ArgumentCount, this.arguments.Length)];
@@ -48,6 +84,6 @@ internal sealed class XamlArgumentLayout
             values[index] = this.arguments[index].Read(readChild);
         }
 
-        return new ArgumentInput(this.value?.Read(readChild), this.value != null, values, this.count?.Read(readChild), this.count != null, NoNamedArguments, null);
+        return new ArgumentInput(this.value?.Read(readChild), this.value != null && this.value.IsSet(isChildSet), values, this.count?.Read(readChild), this.count != null, NoNamedArguments, null);
     }
 }

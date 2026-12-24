@@ -11,6 +11,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -18,11 +19,12 @@ using System.Threading;
 using System.Threading.Tasks;
 using Sundew.Base.Notifications;
 using Sundew.GetText.Development.SampleLibrary;
+using Sundew.GetText.Internal;
 using Sundew.GetText.Loaders;
 using Sundew.GetText.Plural;
 
 /// <summary>
-/// The NativeAOT smoke test (design 8.4): prints a PASS or FAIL line per check and returns 0 only when every check passed.
+/// The NativeAOT smoke test: prints a PASS or FAIL line per check and returns 0 only when every check passed.
 /// </summary>
 public static class Program
 {
@@ -31,6 +33,10 @@ public static class Program
     private const int UnreferencedCount = 10_000;
     private const string Koi8Domain = "AotKoi8";
     private const string LateDomain = "AotLate";
+    private const string LibraryDomain = "Sundew.GetText.Development.SampleLibrary";
+    private const string SampleCultures = "br|da|de|en|fr|ru";
+    private const string FolderDomain = "AotFolder";
+    private const string LiveDomain = "AotLive";
     private const string Koi8Resource = "Test_KOI8-R.mo";
     private const string RegisterCodePages = "Encoding.RegisterProvider(CodePagesEncodingProvider.Instance)";
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
@@ -39,17 +45,23 @@ public static class Program
 
     public static int Main()
     {
-        // 0. The first statement: module initializers have run (at startup under NativeAOT) and must not have created Default (review 9).
+        // 0. The first statement: module initializers have run (at startup under NativeAOT) and must not have created Default.
         CultureInfo.CurrentUICulture = GetCulture("da-DK");
+        CheckCatalogsBeforeTheFirstLookup();
         Check("0 Default is created from the CurrentUICulture set in Main", () => LocalizationManager.Default.Culture.Name, "da-DK");
         Console.WriteLine($"INFO InvariantGlobalization={Invariant}, dynamic code supported={RuntimeFeature.IsDynamicCodeSupported}");
 
         // 5 (first part). Before any code of the library ran: under NativeAOT its module initializer ran at startup.
         Check("5 GetEnumString of a boxed library enum before any library code ran", () => LocalizationManager.Current.GetEnumString((Enum)Connection.Disconnected), "Ikke forbundet");
 
+        // 5. A lookup in the library's domain before any library code ran: its catalogs are registered (under NativeAOT by its module
+        // initializer at startup, under the JIT also by this app's generated ReferencedCatalogs, which runs the library's module initializer).
+        Check("5 GetString in the library's domain before any library code ran", () => LocalizationManager.Current.GetString(LibraryDomain, "Open"), "Åbn fil");
+        Check("5 RunModuleConstructor of the library, which ReferencedCatalogs calls, does not throw", () => RunLibraryModuleConstructor(), true);
+
         // 1. The generated module initializers registered the app's and the library's embedded catalogs.
-        Check("1 the app's domain translates Open", () => L("Open").Value, "Åbn");
-        Check("1 the library's domain translates Open differently", () => FileDialog.OpenTitle().Value, "Åbn fil");
+        Check("1 the app's domain translates Open", () => L("Open").Text, "Åbn");
+        Check("1 the library's domain translates Open differently", () => FileDialog.OpenTitle().Text, "Åbn fil");
 
         CheckLookups();
         CheckLiveSwitching();
@@ -65,9 +77,68 @@ public static class Program
         CheckCountHoles();
         CheckLocalizationInvalidated();
         CheckNamedMsgIds();
+        CheckCatalogProperties();
 
         Console.WriteLine(failures == 0 ? "ALL PASSED" : $"{failures} CHECK(S) FAILED");
         return failures == 0 ? 0 : 1;
+    }
+
+    /// <summary>
+    /// 16. What an indicator and a language menu show when the first window opens: the catalogs of the app and of its library have registered.
+    /// </summary>
+    private static void CheckCatalogsBeforeTheFirstLookup()
+    {
+        var manager = new LocalizationManager(GetCulture("da-DK"));
+        Check("16 CatalogMode of the app before the first lookup", () => manager.CatalogMode, CatalogMode.Compiled);
+        Check("16 AvailableCultures of the app before the first lookup", () => GetNames(manager.AvailableCultures), SampleCultures);
+        Check("16 GetAvailableCultures of the library", () => GetNames(manager.GetAvailableCultures(LibraryDomain)), SampleCultures);
+        Check("16 AvailableCultures is the same list while nothing changes", () => ReferenceEquals(manager.AvailableCultures, manager.AvailableCultures), true);
+    }
+
+    /// <summary>
+    /// 17. Both properties change when catalogs are registered and removed: .po files that lie in a folder, and those an assembly was built from.
+    /// </summary>
+    private static void CheckCatalogProperties()
+    {
+        var manager = new LocalizationManager(GetCulture("da"));
+        var isLive = !AppContext.TryGetSwitch("Sundew.GetText.LiveCatalogs", out var isEnabled) || isEnabled;
+        var cultures = manager.AvailableCultures.Count;
+        var changes = new List<string>();
+        manager.PropertyChanged += (_, e) => changes.Add(e.PropertyName + " " + manager.CatalogMode + " " + (manager.AvailableCultures.Count - cultures));
+        Check("17 CatalogMode is compiled", () => manager.CatalogMode, CatalogMode.Compiled);
+        var folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "Sundew.GetText.AotTester", Guid.NewGuid().ToString("N"))).FullName;
+        try
+        {
+            var file = Path.Combine(folder, "sw.po");
+            Directory.CreateDirectory(Path.Combine(folder, "cy"));
+            File.WriteAllText(file, "msgid \"Open\"\nmsgstr \"Fungua\"\n");
+            File.WriteAllText(Path.Combine(folder, "cy", FolderDomain + ".po"), "msgid \"Open\"\nmsgstr \"Agor\"\n");
+            File.WriteAllText(Path.Combine(folder, "cy", "Other.po"), string.Empty);
+            using (LocalizationManager.RegisterCatalogs(FolderDomain, new FolderCatalogSource(folder)))
+            {
+                Check("17 a folder with a .po", () => string.Join("|", changes), "CatalogMode Po 1|AvailableCultures Po 1");
+                Check("17 the culture of the folder", () => GetNames(manager.GetAvailableCultures(FolderDomain)), "cy");
+            }
+
+            Check("17 the folder is removed", () => string.Join("|", changes.Skip(2)), "CatalogMode Compiled 0|AvailableCultures Compiled 0");
+            changes.Clear();
+            var source = new EmbeddedCatalogSource(typeof(Program).Assembly, () => new MemoryStream(Encoding.UTF8.GetBytes(file + "|Live/sw.po\n")), LiveCatalogEnvironment.Default);
+            using (LocalizationManager.RegisterCatalogs(LiveDomain, source))
+            {
+                Check("17 .po files that are followed, unless the switch is off", () => string.Join("|", changes), isLive ? "CatalogMode LivePo 1|AvailableCultures LivePo 1" : string.Empty);
+            }
+
+            Check("17 all is as before", () => manager.CatalogMode + " " + (manager.AvailableCultures.Count - cultures), "Compiled 0");
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    private static string GetNames(IReadOnlyList<CultureInfo> cultures)
+    {
+        return string.Join("|", cultures.Select(x => x.Name));
     }
 
     private static void CheckLookups()
@@ -75,17 +146,17 @@ public static class Program
         // 2. Text, context, plural and context plural.
         var current = LocalizationManager.Current;
         current.Culture = GetCulture("da");
-        Check("2 context", () => LC("Menu", "Open").Value, "Åbn (menu)");
+        Check("2 context", () => LC("Menu", "Open").Text, "Åbn (menu)");
         current.Culture = GetCulture("ru");
         var forms = new Dictionary<long, string> { [1] = "{0} файл", [2] = "{0} файла", [5] = "{0} файлов", [21] = "{0} файл", [-22] = "{0} файла" };
         foreach (var pair in forms)
         {
             var count = pair.Key;
-            Check($"2 Russian plural of {count}", () => LN($"{count} file", $"{count} files", count).Value, string.Format(current.Culture, pair.Value, count));
+            Check($"2 Russian plural of {count}", () => LN($"{count} file", $"{count} files", count).Text, string.Format(current.Culture, pair.Value, count));
         }
 
         var disk = 22;
-        Check("2 context plural", () => LNC("Disk", $"{disk} file", $"{disk} files", disk).Value, string.Format(current.Culture, "{0} файла на диске", disk));
+        Check("2 context plural", () => LNC("Disk", $"{disk} file", $"{disk} files", disk).Text, string.Format(current.Culture, "{0} файла на диске", disk));
     }
 
     private static void CheckLiveSwitching()
@@ -95,13 +166,13 @@ public static class Program
         current.Culture = GetCulture("da");
         var listened = L("Open");
         var notified = new List<string>();
-        listened.PropertyChanged += (_, _) => notified.Add(listened.Value);
+        listened.PropertyChanged += (_, _) => notified.Add(listened.Text);
         var silent = L("Save");
-        _ = silent.Value;
+        _ = silent.Text;
 
         current.Culture = GetCulture("fr");
-        Check("3 a listened text follows a switch", () => listened.Value, "Ouvrir");
-        Check("3 a text without listeners is current on read", () => silent.Value, "Enregistrer");
+        Check("3 a listened text follows a switch", () => listened.Text, "Ouvrir");
+        Check("3 a text without listeners is current on read", () => silent.Text, "Enregistrer");
         current.Culture = GetCulture("da");
         Check("3 a listened text follows the switch back", () => string.Join("|", notified), "Ouvrir|Åbn");
     }
@@ -111,9 +182,9 @@ public static class Program
         // 4. fr-CA falls back to fr; an unknown culture gives the msgid.
         var current = LocalizationManager.Current;
         current.Culture = GetCulture("fr-CA");
-        Check("4 fr-CA falls back to fr", () => L("Open").Value, "Ouvrir");
+        Check("4 fr-CA falls back to fr", () => L("Open").Text, "Ouvrir");
         current.Culture = GetCulture("ja");
-        Check("4 an unknown culture gives the msgid", () => L("Open").Value, "Open");
+        Check("4 an unknown culture gives the msgid", () => L("Open").Text, "Open");
     }
 
     private static void CheckFormatting()
@@ -124,7 +195,7 @@ public static class Program
         {
             current.Culture = GetCulture(name);
 #pragma warning disable SGT0008 // The literal hole is on purpose: the catalogs have the numbered msgid "Balance: {0}".
-            Check($"5 formatted text in {name}", () => L($"Balance: {1234.5:N2}").Value, string.Format(current.Culture, format, 1234.5));
+            Check($"5 formatted text in {name}", () => L($"Balance: {1234.5:N2}").Text, string.Format(current.Culture, format, 1234.5));
 #pragma warning restore SGT0008
         }
 
@@ -132,16 +203,16 @@ public static class Program
         var user = "Kim";
         var signedIn = current.Format(Texts.Domain, $"Signed in as {user}");
         signedIn[0] = "Bo";
-        Check("5 LocalizedFormat indexer", () => signedIn.Value, "Logget ind som Bo");
+        Check("5 LocalizedFormat indexer", () => signedIn.Text, "Logget ind som Bo");
         var runtime = current.Format(Texts.Domain, null, "Signed in as {0}", 1);
         runtime[0] = "Kim";
-        Check("5 run-time pattern Format", () => runtime.Value, "Logget ind som Kim");
+        Check("5 run-time pattern Format", () => runtime.Text, "Logget ind som Kim");
         Check("5 GetFormattedString with a translated enum argument", () => current.GetFormattedString(Texts.Domain, null, "Status: {0}", new object?[] { Connection.Connected }), "Tilstand: Forbundet");
         var connection = current.EnumText(Connection.Disconnected);
-        Check("5 LocalizedEnum", () => connection.Value, "Ikke forbundet");
+        Check("5 LocalizedEnum", () => connection.Text, "Ikke forbundet");
         connection.Member = Connection.Connected;
-        Check("5 LocalizedEnum member set", () => connection.Value, "Forbundet");
-        Check("5 EnumTexts has the generated text of the library enum", () => EnumTexts.TryGet(Connection.Disconnected, out var text) ? text.Text : null, "Not connected");
+        Check("5 LocalizedEnum member set", () => connection.Text, "Forbundet");
+        Check("5 EnumTexts has the generated text of the library enum", () => EnumTexts.TryGet(Connection.Disconnected, out var text) ? text.Id : null, "Not connected");
     }
 
     private static void CheckPluralRules()
@@ -151,12 +222,12 @@ public static class Program
         current.Culture = GetCulture("br");
         foreach (var (count, expected) in new[] { (0L, "zero:0"), (1L, "one:1"), (3L, "few:3"), (7L, "many:7") })
         {
-            Check($"6 app br plural of {count}", () => LN($"{count} file", $"{count} files", count).Value, expected);
+            Check($"6 app br plural of {count}", () => LN($"{count} file", $"{count} files", count).Text, expected);
         }
 
         foreach (var (count, expected) in new[] { (1L, "lib-one:1"), (2L, "lib-two:2"), (3L, "lib-other:3"), (11L, "lib-one:11") })
         {
-            Check($"6 library br plural of {count}", () => FileDialog.FilesSelected(count).Value, expected);
+            Check($"6 library br plural of {count}", () => FileDialog.FilesSelected(count).Text, expected);
         }
 
         Check("6 the app's formula was registered by generated code", () => PluralRules.GetSource(AppBretonFormula).ToString(), nameof(ResolutionSource.Registered));
@@ -198,7 +269,7 @@ public static class Program
         Task.Run(() => manager.Culture = GetCulture("fr")).Wait(Timeout);
         Check("8 the change arrived within the timeout", () => notified.Wait(Timeout), true);
         Check("8 the change arrived on the context's thread", () => notifiedOn == context.ManagedThreadId, true);
-        Check("8 the text switched", () => text.Value, "Ouvrir");
+        Check("8 the text switched", () => text.Text, "Ouvrir");
     }
 
     private static void CheckScope()
@@ -217,7 +288,7 @@ public static class Program
 
     private static void CheckCodePages()
     {
-        // 10. Code pages are opt in (decision 4): run before anything in this process registers CodePagesEncodingProvider.
+        // 10. Code pages are opt in: run before anything in this process registers CodePagesEncodingProvider.
         Check(
             "10 a KOI8-R catalog without the code page provider fails and says how to register it",
             () =>
@@ -234,20 +305,16 @@ public static class Program
             },
             "says how to register");
 
-        // The registry swallows the failure (traced), the lookup gives the msgid, and CatalogLoadFailed reports it (decision 2).
-        var owner = new Owner();
+        // The registry swallows the failure (traced), the lookup gives the msgid, and CatalogLoadFailed reports it.
         var failures = new List<string>();
-        LocalizationManager.CatalogLoadFailed.Subscribe(
-            (failed, _, _) =>
+        EventHandler<CatalogLoadFailed> onLoadFailed = (_, failed) =>
+        {
+            if (failed.Domain == Koi8Domain)
             {
-                if (failed.Domain == Koi8Domain)
-                {
-                    failures.Add(failed.CultureName + " " + failed.Exception.GetType().Name);
-                }
-
-                return default;
-            },
-            owner);
+                failures.Add(failed.CultureName + " " + failed.Exception.GetType().Name);
+            }
+        };
+        LocalizationManager.CatalogLoadFailed += onLoadFailed;
         using (LocalizationManager.RegisterCatalogs(Koi8Domain, new Koi8Source()))
         {
             var manager = new LocalizationManager(GetCulture("ru-RU"));
@@ -255,7 +322,7 @@ public static class Program
             Check("10 the registry reports the KOI8-R failure through CatalogLoadFailed", () => string.Join("|", failures), "ru-RU " + nameof(CatalogLoadingException));
         }
 
-        GC.KeepAlive(owner);
+        LocalizationManager.CatalogLoadFailed -= onLoadFailed;
 
         // The app opts in to the code page encodings, as the exception message says.
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
@@ -286,15 +353,15 @@ public static class Program
 
     private static void CheckThrowingListener()
     {
-        // 12. A throwing PropertyChanged handler: the setter throws afterwards and the other texts switched (design 5.4).
+        // 12. A throwing PropertyChanged handler: the setter throws afterwards and the other texts switched.
         var manager = new LocalizationManager(GetCulture("da"));
         var first = manager.Text(Texts.Domain, "Open");
         var throwing = manager.Text(Texts.Domain, "Save");
         var last = manager.Text(Texts.Domain, "Close");
         var notified = new List<string>();
-        first.PropertyChanged += (_, _) => notified.Add(first.Value);
+        first.PropertyChanged += (_, _) => notified.Add(first.Text);
         throwing.PropertyChanged += (_, _) => throw new InvalidOperationException("listener");
-        last.PropertyChanged += (_, _) => notified.Add(last.Value);
+        last.PropertyChanged += (_, _) => notified.Add(last.Text);
         string? thrown = null;
         try
         {
@@ -312,32 +379,32 @@ public static class Program
 
     private static void CheckCountHoles()
     {
-        // 13. The holes written like the count follow Count (decision 3); ja has no catalog, so the English msgids show.
+        // 13. The holes written like the count follow Count; ja has no catalog, so the English msgids show.
         var manager = new LocalizationManager(GetCulture("ja"));
         using (manager.Use())
         {
             var done = 2;
             var total = 1;
             var files = LN($"{done} of {total} file", $"{done} of {total} files", total);
-            Check("13 an interpolated plural before Count is set", () => files.Value, "2 of 1 file");
+            Check("13 an interpolated plural before Count is set", () => files.Text, "2 of 1 file");
             files.Count = 9;
-            Check("13 the hole written like the count follows Count", () => files.Value, "2 of 9 files");
+            Check("13 the hole written like the count follows Count", () => files.Text, "2 of 9 files");
             var twice = LN($"{total} of {total} file", $"{total} of {total} files", total);
             twice.Count = 9;
-            Check("13 every hole written like the count follows Count", () => twice.Value, "9 of 9 files");
+            Check("13 every hole written like the count follows Count", () => twice.Text, "9 of 9 files");
         }
     }
 
     private static void CheckLocalizationInvalidated()
     {
         // 14. LocalizationInvalidated refreshes the live texts on a culture change and on a late registration of a looked-up domain;
-        // LanguageChanged is raised for culture changes only (decision 8).
+        // LanguageChanged is raised for culture changes only.
         var manager = new LocalizationManager(GetCulture("da"));
         var owner = new Owner();
         var order = new List<string>();
         var text = manager.Text(LateDomain, "Open");
-        Check("14 a domain without catalogs gives the msgid", () => text.Value, "Open");
-        text.PropertyChanged += (_, _) => order.Add("Text " + text.Value);
+        Check("14 a domain without catalogs gives the msgid", () => text.Text, "Open");
+        text.PropertyChanged += (_, _) => order.Add("Text " + text.Text);
         manager.LocalizationInvalidated.Subscribe(
             (invalidated, _, _) =>
             {
@@ -374,18 +441,18 @@ public static class Program
         var total = 7;
         var size = 1234.56;
         var dir = "C:";
-        Check("15 a translation that reorders the names", () => L($"{done} of {total} files copied").Value, "7 filer, 2 kopieret");
-        Check("15 the code's format applies, not the translator's", () => L($"{size:N1} MB free").Value, string.Format(current.Culture, "{0:N1} MB ledig", size));
+        Check("15 a translation that reorders the names", () => L($"{done} of {total} files copied").Text, "7 filer, 2 kopieret");
+        Check("15 the code's format applies, not the translator's", () => L($"{size:N1} MB free").Text, string.Format(current.Culture, "{0:N1} MB ledig", size));
         foreach (var (count, form) in new[] { (1L, "{1}: {0} fil"), (3L, "{1}: {0} filer") })
         {
-            Check($"15 named plural form of {count}", () => LN($"{count} file in {dir}", $"{count} files in {dir}", count).Value, string.Format(current.Culture, form, count, dir));
+            Check($"15 named plural form of {count}", () => LN($"{count} file in {dir}", $"{count} files in {dir}", count).Text, string.Format(current.Culture, form, count, dir));
         }
 
         var copied = L($"{done} of {total} files copied");
-        _ = copied.Value;
+        _ = copied.Text;
         current.Culture = GetCulture("ja");
-        Check("15 an untranslated named msgid shows with the code's alignment and format", () => L($"{size,10:N1} MB free").Value, string.Format(current.Culture, "{0,10:N1} MB free", size));
-        Check("15 a live named text follows a switch", () => copied.Value, "2 of 7 files copied");
+        Check("15 an untranslated named msgid shows with the code's alignment and format", () => L($"{size,10:N1} MB free").Text, string.Format(current.Culture, "{0,10:N1} MB free", size));
+        Check("15 a live named text follows a switch", () => copied.Text, "2 of 7 files copied");
     }
 
     private static Catalog LoadKoi8Catalog()
@@ -439,8 +506,14 @@ public static class Program
 
     private static CultureInfo GetCulture(string name)
     {
-        // Under InvariantGlobalization only the invariant culture is predefined; apps create the others like this (design 7).
+        // Under InvariantGlobalization only the invariant culture is predefined; apps create the others like this.
         return Invariant ? CultureInfo.GetCultureInfo(name, predefinedOnly: false) : CultureInfo.GetCultureInfo(name);
+    }
+
+    private static bool RunLibraryModuleConstructor()
+    {
+        RuntimeHelpers.RunModuleConstructor(typeof(Connection).Module.ModuleHandle);
+        return true;
     }
 
     private static void Check<T>(string name, Func<T> actual, T expected)
@@ -478,5 +551,7 @@ public static class Program
     private sealed class Koi8Source : ICatalogSource
     {
         public Catalog? TryLoad(string domain, string cultureName) => cultureName == "ru-RU" ? LoadKoi8Catalog() : null;
+
+        public IReadOnlyCollection<string> GetCultureNames(string domain) => new[] { "ru_RU" };
     }
 }

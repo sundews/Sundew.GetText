@@ -16,7 +16,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 /// <summary>
-/// Reads the texts of <c>[LocalizedEnum]</c> enums (decision 22) from syntax, as the generator's <c>EnumModel</c> reads them from symbols: one
+/// Reads the texts of <c>[LocalizedEnum]</c> enums from syntax, as the generator's <c>EnumModel</c> reads them from symbols: one
 /// text per distinct value, the member's <c>[Localized("...")]</c> text or else its name, under the enum's simple name as context.
 /// </summary>
 internal static class EnumReader

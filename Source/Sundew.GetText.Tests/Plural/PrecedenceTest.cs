@@ -10,13 +10,12 @@ namespace Sundew.GetText.Tests.Plural;
 using System.Collections.Generic;
 using AwesomeAssertions;
 using Sundew.GetText.Plural;
-using Sundew.GetText.Plural.Ast;
 using Sundew.GetText.Plural.Formulas;
 using TUnit.Core;
 
 /// <summary>
-/// C precedence, truth values, division by zero and unsigned evaluation (decision 21) on every formula path: <see cref="PluralRules"/>
-/// (compiled closures), the shared parser, and the kept tree interpreter (<see cref="AstTokenParser"/> and <see cref="AstPluralRule"/>).
+/// C precedence, truth values, division by zero and unsigned evaluation on both formula paths: <see cref="PluralRules"/>, which uses a
+/// built-in method where there is one, and the closures <see cref="PluralFormulaCompiler"/> compiles from the parsed formula.
 /// </summary>
 public class PrecedenceTest
 {
@@ -36,7 +35,7 @@ public class PrecedenceTest
     [Arguments("n>=1!=n<=1", 2L, 1)]
     public void Evaluate_When_EqualityAndRelationalOperatorsAreMixed_Then_RelationalOperatorsBindTighter(string formula, long count, int expected)
     {
-        // The plan's "found on the way": GetText.NET gave == and < the same precedence, so n==1<2 was (n==1)<2, always 1.
+        // GetText.NET gave == and < the same precedence, so n==1<2 was (n==1)<2, always 1.
         foreach (var (path, rule) in Paths(formula))
         {
             rule.Evaluate(count).Should().Be(expected, path);
@@ -97,7 +96,7 @@ public class PrecedenceTest
     [Arguments("n / (n - n)", 5L)]
     public void Evaluate_When_DividingByZero_Then_TheValueIs0(string formula, long count)
     {
-        // Design 6.4 [choice]: no standard formula divides by a variable; 0 keeps evaluation total and the same on every path.
+        // No standard formula divides by a variable; 0 keeps evaluation total and the same on every path.
         foreach (var (path, rule) in Paths(formula))
         {
             rule.Evaluate(count).Should().Be(0, path);
@@ -111,7 +110,7 @@ public class PrecedenceTest
     [Arguments(long.MinValue, 2)]
     public void Evaluate_When_TheCountIsNegative_Then_ItIsReadAsUnsigned(long count, int expected)
     {
-        // Decision 21: evaluate as unsigned, as GNU gettext does; GetText.NET evaluated signed, so Russian -22 was form 2.
+        // Evaluated as unsigned, as GNU gettext does; GetText.NET evaluated signed, so Russian -22 was form 2.
         foreach (var (path, rule) in Paths(RussianFormula))
         {
             rule.Evaluate(count).Should().Be(expected, path);
@@ -150,6 +149,5 @@ public class PrecedenceTest
     {
         yield return ("PluralRules", PluralRules.FromFormula(100, formula));
         yield return ("closure", new PluralRule(100, PluralFormulaCompiler.Compile(PluralFormulaParser.Parse(formula))));
-        yield return ("tree interpreter", new AstPluralRule(100, new AstTokenParser().Parse(formula)));
     }
 }

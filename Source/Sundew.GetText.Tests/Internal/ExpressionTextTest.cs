@@ -12,7 +12,7 @@ using Sundew.GetText.Internal;
 using TUnit.Core;
 
 /// <summary>
-/// The textual rule that decides which holes of a plural hold its count, shared with SGT0004 (decision 3, follow-up design 3.3).
+/// The textual rule that decides which holes of a plural hold its count, shared with SGT0004.
 /// </summary>
 public class ExpressionTextTest
 {
@@ -58,7 +58,7 @@ public class ExpressionTextTest
     [Arguments("(this.total)", "@total")]
     public void Matches_When_NamePathsHaveTheSameName_Then_True(string left, string right)
     {
-        // The user's decision D: the count matches a hole by name, as holes match each other (decision A), and a cast is tolerated.
+        // The count matches a hole by name, as holes match each other, and a cast is tolerated.
         ExpressionText.Matches(left, right).Should().BeTrue();
         ExpressionText.Matches(right, left).Should().BeTrue();
         ExpressionText.Matches(left, HoleNames.Derive(left), right, HoleNames.Derive(right)).Should().BeTrue();

@@ -14,7 +14,7 @@ using Microsoft.CodeAnalysis;
 using Sundew.GetText.WinUI.Generator.Model;
 
 /// <summary>
-/// Builds the property table (decision 18): the dependency property, or the CLR setter (decision 19), of each usage's target property.
+/// Builds the property table: the dependency property, or the CLR setter, of each usage's target property.
 /// </summary>
 internal sealed class PropertyTableBuilder
 {

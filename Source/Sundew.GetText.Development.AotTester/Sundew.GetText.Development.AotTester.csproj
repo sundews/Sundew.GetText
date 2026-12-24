@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    The NativeAOT smoke test (design 8.4, decision 16): published with PublishAot and run, it prints a PASS or FAIL line per check and exits 0 only
+    The NativeAOT smoke test: published with PublishAot and run, it prints a PASS or FAIL line per check and exits 0 only
     when all pass. Only running the native executable catches failures such as Assembly.GetCallingAssembly; the analyzers do not.
       dotnet publish Sundew.GetText.Development.AotTester/Sundew.GetText.Development.AotTester.csproj -c Release -f net10.0 -r win-x64 -p:SppDisable=true
   -->
@@ -14,6 +14,8 @@
     <TrimmerSingleWarn>false</TrimmerSingleWarn>
     <UseSundewGetTextGenerator>true</UseSundewGetTextGenerator>
     <SundewGetTextPluralRules>true</SundewGetTextPluralRules>
+    <!-- The checks expect compiled catalogs, also for a developer whose Directory.Build.props.user embeds the .po files. -->
+    <SundewGetTextPoCatalogs>Compile</SundewGetTextPoCatalogs>
   </PropertyGroup>
 
   <!--
@@ -39,7 +41,7 @@
     <SundewGetTextPo Include="Catalogs\br.po" />
     <!-- The test project's catalogs, embedded under this app's domain. -->
     <SundewGetTextCatalog Include="..\Sundew.GetText.Tests\Catalogs\*.mo" Link="Catalogs\%(Filename)%(Extension)" />
-    <!-- A code-page catalog: it fails until the app registers CodePagesEncodingProvider, then it loads (decision 4, check 10). -->
+    <!-- A code-page catalog: it fails until the app registers CodePagesEncodingProvider, then it loads (check 10). -->
     <EmbeddedResource Include="..\Sundew.GetText.Tests\TestResources\locales\ru_RU\Test_KOI8-R.mo" LogicalName="Test_KOI8-R.mo" WithCulture="false" />
   </ItemGroup>
 

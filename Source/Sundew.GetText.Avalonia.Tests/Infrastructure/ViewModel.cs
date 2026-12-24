@@ -7,9 +7,11 @@
 
 namespace Sundew.GetText.Avalonia.Tests.Infrastructure;
 
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using System.Threading.Tasks;
 
 /// <summary>
 /// A view model with the values the tests bind.
@@ -70,6 +72,16 @@ public sealed class ViewModel : INotifyPropertyChanged
 
     public ViewModel Sub => this;
 
+    public bool IsDone => true;
+
+    public Task<string> Title => Task.FromResult("Dune");
+
+    public Task<ViewModel> Later => Task.FromResult(this);
+
+    public Task<List<string[]>> Pages => Task.FromResult(new List<string[]>());
+
+    public IObservable<int> Progress { get; } = new SingleValue(3);
+
     public List<string> Names { get; } = new();
 
     public List<Row> Rows { get; } = new() { new Row("Alpha"), new Row("Beta", 2) };
@@ -78,5 +90,18 @@ public sealed class ViewModel : INotifyPropertyChanged
     {
         field = value;
         this.PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+    }
+
+    private sealed class SingleValue(int value) : IObservable<int>, IDisposable
+    {
+        public IDisposable Subscribe(IObserver<int> observer)
+        {
+            observer.OnNext(value);
+            return this;
+        }
+
+        public void Dispose()
+        {
+        }
     }
 }

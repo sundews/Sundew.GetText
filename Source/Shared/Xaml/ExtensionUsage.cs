@@ -8,6 +8,7 @@
 namespace Sundew.GetText.Internal;
 
 using System.Collections.Generic;
+using System.Diagnostics;
 
 /// <summary>
 /// What one {sgt:Localize} or {sgt:Plural} was given in XAML, on WPF and Avalonia.
@@ -41,12 +42,40 @@ internal sealed record ExtensionUsage(
     string? NullText = null)
 {
     /// <summary>
+    /// Gets the Converter of the Value with its ConverterParameter, or <see langword="null"/>.
+    /// </summary>
+    public XamlValueConversion? Conversion { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether a ConverterParameter is set, which is ignored without a Converter.
+    /// </summary>
+    public bool HasConverterParameter { get; init; }
+
+    /// <summary>
+    /// Traces a Converter that is never called, because there is no Value (SGT3020), and a ConverterParameter that is ignored, because there
+    /// is no Converter (SGT3021).
+    /// </summary>
+    public void TraceUnusedConversion()
+    {
+        if (this.Conversion != null && this.Value is null)
+        {
+            Trace.TraceWarning($"Sundew.GetText: {this} has a Converter but no Value, so the converter is not used (SGT3020).");
+        }
+
+        if (this.Conversion is null && this.HasConverterParameter)
+        {
+            Trace.TraceWarning($"Sundew.GetText: {this} has a ConverterParameter but no Converter, so it is ignored (SGT3021).");
+        }
+    }
+
+    /// <summary>
     /// Returns a description for traces.
     /// </summary>
     /// <returns>The description.</returns>
     public override string ToString()
     {
         return (this.IsPlural ? "{sgt:Plural '" + this.Text + "', '" + this.PluralText + "'" : "{sgt:Localize '" + this.Text + "'")
-            + (this.Context is null ? string.Empty : ", Context=" + this.Context) + "}";
+            + (this.Context is null ? string.Empty : ", Context=" + this.Context)
+            + (this.Conversion is null ? string.Empty : ", Converter=" + this.Conversion) + "}";
     }
 }

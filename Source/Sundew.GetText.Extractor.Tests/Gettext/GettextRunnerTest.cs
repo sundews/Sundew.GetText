@@ -14,7 +14,7 @@ using Sundew.GetText.Extractor.Gettext;
 using TUnit.Core;
 
 /// <summary>
-/// The lines msgmerge and msgfmt print, mapped back to the real file names (7.2).
+/// The lines msgmerge and msgfmt print, mapped back to the real file names.
 /// </summary>
 public class GettextRunnerTest
 {

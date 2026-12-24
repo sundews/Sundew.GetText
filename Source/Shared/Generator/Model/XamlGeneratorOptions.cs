@@ -9,20 +9,21 @@ namespace Sundew.GetText.Xaml.Generator.Model;
 
 using System;
 using Microsoft.CodeAnalysis.Diagnostics;
+using Sundew.GetText.Generator.Naming;
 
 /// <summary>
 /// The MSBuild properties the WPF and Avalonia generators read (the packages' buildTransitive props make them compiler visible).
 /// </summary>
 /// <param name="Xaml">SundewGetTextXaml: whether the XAML is scanned; only <c>false</c> turns it off.</param>
-/// <param name="Extensions">SundewGetTextXamlExtensions: whether a library gets its own Localize and Plural (decision 25); only <c>false</c> turns it off.</param>
+/// <param name="Extensions">SundewGetTextXamlExtensions: whether a library gets its own Localize and Plural; only <c>false</c> turns it off.</param>
 /// <param name="OutputType">The OutputType property; empty when not visible.</param>
 /// <param name="RootNamespace">The RootNamespace property, unsanitized; empty when not set.</param>
 /// <param name="ProjectName">The MSBuildProjectName property; empty when not visible.</param>
+/// <param name="TargetAssemblyProjectName">The _TargetAssemblyProjectName property, the real project name in WPF's temporary project; empty when not visible.</param>
 /// <param name="IsAot">Whether PublishAot or IsAotCompatible is true (visible on Avalonia only), so a reflection binding is empty at run time.</param>
-internal sealed record XamlGeneratorOptions(bool Xaml, bool Extensions, string OutputType, string RootNamespace, string ProjectName, bool IsAot)
+internal sealed record XamlGeneratorOptions(bool Xaml, bool Extensions, string OutputType, string RootNamespace, string ProjectName, string TargetAssemblyProjectName, bool IsAot)
 {
     private const string Prefix = "build_property.";
-    private const string WpfTemporarySuffix = "_wpftmp";
 
     /// <summary>
     /// Gets a value indicating whether the project is a library.
@@ -38,7 +39,7 @@ internal sealed record XamlGeneratorOptions(bool Xaml, bool Extensions, string O
     /// Gets a value indicating whether this compilation is the temporary assembly WPF compiles before its second markup pass when XAML uses
     /// a type of its own project (<c>&lt;Project&gt;_&lt;random&gt;_wpftmp</c>), whose diagnostics would repeat those of the real compilation.
     /// </summary>
-    public bool IsWpfTemporaryPass => this.ProjectName.EndsWith(WpfTemporarySuffix, StringComparison.OrdinalIgnoreCase);
+    public bool IsWpfTemporaryPass => ProjectNamespace.IsWpfTemporaryProject(this.ProjectName);
 
     /// <summary>
     /// Reads the options.
@@ -53,6 +54,7 @@ internal sealed record XamlGeneratorOptions(bool Xaml, bool Extensions, string O
             Get(options, "OutputType") ?? string.Empty,
             Get(options, "RootNamespace") ?? string.Empty,
             Get(options, "MSBuildProjectName") ?? string.Empty,
+            Get(options, "_TargetAssemblyProjectName") ?? string.Empty,
             IsTrue(Get(options, "PublishAot")) || IsTrue(Get(options, "IsAotCompatible")));
     }
 

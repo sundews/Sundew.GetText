@@ -1,6 +1,6 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Decision 5: below C# 10 the build fails with error SGT1003 and nothing is generated. Build/Test-Package.ps1 expects the failure. -->
+  <!-- Below C# 10 the build fails with error SGT1003 and nothing is generated. Build/Test-Package.ps1 expects the failure. -->
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>
     <LangVersion>9</LangVersion>

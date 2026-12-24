@@ -10,7 +10,7 @@ namespace Sundew.GetText.Internal;
 using System;
 
 /// <summary>
-/// Derives the name of a XAML argument from its binding path (named placeholders, rule 3): the last segment, so <c>Done</c>,
+/// Derives the name of a XAML argument from its binding path: the last segment, so <c>Done</c>,
 /// <c>Sub.Done</c> and <c>Items[0].Done</c> are all <c>Done</c>.
 /// </summary>
 /// <remarks>

@@ -8,21 +8,34 @@
     <SundewGetTextGlobalUsing Condition="'$(SundewGetTextGlobalUsing)' == ''">true</SundewGetTextGlobalUsing>
     <SundewGetTextEnumTexts Condition="'$(SundewGetTextEnumTexts)' == ''">true</SundewGetTextEnumTexts>
     <SundewGetTextPluralRules Condition="'$(SundewGetTextPluralRules)' == ''">false</SundewGetTextPluralRules>
+    <!-- true: the module initializer runs those of the referenced assemblies that register catalogs, so their domains are translated before their code runs. -->
+    <SundewGetTextReferencedCatalogs Condition="'$(SundewGetTextReferencedCatalogs)' == ''">true</SundewGetTextReferencedCatalogs>
     <!-- auto: emit the internal ModuleInitializerAttribute only when the target lacks it and PolySharp will not generate it. -->
     <SundewGetTextModuleInitializerPolyfill Condition="'$(SundewGetTextModuleInitializerPolyfill)' == ''">auto</SundewGetTextModuleInitializerPolyfill>
     <!-- auto: emit the internal CallerArgumentExpressionAttribute, which the plurals of Texts use, only when the target lacks it and PolySharp will not generate it. -->
     <SundewGetTextCallerArgumentExpressionPolyfill Condition="'$(SundewGetTextCallerArgumentExpressionPolyfill)' == ''">auto</SundewGetTextCallerArgumentExpressionPolyfill>
-    <!-- Compile: msgfmt -c each .po catalog into obj and embed the .mo (see Sundew.GetText.targets). None: leave the .po files alone. -->
+    <!--
+      Compile: msgfmt -c each .po catalog into obj and embed the .mo (see Sundew.GetText.targets). Embed: embed the .po files themselves, for a
+      developer who edits translations. None: leave the .po files alone. The default does not depend on the configuration.
+    -->
     <SundewGetTextPoCatalogs Condition="'$(SundewGetTextPoCatalogs)' == ''">Compile</SundewGetTextPoCatalogs>
+    <!-- Embed only. true: the application reads the .po files where they lie on this machine and follows their changes. -->
+    <SundewGetTextLiveCatalogs Condition="'$(SundewGetTextLiveCatalogs)' == ''">true</SundewGetTextLiveCatalogs>
     <!-- true: every .po below the project is a SundewGetTextPo item, besides those the project lists. -->
     <EnableDefaultSundewGetTextPoItems Condition="'$(EnableDefaultSundewGetTextPoItems)' == ''">true</EnableDefaultSundewGetTextPoItems>
   </PropertyGroup>
   <ItemGroup>
-    <CompilerVisibleProperty Include="RootNamespace" />
+    <!--
+      Remove, then Include: the props of Sundew.GetText.Wpf and Sundew.GetText.Avalonia add some of these too. MSBuildProjectName and
+      _TargetAssemblyProjectName tell WPF's temporary project (<name>_<random>_wpftmp), whose RootNamespace may end with that suffix.
+    -->
+    <CompilerVisibleProperty Remove="RootNamespace;MSBuildProjectName;_TargetAssemblyProjectName" />
+    <CompilerVisibleProperty Include="RootNamespace;MSBuildProjectName;_TargetAssemblyProjectName" />
     <CompilerVisibleProperty Include="SundewGetTextTexts" />
     <CompilerVisibleProperty Include="SundewGetTextGlobalUsing" />
     <CompilerVisibleProperty Include="SundewGetTextEnumTexts" />
     <CompilerVisibleProperty Include="SundewGetTextPluralRules" />
+    <CompilerVisibleProperty Include="SundewGetTextReferencedCatalogs" />
     <CompilerVisibleProperty Include="SundewGetTextModuleInitializerPolyfill" />
     <CompilerVisibleProperty Include="SundewGetTextCallerArgumentExpressionPolyfill" />
   </ItemGroup>

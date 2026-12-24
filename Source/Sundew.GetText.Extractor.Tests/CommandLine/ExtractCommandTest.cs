@@ -19,8 +19,8 @@ using Sundew.GetText.Extractor.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// <c>sgx extract</c> end to end in a temporary folder: one .pot per domain, written only when its entries change (5.4), and the exit codes
-/// of 3.2.
+/// <c>sgx extract</c> end to end in a temporary folder: one .pot per domain, written only when its entries change, and the
+/// exit codes.
 /// </summary>
 public class ExtractCommandTest
 {

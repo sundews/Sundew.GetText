@@ -22,10 +22,12 @@ internal sealed class ArgumentNameConverter : IMultiValueConverter
     /// </summary>
     /// <param name="name">The argument name.</param>
     /// <param name="constant">The value when the argument is a constant.</param>
-    public ArgumentNameConverter(string name, object? constant)
+    /// <param name="translation">The converter of a nested translation, whose children the marker then has.</param>
+    public ArgumentNameConverter(string name, object? constant, LocalizationConverter? translation)
     {
         this.Name = name;
         this.Constant = constant;
+        this.Translation = translation;
     }
 
     /// <summary>
@@ -38,9 +40,20 @@ internal sealed class ArgumentNameConverter : IMultiValueConverter
     /// </summary>
     public object? Constant { get; }
 
+    /// <summary>
+    /// Gets the converter of the nested translation that is the argument (the marker then has the children of its MultiBinding, because WPF
+    /// does not take a MultiBinding as a child), else <see langword="null"/>.
+    /// </summary>
+    public LocalizationConverter? Translation { get; }
+
     /// <inheritdoc/>
     public object? Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
     {
+        if (this.Translation != null)
+        {
+            return this.Translation.Convert(values, targetType, parameter, culture);
+        }
+
         return values.Length == 0 ? this.Constant : values[0];
     }
 

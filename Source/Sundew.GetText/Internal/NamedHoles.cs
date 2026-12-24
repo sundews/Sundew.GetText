@@ -13,7 +13,7 @@ using System.Text;
 
 /// <summary>
 /// Reads the holes of a named msgid and converts a translation (msgstr) to the indexed composite format that <c>string.Format</c> takes.
-/// Shared with the generator; used for C# now and for XAML later.
+/// Shared with the generators; used for C# and XAML texts.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -52,15 +52,36 @@ internal static class NamedHoles
             return NamedLayout.Numbered;
         }
 
+        return FindMisplaced(names) < 0 ? NamedLayout.Named : NamedLayout.Misplaced;
+    }
+
+    /// <summary>
+    /// Finds the first numeric name that is not at its own argument index, which makes a named msgid <see cref="NamedLayout.Misplaced"/>.
+    /// </summary>
+    /// <param name="names">The argument names, in argument order.</param>
+    /// <returns>The index of the name, or -1 when every numeric name is at its own.</returns>
+    public static int FindMisplaced(IReadOnlyList<string> names)
+    {
         for (var index = 0; index < names.Count; index++)
         {
-            if (TryParseIndex(names[index], 0, names[index].Length, out var value) && value != index)
+            if (TryParseIndex(names[index], out var value) && value != index)
             {
-                return NamedLayout.Misplaced;
+                return index;
             }
         }
 
-        return NamedLayout.Named;
+        return -1;
+    }
+
+    /// <summary>
+    /// Reads the argument index of a numeric name, as <c>string.Format</c> does: spaces after the digits are allowed.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <param name="index">The argument index.</param>
+    /// <returns><see langword="true"/> when the name is numeric.</returns>
+    public static bool TryParseIndex(string name, out int index)
+    {
+        return TryParseIndex(name, 0, name.Length, out index);
     }
 
     /// <summary>
@@ -72,7 +93,7 @@ internal static class NamedHoles
     {
         for (var index = 0; index < names.Count; index++)
         {
-            if (!TryParseIndex(names[index], 0, names[index].Length, out _))
+            if (!TryParseIndex(names[index], out _))
             {
                 return false;
             }
@@ -165,7 +186,7 @@ internal static class NamedHoles
 
     /// <summary>
     /// Removes the alignment and format of every hole of a named text written by hand, such as a XAML msgid: <c>{Price:N2} each</c> gives
-    /// <c>{Price} each</c>, the msgid the catalog has, because specs stay in code (rule 2 of the named placeholders), as in a C# msgid.
+    /// <c>{Price} each</c>, the msgid the catalog has, because formats and alignments stay in code, as in a C# msgid.
     /// </summary>
     /// <param name="text">The text, whose holes are well formed.</param>
     /// <returns>The text without specs; the text itself when it has none.</returns>

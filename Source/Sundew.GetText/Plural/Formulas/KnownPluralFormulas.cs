@@ -18,7 +18,7 @@ using Evaluator = Sundew.GetText.Plural.PluralRuleEvaluatorDelegate;
 /// The standard gettext plural formulas as C# methods, and a table from their canonical text to the method.
 /// </summary>
 /// <remarks>
-/// <para>Every method evaluates <c>unchecked((ulong)number)</c>, as gettext evaluates <c>unsigned long int n</c> (decision 21).</para>
+/// <para>Every method evaluates <c>unchecked((ulong)number)</c>, as gettext evaluates <c>unsigned long int n</c>.</para>
 /// <para>Shared with Sundew.GetText.Generator (netstandard2.0), which only needs the canonical texts to leave the built-in formulas out.
 /// There the table holds <see cref="System.Func{T, TResult}"/>; in Sundew.GetText (which never targets netstandard2.0) it holds
 /// <c>PluralRuleEvaluatorDelegate</c>, so the methods are used without a wrapping delegate.</para>

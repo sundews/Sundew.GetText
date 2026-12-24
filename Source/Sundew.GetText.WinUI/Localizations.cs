@@ -14,27 +14,32 @@ using Microsoft.UI.Xaml.Documents;
 using Sundew.GetText.Internal;
 
 /// <summary>
-/// The values the translations of an element use (decisions 4 and 23): attached properties, so they take <c>{x:Bind}</c> and
+/// The values the translations of an element use: attached properties, so they take <c>{x:Bind}</c> and
 /// <c>{Binding}</c>, and a change of any of them refreshes the element's translations.
 /// </summary>
 /// <remarks>
 /// <para>
 /// <see cref="ValueProperty"/> is what <c>{sgt:Localize}</c> translates when it has no <c>Text</c>, such as an enum; with a <c>Text</c>
-/// such as <c>'Status: {0}'</c>, it is <c>{0}</c>.
+/// such as <c>'Status: {0}'</c>, it is <c>{0}</c>. With a <c>Converter</c> on the extension, the converter's result is translated. A live
+/// text (<see cref="ILocalized"/>) as the Value, as the converter's result or as an argument is shown as its <see cref="ILocalized.Text"/>,
+/// never looked up, and followed, so the element changes when the live text does.
 /// </para>
 /// <para>
 /// <see cref="Argument0Property"/> to <see cref="Argument9Property"/> are the format arguments. In a named text such as
 /// <c>'{Done} of {Total} files'</c>, the Sundew.GetText.WinUI generator names each from the last segment of its binding path
 /// (<c>{x:Bind ViewModel.Done}</c> is <c>Done</c>), per XAML file. Where no name can be derived, or for XAML the generator does not see,
 /// the element form <see cref="ArgumentsProperty"/> names them explicitly:
-/// <c>&lt;sgt:Localizations.Arguments&gt;&lt;sgt:Arg Name="Done" Value="{x:Bind ViewModel.Done, Mode=OneWay}"/&gt;&lt;/sgt:Localizations.Arguments&gt;</c>.
+/// <c>&lt;sgt:Localizations.Arguments&gt;&lt;sgt:Arg Placeholder="Done" Value="{x:Bind ViewModel.Done, Mode=OneWay}"/&gt;&lt;/sgt:Localizations.Arguments&gt;</c>.
 /// In a numbered text such as <c>'Signed in as {0}'</c>, ArgumentN is <c>{N}</c>.
 /// </para>
 /// <para><see cref="CountProperty"/> is the count of <c>{sgt:Plural}</c>, unless it names an argument with <c>Count=</c>.</para>
 /// </remarks>
 public static class Localizations
 {
-    /// <summary>Identifies the Value attached property: the value to translate, such as an enum, or <c>{0}</c> of a text.</summary>
+    /// <summary>
+    /// Identifies the Value attached property: the value to translate, such as an enum, or <c>{0}</c> of a text; a live text is shown as its
+    /// text and followed.
+    /// </summary>
     public static readonly DependencyProperty ValueProperty = RegisterValue("Value");
 
     /// <summary>Identifies the Argument0 attached property.</summary>
@@ -256,9 +261,9 @@ public static class Localizations
             var list = new List<KeyValuePair<string, object?>>(collection.Count);
             foreach (var item in collection)
             {
-                if (item is Arg arg && !string.IsNullOrEmpty(arg.Name))
+                if (item is Arg arg && !string.IsNullOrWhiteSpace(arg.Placeholder))
                 {
-                    list.Add(new KeyValuePair<string, object?>(arg.Name!, arg.Value));
+                    list.Add(new KeyValuePair<string, object?>(arg.Placeholder!.Trim(), arg.Value));
                 }
             }
 

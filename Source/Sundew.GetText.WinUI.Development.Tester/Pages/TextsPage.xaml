@@ -28,7 +28,7 @@
         <!-- X3 needs CaptionControl in the XAML metadata; compiled XAML sets its CLR property to a literal only. -->
         <controls:CaptionControl Caption="literal" />
 
-        <!-- R1-R2: Run.Text is no dependency property (decision 19): a generated setter, also with an argument. -->
+        <!-- R1-R2: Run.Text is no dependency property: a generated setter, also with an argument. -->
         <TextBlock>
             <Run x:Name="SignedInRun" Text="{sgt:Localize Text='Signed in as'}" />
             <Run Text=" " />
@@ -41,8 +41,8 @@
         <TextBlock x:Name="AppOpenText" Text="{sgt:Localize Text=Open}" />
         <TextBlock x:Name="DomainOpenText" Text="{sgt:Localize Text=Open, Domain=Sundew.GetText.WinUI.Development.SampleLibrary}" />
 
-        <!-- B1-B2: a live binding source (decision 20): an empty Path is filled with Value, or Path=Value is written. -->
+        <!-- B1-B2: a live binding source: an empty Path is filled with Text, or Path=Text is written. -->
         <TextBlock x:Name="BindingSourceText" Text="{Binding Source={sgt:Localize Text='Open file'}}" />
-        <TextBlock x:Name="BindingPathText" Text="{Binding Source={sgt:Localize Text=Save}, Path=Value}" />
+        <TextBlock x:Name="BindingPathText" Text="{Binding Source={sgt:Localize Text=Save}, Path=Text}" />
     </StackPanel>
 </UserControl>

@@ -8,6 +8,8 @@
     <UseSundewGetTextGenerator>true</UseSundewGetTextGenerator>
     <!-- The Avalonia generator on the compiled XAML of Views/, as a package consumer gets it: the application domain and the XAML checks. -->
     <UseSundewGetTextAvaloniaGenerator>true</UseSundewGetTextAvaloniaGenerator>
+    <!-- SGT3023: OnceView sets properties that cannot be bound on purpose, to show that their texts are translated once. -->
+    <NoWarn>$(NoWarn);SGT3023</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
@@ -19,6 +21,7 @@
 
   <ItemGroup>
     <Compile Include="..\Sundew.GetText.Tests\Infrastructure\DictionaryCatalogSource.cs" Link="Infrastructure\DictionaryCatalogSource.cs" />
+    <Compile Include="..\Sundew.GetText.Tests\Infrastructure\LanguageMenu.cs" Link="Infrastructure\LanguageMenu.cs" />
     <Compile Include="..\Sundew.GetText.Tests\Infrastructure\TraceRecorder.cs" Link="Infrastructure\TraceRecorder.cs" />
   </ItemGroup>
 

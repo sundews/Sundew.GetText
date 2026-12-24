@@ -16,7 +16,7 @@ using Sundew.GetText.Extractor.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// Extractor, generator and run time agree (spec 12.3): the keys the corpus's calls look up when run are the keys sgx extracts from its
+/// Extractor, generator and run time agree: the keys the corpus's calls look up when run are the keys sgx extracts from its
 /// source, call by call, and the texts the generator registers for a <c>[LocalizedEnum]</c> enum are the texts sgx reads.
 /// </summary>
 public class CrossCheckTest
@@ -37,7 +37,7 @@ public class CrossCheckTest
     public void Read_When_EnumIsRegisteredByTheGenerator_Then_TheRegisteredTextsAreTheExtractedTexts()
     {
         var registered = Enum.GetValues<CorpusStatus>()
-            .Select(x => EnumTexts.TryGet(x, out var text) ? text.Domain + "|" + text.Context + "|" + text.Text : "none")
+            .Select(x => EnumTexts.TryGet(x, out var text) ? text.Domain + "|" + text.Context + "|" + text.Id : "none")
             .Distinct()
             .ToList();
 
@@ -52,9 +52,9 @@ public class CrossCheckTest
     {
         return value switch
         {
-            LocalizedPlural plural => plural.Domain + "|" + (plural.Context ?? "~") + "|" + plural.Text + "|" + plural.PluralText,
-            LocalizedText text => text.Domain + "|" + (text.Context ?? "~") + "|" + text.Text + "|~",
-            LocalizedFormat format => format.Domain + "|" + (format.Context ?? "~") + "|" + format.Text + "|~",
+            LocalizedPlural plural => plural.Domain + "|" + (plural.Context ?? "~") + "|" + plural.Id + "|" + plural.PluralId,
+            LocalizedText text => text.Domain + "|" + (text.Context ?? "~") + "|" + text.Id + "|~",
+            LocalizedFormat format => format.Domain + "|" + (format.Context ?? "~") + "|" + format.Id + "|~",
             _ => throw new InvalidOperationException("Unexpected " + value.GetType()),
         };
     }

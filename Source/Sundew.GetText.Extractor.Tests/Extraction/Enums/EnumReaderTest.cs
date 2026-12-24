@@ -13,7 +13,7 @@ using Sundew.GetText.Extractor.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// The texts of <c>[LocalizedEnum]</c> enums (decision 22), one per distinct value, as the generator registers them.
+/// The texts of <c>[LocalizedEnum]</c> enums, one per distinct value, as the generator registers them.
 /// </summary>
 public class EnumReaderTest
 {

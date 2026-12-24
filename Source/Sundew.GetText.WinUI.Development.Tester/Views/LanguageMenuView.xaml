@@ -1,0 +1,18 @@
+﻿<UserControl x:Class="Sundew.GetText.WinUI.Development.Tester.Views.LanguageMenuView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:globalization="using:System.Globalization">
+    <!-- LM1 to LM9: the language menu and the catalog mode in the WinUI form that the README shows. -->
+    <StackPanel Orientation="Horizontal" Spacing="8">
+        <ComboBox x:Name="LanguageBox"
+                  ItemsSource="{x:Bind Menu.Languages, Mode=OneWay}"
+                  SelectedItem="{x:Bind Menu.Selected, Mode=TwoWay}">
+            <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="globalization:CultureInfo">
+                    <TextBlock Tag="Language" Text="{x:Bind NativeName}" />
+                </DataTemplate>
+            </ComboBox.ItemTemplate>
+        </ComboBox>
+        <TextBlock x:Name="Catalogs" VerticalAlignment="Center" />
+    </StackPanel>
+</UserControl>

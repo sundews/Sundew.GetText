@@ -1,6 +1,7 @@
 ﻿<Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:sgt="https://github.com/sundews/Sundew.GetText"
+             xmlns:converters="using:Sundew.GetText.Avalonia.Development.Tester.Converters"
              x:Class="Sundew.GetText.Avalonia.Development.Tester.App"
              RequestedThemeVariant="Light">
   <Application.Resources>
@@ -11,6 +12,11 @@
         <!-- D5: the default ControlTheme of RawCard, with {sgt:Localize} in a library without the generator. -->
         <ResourceInclude Source="avares://Sundew.GetText.Avalonia.Development.SampleLibraryWithoutGenerator/Themes/RawResources.axaml" />
       </ResourceDictionary.MergedDictionaries>
+      <!-- Q: converters for {sgt:Localize Converter=...}, which map the Value to the text to translate. -->
+      <converters:StatusToTextConverter x:Key="StatusToText" />
+      <converters:CultureNumberConverter x:Key="CultureNumber" />
+      <!-- FL: a converter that returns a live text the bound job owns. -->
+      <converters:JobProgressConverter x:Key="JobProgress" />
       <!-- S6: a ControlTheme setter in App.axaml: the app's domain. -->
       <ControlTheme x:Key="AppHintTheme" TargetType="TextBlock">
         <Setter Property="Text" Value="{sgt:Localize 'App hint'}" />

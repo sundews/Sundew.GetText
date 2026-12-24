@@ -22,8 +22,8 @@ using TUnit.Core;
 
 /// <summary>
 /// Under JIT a module initializer runs only when code of its module runs, so a lookup can come before a library registered its catalogs and
-/// enum texts (review 2). Each test compiles a library with embedded catalogs, loads it into a fresh collectible load context so that none of
-/// its code has run, looks something up, and then checks that the registrations did not keep the unloaded context alive (review 11).
+/// enum texts. Each test compiles a library with embedded catalogs, loads it into a fresh collectible load context so that none of
+/// its code has run, looks something up, and then checks that the registrations did not keep the unloaded context alive.
 /// </summary>
 public class LookupBeforeModuleRanTest
 {
@@ -105,9 +105,9 @@ public class LookupBeforeModuleRanTest
             var text = manager.Text(domain, "Open");
             text.PropertyChanged += (_, _) => { };
 
-            text.Value.Should().Be("Åbn");
+            text.Text.Should().Be("Åbn");
             manager.Culture = CultureInfo.GetCultureInfo("fr");
-            text.Value.Should().Be("Open");
+            text.Text.Should().Be("Open");
         });
     }
 

@@ -14,7 +14,7 @@ using Sundew.GetText.Extractor.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// sgx reads the calls of section 4.1 from syntax and builds the msgids the run time builds (section 4.2), with the domains of 4.4 and 4.5.
+/// sgx reads the shorthand, manager and catalog calls from syntax and builds the msgids the run time builds, with their domains.
 /// Keys are written <c>domain|context|msgid|plural</c>, <c>~</c> for none (the project's domain, no context, no plural).
 /// </summary>
 public class CSharpExtractorTest
@@ -110,6 +110,44 @@ public class CSharpExtractorTest
         var result = ExtractionHarness.ExtractCSharp(Prologue + statement + Epilogue);
 
         result.Keys.Should().BeEquivalentTo(expected.Split('\n'), options => options.WithStrictOrdering());
+    }
+
+    [Test]
+    [Arguments("LC(context: \"Menu\", \"Open\");", "~|Menu|Open|~")]
+    [Arguments("LN(text: \"One\", \"Many\", count);", "~|~|One|Many")]
+    [Arguments("LN(\"One\", pluralText: \"Many\", count);", "~|~|One|Many")]
+    [Arguments("LNC(\"Disk\", text: \"One\", \"Many\", count);", "~|Disk|One|Many")]
+    [Arguments("Localizable(context: \"Short\", \"In progress\");", "~|Short|In progress|~")]
+    [Arguments("manager.Text(domain: \"Other\", \"Open\");", "Other|~|Open|~")]
+    [Arguments("manager.Particular(\"Other\", context: \"Menu\", \"Open\");", "Other|Menu|Open|~")]
+    [Arguments("manager.Plural(domain: \"Other\", \"One\", \"Many\", count);", "Other|~|One|Many")]
+    [Arguments("manager.Format(domain: \"Other\", $\"Hi {name}\");", "Other|~|Hi {name}|~")]
+    [Arguments("manager.GetString(domain: \"Other\", \"Open\");", "Other|~|Open|~")]
+    [Arguments("manager.GetString(\"Other\", text: \"Open\");", "Other|~|Open|~")]
+    [Arguments("manager.GetParticularString(domain: \"Other\", \"Menu\", \"Open\");", "Other|Menu|Open|~")]
+    [Arguments("manager.GetParticularString(\"Other\", context: \"Menu\", \"Open\");", "Other|Menu|Open|~")]
+    [Arguments("manager.GetPluralString(domain: \"Other\", \"One\", \"Many\", count);", "Other|~|One|Many")]
+    [Arguments("manager.GetPluralString(\"Other\", \"One\", \"Many\", count: count);", "Other|~|One|Many")]
+    [Arguments("manager.GetParticularPluralString(domain: \"Other\", context: \"Disk\", \"One\", \"Many\", count);", "Other|Disk|One|Many")]
+    [Arguments("manager.GetFormattedString(domain: \"Other\", null, \"Hi {Name}\", new object?[] { name });", "Other|~|Hi {Name}|~")]
+    [Arguments("catalog.GetString(text: \"Hi {0}\", name);", "~|~|Hi {0}|~")]
+    [Arguments("catalog.GetParticularString(context: \"Menu\", \"Open\");", "~|Menu|Open|~")]
+    [Arguments("catalog.GetPluralString(\"One\", pluralText: \"Many\", n);", "~|~|One|Many")]
+    [Arguments("catalog.GetPluralString(\"One\", \"Many\", n: n, name);", "~|~|One|Many")]
+    [Arguments("new DomainTexts(domain: \"Other\", manager: manager).L(\"Open\");", "Other|~|Open|~")]
+    [Arguments("catalog.GetString(Names.Files, args: name);", "~|~|files|~")]
+    [Arguments("catalog.GetString(text: \"Hi {0}\", \"you\");", "~|~|Hi {0}|~")]
+    [Arguments("catalog.GetParticularString(Names.Menu, text: \"Hi {0}\", name);", "~|Menu|Hi {0}|~")]
+    [Arguments("catalog.GetPluralString(Names.Files, \"Many\", n: n, name);", "~|~|files|Many")]
+    [Arguments("catalog.GetPluralString(Names.Files, pluralText: \"Many\", n, name);", "~|~|files|Many")]
+    [Arguments("catalog.GetParticularPluralString(Names.Menu, text: Names.Files, pluralText: \"Many\", n: n, name);", "~|Menu|files|Many")]
+    public void Extract_When_NamedArgumentsAreMixedWithPositional_Then_EachArgumentKeepsItsPosition(string statement, string expected)
+    {
+        // C# allows a positional argument after a named one only when the named one is in its own position.
+        var result = ExtractionHarness.ExtractCSharp(Prologue + statement + Epilogue);
+
+        result.Keys.Should().Equal(expected);
+        result.DiagnosticIds.Should().BeEmpty();
     }
 
     [Test]

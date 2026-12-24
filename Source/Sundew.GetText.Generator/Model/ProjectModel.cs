@@ -26,6 +26,7 @@ using Sundew.GetText.Generator.Naming;
 /// <param name="PluralRules">Whether plural formulas are generated.</param>
 /// <param name="EmitModuleInitializerPolyfill">Whether ModuleInitializerAttribute is emitted when a module initializer is generated.</param>
 /// <param name="EmitCallerArgumentExpressionPolyfill">Whether CallerArgumentExpressionAttribute, which the plurals of Texts use, is emitted.</param>
+/// <param name="ReferencedCatalogs">The referenced assemblies whose module initializers this assembly's module initializer runs, so their catalogs are registered before their code runs; empty when SundewGetTextReferencedCatalogs is off.</param>
 /// <param name="DeclareEmbeddedAttribute">Whether Microsoft.CodeAnalysis.EmbeddedAttribute, which marks the polyfills, is declared with them; false when the compilation can already see one.</param>
 /// <param name="Diagnostics">Diagnostics about the project.</param>
 internal sealed record ProjectModel(
@@ -37,6 +38,7 @@ internal sealed record ProjectModel(
     bool PluralRules,
     bool EmitModuleInitializerPolyfill,
     bool EmitCallerArgumentExpressionPolyfill,
+    EquatableArray<ReferencedCatalog> ReferencedCatalogs,
     bool DeclareEmbeddedAttribute,
     EquatableArray<DiagnosticInfo> Diagnostics)
 {
@@ -59,8 +61,7 @@ internal sealed record ProjectModel(
     {
         var diagnostics = ImmutableArray.CreateBuilder<DiagnosticInfo>();
         var hasCore = compilation.GetTypeByMetadataName(LocalizationManagerName) is not null;
-        var rootNamespace = options.RootNamespace.Length != 0 ? options.RootNamespace : compilation.AssemblyName ?? string.Empty;
-        var @namespace = IdentifierSanitizer.SanitizeNamespace(rootNamespace);
+        var @namespace = ProjectNamespace.Get(options.RootNamespace, options.ProjectName, options.TargetAssemblyProjectName, compilation.AssemblyName ?? string.Empty);
         var domain = compilation.AssemblyName ?? string.Empty;
         var validDomain = domain.Trim().Length != 0;
         if (!hasCore)
@@ -70,7 +71,7 @@ internal sealed record ProjectModel(
 
         if (languageVersion < LanguageVersion.CSharp10)
         {
-            // Decision 5: C# 10 or later is required. Projects that did not import the props (transitive consumers) stay silent.
+            // C# 10 or later is required. Projects that did not import the props (transitive consumers) stay silent.
             var requested = options.Texts || options.EnumTexts || options.PluralRules;
             return Nothing(
                 @namespace,
@@ -110,6 +111,7 @@ internal sealed record ProjectModel(
             }
         }
 
+        var referencedCatalogs = options.ReferencedCatalogs ? ReferencedCatalogReader.Read(compilation, diagnostics, cancellationToken) : EquatableArray<ReferencedCatalog>.Empty;
         var emitModuleInitializerPolyfill = options.ModuleInitializerPolyfill == PolyfillMode.Always
             || (options.ModuleInitializerPolyfill == PolyfillMode.Auto && !IsTypeAccessible(compilation, GeneratorOptions.ModuleInitializerAttributeName) && !options.PolySharpWillGenerateModuleInitializer);
         var emitCallerArgumentExpressionPolyfill = emitTexts
@@ -124,13 +126,14 @@ internal sealed record ProjectModel(
             options.PluralRules,
             emitModuleInitializerPolyfill,
             emitCallerArgumentExpressionPolyfill,
+            referencedCatalogs,
             (emitModuleInitializerPolyfill || emitCallerArgumentExpressionPolyfill) && !IsTypeAccessible(compilation, EmbeddedAttributeName),
             new EquatableArray<DiagnosticInfo>(diagnostics.ToImmutable()));
     }
 
     private static ProjectModel Nothing(string @namespace, string domain, EquatableArray<DiagnosticInfo> diagnostics)
     {
-        return new ProjectModel(@namespace, domain, false, false, false, false, false, false, false, diagnostics);
+        return new ProjectModel(@namespace, domain, false, false, false, false, false, false, EquatableArray<ReferencedCatalog>.Empty, false, diagnostics);
     }
 
     private static bool IsPartialClass(INamedTypeSymbol type, CancellationToken cancellationToken)

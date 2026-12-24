@@ -15,6 +15,9 @@ public enum LocalizationInvalidationReason
     /// <summary>The culture changed; every domain is affected.</summary>
     CultureChanged,
 
-    /// <summary>The catalog registrations of domains that have been looked up changed; the culture is the same.</summary>
+    /// <summary>
+    /// The catalogs of domains that have been looked up changed: a source was registered or removed, or a .po file that is followed was
+    /// saved; the culture is the same.
+    /// </summary>
     CatalogsChanged,
 }

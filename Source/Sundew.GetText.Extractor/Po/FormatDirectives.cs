@@ -15,8 +15,8 @@ namespace Sundew.GetText.Extractor.Po;
 /// <para><c>csharp-format</c>: no break inside a directive, for the directives before the first error.</para>
 /// <para><c>python-brace-format</c>: gettext 1.0 records the directives at offsets relative to each directive's own start, so no break
 /// inside the directives themselves is prevented; instead no break is made before the bytes 1 to n - 1 of the whole string, n being the
-/// length of the shortest directive before the first error, unless that error lies within those bytes. Found by probing msgcat
-/// (b1/probe2 in the workflow scratchpad).</para>
+/// length of the shortest directive before the first error, unless that error lies within those bytes. Found by probing
+/// msgcat.</para>
 /// <para>Other languages: not modelled; no break is prevented.</para>
 /// </remarks>
 internal static class FormatDirectives

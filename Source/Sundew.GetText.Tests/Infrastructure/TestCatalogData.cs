@@ -10,7 +10,7 @@ namespace Sundew.GetText.Tests.Infrastructure;
 using System.Collections.Generic;
 
 /// <summary>
-/// The source of truth of the test catalogs (design 8.1). The MO files of this test project are written from this data by <see cref="MoWriter"/>;
+/// The source of truth of the test catalogs. The MO files of this test project are written from this data by <see cref="MoWriter"/>;
 /// the catalogs of Sundew.GetText.Development.SampleLibrary are .po files kept by sgx and compiled by the build (msgfmt -c). <see cref="TestCatalogFilesTest"/>
 /// checks that both still match this data.
 /// </summary>
@@ -69,7 +69,7 @@ public static class TestCatalogData
                 C("Status", "In progress", "I gang"),
                 C("StatusShort", "In progress", "Igang"),
 
-                // The named msgids of the C# shorthand (decision: named msgids at run time); the numbered ones above serve the string API.
+                // The named msgids of the C# shorthand; the numbered ones above serve the string API.
                 P("{count} file", "{count} files", "{count} fil", "{count} filer"),
                 CP("Disk", "{count} file", "{count} files", "{count} fil på disken", "{count} filer på disken"),
                 P("{name} has one file", "{name} has {count} files", "{name} har én fil", "{name} har {count} filer"),

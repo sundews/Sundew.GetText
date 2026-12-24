@@ -14,7 +14,8 @@ msgstr ""
 msgid "Connection: {connection}"
 msgstr ""
 
-#: ../FileDialog.cs:21 ../FileDialog.cs:29 ../FileDialog.cs:59
+#: ../../Sundew.GetText.Development.AotTester/Program.cs:59 ../FileDialog.cs:21
+#: ../FileDialog.cs:29 ../FileDialog.cs:59
 msgid "Open"
 msgstr "Digeriñ ar restr"
 

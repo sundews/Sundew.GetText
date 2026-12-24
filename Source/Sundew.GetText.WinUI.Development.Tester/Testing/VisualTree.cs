@@ -15,6 +15,16 @@ using Microsoft.UI.Xaml.Media;
 
 public static class VisualTree
 {
+    /// <summary>
+    /// Gets the direct children of an element, such as the rows in the panel of a list.
+    /// </summary>
+    /// <param name="parent">The parent.</param>
+    /// <returns>The children.</returns>
+    public static IReadOnlyList<DependencyObject> Children(DependencyObject parent)
+    {
+        return Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(parent)).Select(index => VisualTreeHelper.GetChild(parent, index)).ToList();
+    }
+
     public static IEnumerable<DependencyObject> Descendants(DependencyObject root)
     {
         var count = VisualTreeHelper.GetChildrenCount(root);

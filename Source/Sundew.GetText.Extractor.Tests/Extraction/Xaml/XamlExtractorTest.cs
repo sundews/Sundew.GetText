@@ -15,7 +15,7 @@ using Sundew.GetText.Extractor.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// sgx reads <c>{sgt:Localize}</c> and <c>{sgt:Plural}</c> from WPF, Avalonia and WinUI XAML with the generators' scanners (section 5).
+/// sgx reads <c>{sgt:Localize}</c> and <c>{sgt:Plural}</c> from WPF, Avalonia and WinUI XAML with the generators' scanners.
 /// Keys are written <c>domain|context|msgid|plural</c>, <c>~</c> for none.
 /// </summary>
 public class XamlExtractorTest
@@ -157,7 +157,7 @@ public class XamlExtractorTest
         result.Keys.Should().Equal("~|~|Signed in as {0}|~", "~|~|{Done} of {Total} files|~");
         result.Texts.Select(x => x.IsFormatted).Should().Equal(true, true);
         result.Diagnostics.Select(x => x.Message).Should().Equal(
-            "'{Done} of {Total} files' is in a Setter, whose text takes the values of each element the style applies to: named holes are filled only by an <sgt:Arg Name=\"...\"> on those elements; the run time formats it, so a hole without a value shows raw, as {Done}");
+            "'{Done} of {Total} files' is in a Setter, whose text takes the values of each element the style applies to: named holes are filled only by an <sgt:Arg Placeholder=\"...\"> on those elements; the run time formats it, so a hole without a value shows raw, as {Done}");
     }
 
     [Test]
@@ -210,7 +210,7 @@ public class XamlExtractorTest
     [MethodDataSource(nameof(Platforms))]
     public void Extract_When_ALibrarysPluralHasANullText_Then_ItIsInTheLibrarysDomain(string platform)
     {
-        // Decision 25: a library's own {l:Plural} looks its texts up in the library's domain, its NullText too.
+        // A library's own {l:Plural} looks its texts up in the library's domain, its NullText too.
         var bindCount = platform == nameof(XamlPlatformKind.WinUI) ? string.Empty : ", Count={Binding FileCount}";
         var result = Extract(platform, $$"""<TextBlock Text="{l:Plural Text='One file', PluralText='Many files', NullText='No files yet', Context=Disk{{bindCount}}}" />""", x => x == "My.Library" ? "Library" : null);
 
@@ -225,7 +225,7 @@ public class XamlExtractorTest
         var result = Extract(nameof(XamlPlatformKind.WinUI), """
               <StackPanel>
                 <TextBlock Text="{Binding Source={sgt:Plural Text='\{0} file, or more', PluralText='\{0} files', NullText='No count yet'}}" />
-                <TextBlock Text="{Binding Source={sgt:Localize Text='\{Done} of {Total} files'}, Path=Value}" />
+                <TextBlock Text="{Binding Source={sgt:Localize Text='\{Done} of {Total} files'}, Path=Text}" />
               </StackPanel>
             """);
 
@@ -360,6 +360,65 @@ public class XamlExtractorTest
     }
 
     [Test]
+    [Arguments(nameof(XamlPlatformKind.Wpf))]
+    [Arguments(nameof(XamlPlatformKind.Avalonia))]
+    public void Extract_When_AConverterMapsTheValue_Then_TheTextIsExtractedWithoutDiagnostics(string platform)
+    {
+        var result = Extract(platform, """
+              <StackPanel>
+                <TextBlock Text="{sgt:Localize Value={Binding Status}, Converter={StaticResource StatusToText}}" />
+                <TextBlock Text="{sgt:Localize Value={Binding Status}, Converter={StaticResource StatusToText}, ConverterParameter=Short}" />
+                <TextBlock Text="{sgt:Localize 'Status: {0}', Value={Binding Status}, Converter={StaticResource StatusToText}, ConverterParameter=Short}" />
+                <TextBlock Text="{sgt:Plural '{}{0} file', '{}{0} files', Count={Binding FileCount}, Converter={StaticResource Count}}" />
+                <TextBlock>
+                  <TextBlock.Text>
+                    <sgt:Localize Text="Total: {0}" Value="{Binding Balance}">
+                      <sgt:Localize.Converter>
+                        <StaticResource ResourceKey="CultureNumber" />
+                      </sgt:Localize.Converter>
+                    </sgt:Localize>
+                  </TextBlock.Text>
+                </TextBlock>
+              </StackPanel>
+            """);
+
+        result.Keys.Should().Equal("~|~|Status: {0}|~", "~|~|{0} file|{0} files", "~|~|Total: {0}|~");
+        result.Texts.Select(x => x.IsFormatted).Should().Equal(true, true, true);
+        result.DiagnosticIds.Should().BeEmpty();
+    }
+
+    [Test]
+    public void Extract_When_AWinUIConverterMapsTheValue_Then_TheTextIsExtractedWithoutDiagnostics()
+    {
+        var result = Extract(nameof(XamlPlatformKind.WinUI), """
+              <StackPanel>
+                <StackPanel.Resources>
+                  <Style x:Key="Converted" TargetType="TextBlock">
+                    <Setter Property="Text" Value="{sgt:Localize Converter={StaticResource StatusToText}}" />
+                  </Style>
+                </StackPanel.Resources>
+                <TextBlock Text="{sgt:Localize Converter={StaticResource StatusToText}}" sgt:Localizations.Value="{Binding Status}" />
+                <TextBlock Text="{sgt:Localize Converter={StaticResource StatusToText}, ConverterParameter=Short}" sgt:Localizations.Value="{Binding Status}" />
+                <TextBlock Text="{sgt:Localize 'Status: {0}', Converter={StaticResource StatusToText}}" sgt:Localizations.Value="{Binding Status}" />
+                <TextBlock Text="{sgt:Plural Text='One file', PluralText='Many files', Converter={StaticResource Count}}" sgt:Localizations.Count="{Binding FileCount}" />
+              </StackPanel>
+            """);
+
+        result.Keys.Should().Equal("~|~|Status: {0}|~", "~|~|One file|Many files");
+        result.DiagnosticIds.Should().BeEmpty();
+    }
+
+    [Test]
+    [MethodDataSource(nameof(Platforms))]
+    public void Extract_When_AConverterHasNoValue_Then_TheTextIsStillExtracted(string platform)
+    {
+        var result = Extract(platform, """<TextBlock Text="{sgt:Localize Open, Converter={StaticResource StatusToText}, ConverterParameter=Short}" />""");
+
+        result.Keys.Should().Equal("~|~|Open|~");
+        result.DiagnosticIds.Should().BeEmpty();
+    }
+
+    [Test]
     [MethodDataSource(nameof(Platforms))]
     public void Extract_When_TranslatorsComment_Then_ItIsTheTextsComment(string platform)
     {
@@ -389,6 +448,21 @@ public class XamlExtractorTest
         result.Keys.Should().Equal("~|~|Status: {0}|~", "~|~|{Done} of {Total}|~");
         result.Texts.Select(x => x.IsFormatted).Should().Equal(true, true);
         result.DiagnosticIds.Should().Equal(SgxDiagnostics.EnumContext);
+    }
+
+    [Test]
+    public void Extract_When_AWinUIValueIsAPropertyElement_Then_ItIsAValueAsAnAttributeIs()
+    {
+        var result = Extract(nameof(XamlPlatformKind.WinUI), """
+              <StackPanel>
+                <TextBlock Text="{sgt:Localize Converter={StaticResource StatusToText}}"><sgt:Localizations.Value><x:String>Ready</x:String></sgt:Localizations.Value></TextBlock>
+                <TextBlock Text="{sgt:Localize 'Status: {0}'}"><sgt:Localizations.Value><x:String>Ready</x:String></sgt:Localizations.Value></TextBlock>
+              </StackPanel>
+            """);
+
+        result.Keys.Should().Equal("~|~|Status: {0}|~");
+        result.Texts.Select(x => x.IsFormatted).Should().Equal(true);
+        result.DiagnosticIds.Should().BeEmpty();
     }
 
     [Test]

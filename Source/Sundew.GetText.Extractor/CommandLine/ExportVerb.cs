@@ -63,13 +63,19 @@ internal sealed class ExportVerb : IVerb
     /// </summary>
     public bool Verbose { get; private set; }
 
+    /// <summary>
+    /// Gets a value indicating whether to read each .csproj as XML instead of asking MSBuild for its values.
+    /// </summary>
+    public bool NoEvaluate { get; private set; }
+
     /// <inheritdoc/>
     public void Configure(IArgumentsBuilder argumentsBuilder)
     {
         argumentsBuilder.AddOptionalList(null, "po", this.poFiles, "The .po files to export; takes the values up to the next option, so put the inputs before it", true);
-        argumentsBuilder.AddOptionalList(null, "language", this.languages, "Exports only the .po files of these languages (their Language header); takes the values up to the next option, so put the inputs before it");
+        argumentsBuilder.AddOptionalList(null, "language", this.languages, "Exports only the .po files of these languages, named as .NET or their Language header names them (pt-BR or pt_BR); takes the values up to the next option, so put the inputs before it");
         argumentsBuilder.AddOptional("o", "output", () => this.Output, x => this.Output = x, "The folder the deltas are written to; the folder of each .po by default", true);
         argumentsBuilder.AddOptionalList(null, "project", this.projects, "Exports only the projects whose names match these globs; takes the values up to the next option, so put the inputs before it");
+        argumentsBuilder.AddSwitch(null, "no-evaluate", this.NoEvaluate, x => this.NoEvaluate = x, "Reads each .csproj as XML instead of asking MSBuild for its values: faster, but values from Directory.Build.props, imports and properties are not seen");
         argumentsBuilder.AddSwitch("v", "verbose", this.Verbose, x => this.Verbose = x, "Prints every exported entry");
         argumentsBuilder.AddOptionalValues("inputs", this.inputs, "Solutions (.slnx, .sln), projects, folders, .pot or .po files; the current folder by default", true);
     }

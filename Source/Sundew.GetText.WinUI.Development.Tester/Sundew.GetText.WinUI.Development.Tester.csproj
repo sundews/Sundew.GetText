@@ -1,8 +1,8 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    The WinUI tester (phase 4, spec section 9): published with NativeAOT and run, it switches the language live (en, da, de and back) and
-    prints PASS or FAIL per check for every case the plan names for WinUI, then TOTAL and DONE, to stdout and to results.txt next to the
+    The WinUI tester: published with NativeAOT and run, it switches the language live (en, da, de and back) and
+    prints PASS or FAIL per check for every WinUI case, then TOTAL and DONE, to stdout and to results.txt next to the
     exe, and exits with 0 only when all pass (pass keep-open to stay open). Run it from Source with:
       dotnet publish Sundew.GetText.WinUI.Development.Tester/Sundew.GetText.WinUI.Development.Tester.csproj -c Release -f net10.0-windows10.0.19041.0 -p:Platform=x64 -p:SppDisable=true -p:GeneratePackageOnBuild=false -o <folder>
   -->

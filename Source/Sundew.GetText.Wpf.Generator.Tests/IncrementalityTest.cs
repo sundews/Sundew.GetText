@@ -24,7 +24,7 @@ public class IncrementalityTest
     {
         return new WpfTestProject().AsLibrary()
             .AddControl("Main", """<TextBlock Text="{l:Localize '{}{Done} files', {Binding Done}}" />""", "xmlns:l=\"clr-namespace:Probe.Library\"")
-            .AddControl("Other", """<TextBlock Text="{l:Localize Open}" />""", "xmlns:l=\"clr-namespace:Probe.Library\"");
+            .AddControl("Other", """<TextBlock ToolTip="{Binding Done, TargetNullValue={l:Localize Open}}" Text="{l:Localize Open}" />""", "xmlns:l=\"clr-namespace:Probe.Library\"");
     }
 
     [Test]
@@ -37,6 +37,7 @@ public class IncrementalityTest
         var run = driver.GetRunResult().Results.Single();
         run.TrackedSteps[XamlGeneratorPipeline.XamlFileStep].SelectMany(x => x.Outputs).Select(x => x.Reason).Should().OnlyContain(x => x == IncrementalStepRunReason.Cached);
         run.TrackedSteps[XamlGeneratorPipeline.ProjectStep].SelectMany(x => x.Outputs).Select(x => x.Reason).Should().Equal(IncrementalStepRunReason.Unchanged);
+        run.TrackedSteps[XamlGeneratorPipeline.OnceTargetsStep].SelectMany(x => x.Outputs).Select(x => x.Reason).Should().Equal(IncrementalStepRunReason.Unchanged);
         run.TrackedSteps[XamlGeneratorPipeline.ResultStep].SelectMany(x => x.Outputs).Select(x => x.Reason).Should().OnlyContain(x => x == IncrementalStepRunReason.Cached || x == IncrementalStepRunReason.Unchanged);
     }
 

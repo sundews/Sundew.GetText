@@ -14,8 +14,8 @@ using Avalonia.Metadata;
 using Sundew.GetText.Internal;
 
 /// <summary>
-/// {sgt:Plural}: a text and its plural, chosen by a count in the language of <see cref="LocalizationManager.Default"/>, which follows a
-/// language change live.
+/// {sgt:Plural}: a text and its plural, chosen by a count in the language of <see cref="LocalizationManager.Current"/> when the XAML is
+/// loaded, which follows a language change live.
 /// </summary>
 /// <remarks>
 /// The count is <see cref="Count"/>: a binding, a number, or the name of an argument (<c>Count=Total</c>). A plural without one is counted
@@ -218,7 +218,8 @@ public class PluralExtension : MarkupExtension
     public List<object?> Arguments { get; } = new List<object?>();
 
     /// <summary>
-    /// Gets the catalog domain of a library's generated <c>Plural</c> (decision 25), or <see langword="null"/>.
+    /// Gets the catalog domain of the library whose XAML uses the extension: the <c>Plural</c> class the generator adds to a library
+    /// (<c>{l:Plural}</c>) returns it; <see langword="null"/> for <c>{sgt:Plural}</c>.
     /// </summary>
     protected virtual string? AssemblyDomain => null;
 

@@ -2,8 +2,9 @@
   <!--
     Imported for every project that references Sundew.GetText.Wpf, directly or transitively: the XAML scan of the WPF generator.
     SundewGetTextXaml=false turns the scan off (no XAML checks, no per-library extensions).
-    SundewGetTextXamlExtensions=false stops the per-library {l:Localize} and {l:Plural} (decision 25).
-    MSBuildProjectName tells the generator WPF's temporary pass (<name>_wpftmp), whose diagnostics it holds back.
+    SundewGetTextXamlExtensions=false stops the per-library {l:Localize} and {l:Plural}.
+    MSBuildProjectName tells the generator WPF's temporary pass (<name>_<random>_wpftmp), whose diagnostics it holds back, and
+    _TargetAssemblyProjectName, which WPF sets there, the real project name, so a RootNamespace with the temporary name is put right.
   -->
   <PropertyGroup>
     <SundewGetTextXaml Condition="'$(SundewGetTextXaml)' == ''">true</SundewGetTextXaml>
@@ -11,7 +12,7 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- Remove, then Include: the core's props may add RootNamespace too. -->
-    <CompilerVisibleProperty Remove="RootNamespace;OutputType;MSBuildProjectName;SundewGetTextXaml;SundewGetTextXamlExtensions" />
-    <CompilerVisibleProperty Include="RootNamespace;OutputType;MSBuildProjectName;SundewGetTextXaml;SundewGetTextXamlExtensions" />
+    <CompilerVisibleProperty Remove="RootNamespace;OutputType;MSBuildProjectName;_TargetAssemblyProjectName;SundewGetTextXaml;SundewGetTextXamlExtensions" />
+    <CompilerVisibleProperty Include="RootNamespace;OutputType;MSBuildProjectName;_TargetAssemblyProjectName;SundewGetTextXaml;SundewGetTextXamlExtensions" />
   </ItemGroup>
 </Project>

@@ -14,7 +14,7 @@ using Sundew.GetText.Wpf.Generator.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// Decision 25: a library's own {l:Localize} and {l:Plural} in its catalog domain, and the application's domain.
+/// A library's own {l:Localize} and {l:Plural} in its catalog domain, and the application's domain.
 /// </summary>
 public class ExtensionsTest
 {
@@ -36,11 +36,10 @@ public class ExtensionsTest
         result.GeneratorDiagnostics.Should().BeEmpty(WpfHarnessResult.Describe(result.GeneratorDiagnostics));
         result.CompileDiagnostics.Should().BeEmpty(WpfHarnessResult.Describe(result.CompileDiagnostics));
         result.Extensions.Should().Contain("namespace Probe.Library")
-            .And.Contain("[global::System.Windows.Markup.MarkupExtensionReturnType(typeof(object))]")
             .And.Contain("public sealed partial class Localize : global::Sundew.GetText.LocalizeExtension")
             .And.Contain("public sealed partial class Plural : global::Sundew.GetText.PluralExtension")
             .And.Contain("protected override string? AssemblyDomain => \"probe-ui\";");
-        result.Extensions.Should().NotContain("SetApplicationDomain");
+        result.Extensions.Should().NotContain("SetApplicationDomain").And.NotContain("MarkupExtensionReturnType");
         result.Result.Usages.Should().Be(2);
         var localize = result.OutputCompilation.GetTypeByMetadataName("Probe.Library.Localize")!;
         localize.BaseType!.ToDisplayString().Should().Be("Sundew.GetText.LocalizeExtension");
@@ -164,6 +163,26 @@ public class ExtensionsTest
         result.Extensions.Should().Contain("class Localize").And.Contain("class Plural");
         result.GeneratorDiagnostics.Should().BeEmpty();
         result.Result.Diagnostics.Select(x => x.Id).Should().Contain(["SGT3010", "SGT3002"]);
+    }
+
+    [Test]
+    [Arguments("Core.Ui.Wpf")]
+    [Arguments("")]
+    public void Run_When_TheTemporaryPassGetsARootNamespaceWithTheTemporaryName_Then_TheExtensionsAreInTheRealNamespace(string targetAssemblyProjectName)
+    {
+        // WPF's temporary project sets RootNamespace before the SDK's props, so a Directory.Build.props with
+        // <RootNamespace>$(MSBuildProjectName.Replace('.Wpf',''))</RootNamespace> gives it the temporary name; markup pass 2 then failed with MC3048.
+        var project = new WpfTestProject().AsLibrary("Core.Ui").AddControl("Panel", LibraryBody, "xmlns:l=\"clr-namespace:Core.Ui\"");
+        project.AssemblyName = "Core.Ui.Wpf";
+        project.Properties["RootNamespace"] = "Core.Ui_ab12cd34_wpftmp";
+        project.Properties["MSBuildProjectName"] = "Core.Ui.Wpf_ab12cd34_wpftmp";
+        project.Properties["_TargetAssemblyProjectName"] = targetAssemblyProjectName;
+
+        var result = WpfGeneratorHarness.Run(project);
+
+        result.Extensions.Should().Contain("namespace Core.Ui\r\n").And.Contain("class Localize").And.Contain("class Plural").And.NotContain("wpftmp");
+        result.CompileDiagnostics.Should().BeEmpty(WpfHarnessResult.Describe(result.CompileDiagnostics));
+        result.Result.Diagnostics.Should().BeEmpty();
     }
 
     [Test]

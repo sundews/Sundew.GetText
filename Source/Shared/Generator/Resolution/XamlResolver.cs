@@ -10,6 +10,7 @@ namespace Sundew.GetText.Xaml.Generator.Resolution;
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Linq;
 using System.Threading;
 using Sundew.GetText.Generator.Model;
 using Sundew.GetText.Xaml.Generator.Model;
@@ -19,8 +20,9 @@ using Sundew.GetText.Xaml.Generator.Xaml;
 /// Decides which usages of the scanned XAML files are Sundew.GetText's, checks them, and decides what to emit.
 /// </summary>
 /// <remarks>
-/// Works on equatable models only (no compilation), so an edit that changes neither the XAML nor the project facts reuses the result. Names
-/// are not resolved against the compilation: the checks are about texts, names and counts, which the XAML alone decides.
+/// Works on equatable models only (no compilation), so an edit that changes neither the XAML nor the project facts reuses the result. The
+/// checks of texts, names and counts need the XAML alone; only the targets that are translated once are resolved against the compilation, in
+/// a step of their own (<see cref="OnceTargetResolver"/>).
 /// </remarks>
 internal static class XamlResolver
 {
@@ -28,12 +30,13 @@ internal static class XamlResolver
     /// Resolves.
     /// </summary>
     /// <param name="files">The scanned files.</param>
+    /// <param name="onceTargets">The targets of the files whose text is translated once.</param>
     /// <param name="facts">The project facts.</param>
     /// <param name="options">The options.</param>
     /// <param name="dialect">The dialect.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The result.</returns>
-    public static XamlGenerationResult Resolve(ImmutableArray<XamlFileModel> files, XamlProjectFacts facts, XamlGeneratorOptions options, XamlDialect dialect, CancellationToken cancellationToken)
+    public static XamlGenerationResult Resolve(ImmutableArray<XamlFileModel> files, EquatableArray<OnceTarget> onceTargets, XamlProjectFacts facts, XamlGeneratorOptions options, XamlDialect dialect, CancellationToken cancellationToken)
     {
         var report = !options.IsWpfTemporaryPass;
         if (!facts.HasRuntime || !options.Xaml)
@@ -51,6 +54,7 @@ internal static class XamlResolver
             AddIfSet(diagnostics, facts.TakenPlural);
         }
 
+        var onceByTarget = onceTargets.ToDictionary(x => x.Target);
         var seenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var usageCount = 0;
         foreach (var file in files)
@@ -86,6 +90,10 @@ internal static class XamlResolver
                 }
 
                 XamlChecks.Check(file.FilePath, usage, kind, dialect, options.IsAot, diagnostics);
+                if (usage.Target != null && onceByTarget.TryGetValue(usage.Target, out var once))
+                {
+                    XamlChecks.CheckOnceTarget(file.FilePath, usage, once, dialect, diagnostics);
+                }
             }
         }
 

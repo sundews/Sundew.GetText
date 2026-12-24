@@ -44,6 +44,12 @@ internal sealed class XamlValueSource
     }
 
     /// <summary>
+    /// Gets a value indicating whether the value may be a live text (<see cref="ILocalized"/>): a child of the MultiBinding, or a constant
+    /// live text.
+    /// </summary>
+    public bool MayBeLive => this.child >= 0 || this.constant is ILocalized;
+
+    /// <summary>
     /// Reads the value.
     /// </summary>
     /// <param name="readChild">Reads a child of the MultiBinding by its index in the converter's values.</param>
@@ -51,5 +57,15 @@ internal sealed class XamlValueSource
     public object? Read(Func<int, object?> readChild)
     {
         return this.child < 0 ? this.constant : readChild(this.child);
+    }
+
+    /// <summary>
+    /// Determines whether the value is set: a constant always is, a child of the MultiBinding when it is resolved.
+    /// </summary>
+    /// <param name="isChildSet">Determines whether a child of the MultiBinding is resolved, by its index in the converter's values.</param>
+    /// <returns><see langword="true"/> when the value is set.</returns>
+    public bool IsSet(Func<int, bool> isChildSet)
+    {
+        return this.child < 0 || isChildSet(this.child);
     }
 }

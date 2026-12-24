@@ -131,10 +131,9 @@ public class RealGettextTest
         File.Exists(folder.GetPath("Kataloger med æøå/da.mo")).Should().BeTrue();
     }
 
-    internal static MoFile ReadMo(string path)
+    internal static Catalog ReadMo(string path)
     {
-        using var stream = File.OpenRead(path);
-        return new MoFileParser().Parse(stream);
+        return new Catalog(new MoLoader(path));
     }
 
     internal static async Task<byte[]> MergeDirectly(TempFolder folder, string po, string pot)

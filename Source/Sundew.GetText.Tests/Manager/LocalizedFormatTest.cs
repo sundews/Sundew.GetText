@@ -14,7 +14,7 @@ using Sundew.GetText.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// Formatted live values and the run-time argument API (plan: Bound values, design 5.7 and 5.8, review 3b).
+/// Formatted live values and the run-time argument API.
 /// </summary>
 [NotInParallel("CatalogRefresh")]
 public class LocalizedFormatTest
@@ -27,15 +27,15 @@ public class LocalizedFormatTest
         var name = "Kim";
         var signedIn = manager.Format(Texts.Domain, $"Signed in as {name}");
         var changes = new List<string?>();
-        signedIn.PropertyChanged += (_, e) => changes.Add(e.PropertyName + "=" + signedIn.Value);
-        signedIn.Value.Should().Be("Logget ind som Kim");
+        signedIn.PropertyChanged += (_, e) => changes.Add(e.PropertyName + "=" + signedIn.Text);
+        signedIn.Text.Should().Be("Logget ind som Kim");
         signedIn.ArgumentCount.Should().Be(1);
 
         signedIn[0] = "Bo";
 
-        signedIn.Value.Should().Be("Logget ind som Bo");
+        signedIn.Text.Should().Be("Logget ind som Bo");
         signedIn[0].Should().Be("Bo");
-        changes.Should().Equal("Value=Logget ind som Bo");
+        changes.Should().Equal("Text=Logget ind som Bo");
     }
 
     [Test]
@@ -48,14 +48,14 @@ public class LocalizedFormatTest
         var format = manager.ParticularFormat(Texts.Domain, "Toolbar", $"{count} file");
 
         format.Context.Should().Be("Toolbar");
-        format.Text.Should().Be("{count} file");
-        format.Value.Should().Be("2 file");
+        format.Id.Should().Be("{count} file");
+        format.Text.Should().Be("2 file");
         format[0] = 5;
-        format.Value.Should().Be("5 file");
+        format.Text.Should().Be("5 file");
     }
 
     [Test]
-    public void Value_When_TheLanguageChangesButThePatternIsNotTranslated_Then_TheNumbersAreReformatted()
+    public void Text_When_TheLanguageChangesButThePatternIsNotTranslated_Then_TheNumbersAreReformatted()
     {
         var manager = LocalizationManager.Current;
         manager.Culture = Cultures.Danish;
@@ -63,13 +63,13 @@ public class LocalizedFormatTest
         var total = L($"Total: {amount:N2}");
         var format = manager.Format(Texts.Domain, $"Total: {amount:N2}");
         var notifications = new List<string>();
-        total.PropertyChanged += (_, _) => notifications.Add(total.Value);
-        total.Value.Should().Be("Total: 1.234,50");
+        total.PropertyChanged += (_, _) => notifications.Add(total.Text);
+        total.Text.Should().Be("Total: 1.234,50");
 
         manager.Culture = Cultures.UsEnglish;
 
         notifications.Should().Equal("Total: 1,234.50");
-        format.Value.Should().Be("Total: 1,234.50");
+        format.Text.Should().Be("Total: 1,234.50");
     }
 
     [Test]
@@ -80,17 +80,17 @@ public class LocalizedFormatTest
 
         var signedIn = manager.Format(Texts.Domain, null, "Signed in as {0}", 1);
 
-        signedIn.Value.Should().Be("Logget ind som ");
+        signedIn.Text.Should().Be("Logget ind som ");
         signedIn[0] = "Kim";
-        signedIn.Value.Should().Be("Logget ind som Kim");
+        signedIn.Text.Should().Be("Logget ind som Kim");
         manager.Culture = Cultures.French;
-        signedIn.Value.Should().Be("Connecté en tant que Kim");
+        signedIn.Text.Should().Be("Connecté en tant que Kim");
     }
 
     [Test]
     public void Format_When_TheFormatIsAStringVariable_Then_ItHasAnArgumentForEachPlaceholder()
     {
-        // Review wf8: a string converted implicitly to LocalizeFormat, which gave a format with no arguments, and setting one threw
+        // A string used to convert implicitly to LocalizeFormat, which gave a format with no arguments, and setting one threw
         // IndexOutOfRangeException.
         var manager = LocalizationManager.Current;
         manager.Culture = Cultures.Danish;
@@ -101,13 +101,13 @@ public class LocalizedFormatTest
         var files = manager.ParticularFormat(Texts.Domain, "Toolbar", toolbar);
 
         signedIn.ArgumentCount.Should().Be(1);
-        signedIn.Value.Should().Be("Logget ind som ");
+        signedIn.Text.Should().Be("Logget ind som ");
         signedIn[0] = "Carol";
-        signedIn.Value.Should().Be("Logget ind som Carol");
+        signedIn.Text.Should().Be("Logget ind som Carol");
         files.Context.Should().Be("Toolbar");
         files.ArgumentCount.Should().Be(1);
         files[0] = 5;
-        files.Value.Should().Be("5 file");
+        files.Text.Should().Be("5 file");
     }
 
     [Test]
@@ -142,9 +142,9 @@ public class LocalizedFormatTest
 
         status[0] = Status.InProgress;
 
-        status.Value.Should().Be("Tilstand: I gang");
+        status.Text.Should().Be("Tilstand: I gang");
         manager.Culture = Cultures.French;
-        status.Value.Should().Be("Statut : En cours");
+        status.Text.Should().Be("Statut : En cours");
     }
 
     [Test]

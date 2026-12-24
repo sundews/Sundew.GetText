@@ -42,6 +42,13 @@ public class AliasTest
     [Arguments("Tr(\"Open\", 1, 2);", "~|~|Open|~")]
     [Arguments("TrC(\"Menu\", \"Open\");", "~|Menu|Open|~")]
     [Arguments("TrC(text: \"Open\", context: \"Menu\");", "~|Menu|Open|~")]
+    [Arguments("TrC(context: \"Menu\", \"Open\");", "~|Menu|Open|~")]
+    [Arguments("TrN(\"One\", pluralText: \"Many\", count);", "~|~|One|Many")]
+    [Arguments("TrC(category: \"Menu\", \"Open\");", "~|Menu|Open|~")]
+    [Arguments("TrC(text: \"Open\", \"Menu\");", "~|Menu|Open|~")]
+    [Arguments("TrC(\"Open\", context: \"Menu\");", "~|Menu|Open|~")]
+    [Arguments("TrN(singular: \"One\", \"Many\", count);", "~|~|One|Many")]
+    [Arguments("TrNC(\"Disk\", singular: \"One\", \"Many\", n: count);", "~|Disk|One|Many")]
     [Arguments("TrN(\"One file\", \"{count} files\", count);", "~|~|One file|{count} files")]
     [Arguments("TrN($\"{count} file\", $\"{count} files\", count);", "~|~|{count} file|{count} files")]
     [Arguments("TrNC(\"Disk\", \"One file\", $\"{count} files\", count);", "~|Disk|One file|{count} files")]
@@ -233,12 +240,94 @@ public class AliasTest
 
                 public static string Tx(this string text) => Texts.L(text);
 
-                public static object[] Run() => new object[] { TrC("Open", "Menu"), "Extension".Tx(), Strings.Tx("Static"), TrC(context: "File", text: "Save") };
+                public static object[] Run() => new object[] { TrC("Open", "Menu"), "Extension".Tx(), Strings.Tx("Static"), TrC(context: "File", text: "Save"), TrC(text: "Find", "Edit") };
             }
             """,
             new Dictionary<string, AliasKind> { ["TrC"] = AliasKind.LC, ["Tx"] = AliasKind.L });
 
-        result.Keys.Should().Equal("~|Menu|Open|~", "~|~|Extension|~", "~|~|Static|~", "~|File|Save|~");
+        result.Keys.Should().Equal("~|Menu|Open|~", "~|~|Extension|~", "~|~|Static|~", "~|File|Save|~", "~|Edit|Find|~");
+        result.Diagnostics.Should().BeEmpty();
+    }
+
+    [Test]
+    [Arguments("TrC(category: \"Menu\", text: \"Open\");", "context")]
+    [Arguments("\"Menu\".TrC(text: \"Open\");", "context")]
+    [Arguments("TrN(count: count, \"One\", \"Many\");", "text")]
+    public void Extract_When_AnUndeclaredAliasesNamesDoNotTellAPart_Then_NothingIsExtractedAndItIsReported(string call, string part)
+    {
+        var result = ExtractionHarness.ExtractCSharp(Wrap(call), All);
+
+        result.Keys.Should().BeEmpty();
+        result.DiagnosticIds.Should().Equal(SgxDiagnostics.AliasByName, SgxDiagnostics.InvalidUsage);
+        result.Diagnostics[1].Message.Should().Contain("gives no " + part + "; nothing is extracted");
+    }
+
+    [Test]
+    public void Extract_When_TheWrappersBodyCallsAManagerOrAnotherWrapper_Then_ThatCallTellsTheRoles()
+    {
+        var result = ExtractionHarness.ExtractCSharp(
+            """
+            using Sundew.GetText;
+
+            public static class Strings
+            {
+                public static string TrM(string text, string context) => LocalizationManager.Current.Particular(Texts.Domain, context, text);
+
+                public static string TrG(string text, string context) => LocalizationManager.Current.GetParticularString(Texts.Domain, context, text);
+
+                public static string TrA(string category, string label) => TrM(label, category);
+
+                public static string TrO(string text, string context = "Default") => Texts.LC(context, text);
+
+                public static object[] Run() => new object[] { TrM("A", "Menu"), TrM(text: "B", "Menu"), TrG("C", "Menu"), TrA("Menu", "D"), TrA(category: "Menu", "E"), TrO("F"), TrO(text: "G", "Menu") };
+            }
+            """,
+            new Dictionary<string, AliasKind> { ["TrM"] = AliasKind.LC, ["TrG"] = AliasKind.LC, ["TrA"] = AliasKind.LC, ["TrO"] = AliasKind.LC });
+
+        result.Keys.Should().Equal("~|Menu|A|~", "~|Menu|B|~", "~|Menu|C|~", "~|Menu|D|~", "~|Menu|E|~", "~|Default|F|~", "~|Menu|G|~");
+        result.Diagnostics.Should().NotContain(x => x.Id == SgxDiagnostics.InvalidUsage);
+    }
+
+    [Test]
+    public void Extract_When_TheWrapperGivesItsTextsToACatalogWithArguments_Then_TheTextIsNotReadAsADomain()
+    {
+        var result = ExtractionHarness.ExtractCSharp(
+            """
+            using Sundew.GetText;
+
+            public sealed class Strings
+            {
+                private readonly ICatalog catalog = CatalogManager.Catalog;
+
+                public string Tr(string text, params object[] args) => this.catalog.GetString(text, args);
+
+                public object[] Run() => new object[] { this.Tr("Open"), this.Tr(text: "Hi {0}", "you") };
+            }
+            """,
+            new Dictionary<string, AliasKind> { ["Tr"] = AliasKind.L });
+
+        result.Keys.Should().Equal("~|~|Open|~", "~|~|Hi {0}|~");
+    }
+
+    [Test]
+    public void Extract_When_OnlyOneOverloadCanTakeTheNamedArguments_Then_ThatOneIsRead()
+    {
+        var result = ExtractionHarness.ExtractCSharp(
+            """
+            using Sundew.GetText;
+
+            public static class Strings
+            {
+                public static string Tr(string text, string context) => Texts.LC(context, text);
+
+                public static string Tr(string context, int size, string text = "x") => Texts.LC(context, text);
+
+                public static object[] Run() => new object[] { Tr(context: "Menu", text: "Open") };
+            }
+            """,
+            new Dictionary<string, AliasKind> { ["Tr"] = AliasKind.LC });
+
+        result.Keys.Should().Equal("~|Menu|Open|~");
         result.Diagnostics.Should().BeEmpty();
     }
 

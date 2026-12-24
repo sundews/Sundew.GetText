@@ -10,7 +10,8 @@ namespace Sundew.GetText.Internal;
 using System;
 
 /// <summary>
-/// The UI thread a <see cref="LocalizationNotifier"/> raises its change on: a WPF Dispatcher, or Avalonia's UI thread.
+/// The UI thread a language signal raises its change on, and the live texts an element follows are checked on: a WPF Dispatcher, or
+/// Avalonia's UI thread.
 /// </summary>
 internal interface IUiThread
 {

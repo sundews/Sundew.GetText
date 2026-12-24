@@ -51,6 +51,7 @@ public class ArgumentAssemblerTest
         var input = Input(new object?[] { "a", "b" });
 
         ArgumentAssembler.Assemble(new[] { "0", "1" }, input, null).Should().Equal("a", "b");
+        ArgumentAssembler.Assemble(new[] { "0 ", "01" }, input, null).Should().Equal("a", "b");
     }
 
     [Test]
@@ -68,6 +69,25 @@ public class ArgumentAssemblerTest
         var entry = new ArgumentNameEntry(new string?[0], "FileCount");
 
         ArgumentAssembler.GetArgument("FileCount", input, entry).Should().Be(3);
+    }
+
+    [Test]
+    public void TakesValue_When_ZeroHasNoOtherValue_Then_TheValueIsShown()
+    {
+        var withValue = new ArgumentInput("Ready", true, new object?[ArgumentInput.ArgumentCount], null, false, new KeyValuePair<string, object?>[0], null);
+        var withoutValue = new ArgumentInput(null, false, new object?[ArgumentInput.ArgumentCount], null, false, new KeyValuePair<string, object?>[0], null);
+        var arguments = new object?[ArgumentInput.ArgumentCount];
+        arguments[0] = "Carol";
+        var withArgument0 = new ArgumentInput("Ready", true, arguments, null, false, new KeyValuePair<string, object?>[0], null);
+        var withNamedZero = new ArgumentInput("Ready", true, new object?[ArgumentInput.ArgumentCount], null, false, new[] { new KeyValuePair<string, object?>("0", "Dave") }, null);
+
+        ArgumentAssembler.TakesValue(new[] { "0" }, withValue, null).Should().BeTrue();
+        ArgumentAssembler.TakesValue(new[] { "1", "0" }, withValue, null).Should().BeTrue();
+        ArgumentAssembler.TakesValue(new[] { "0" }, withoutValue, null).Should().BeFalse();
+        ArgumentAssembler.TakesValue(new[] { "0" }, withArgument0, null).Should().BeFalse();
+        ArgumentAssembler.TakesValue(new[] { "0" }, withNamedZero, null).Should().BeFalse();
+        ArgumentAssembler.TakesValue(new[] { "1" }, withValue, null).Should().BeFalse();
+        ArgumentAssembler.TakesValue(new[] { "Status" }, withValue, null).Should().BeFalse();
     }
 
     private static ArgumentInput Input(object?[] arguments, params KeyValuePair<string, object?>[] named)

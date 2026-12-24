@@ -18,7 +18,7 @@ using Sundew.GetText.Extractor.Inputs;
 using Sundew.GetText.Extractor.Po;
 
 /// <summary>
-/// Runs <c>sgx update</c> (section 8): per .po, msgmerge with the fixed options, then the length-ratio guard and the placeholder-only
+/// Runs <c>sgx update</c>: per .po, msgmerge with the fixed options, then the length-ratio guard and the placeholder-only
 /// rename on msgmerge's new fuzzy guesses, then a write only when the bytes differ, so an update with no real change leaves every file
 /// untouched.
 /// </summary>

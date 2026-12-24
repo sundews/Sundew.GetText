@@ -12,24 +12,28 @@ using System.Diagnostics;
 using System.Reflection;
 using System.Threading;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Markup;
 using Sundew.GetText.Internal;
 
 /// <summary>
-/// Translates a text in XAML and keeps the target property live: <c>{sgt:Localize Text='Open file'}</c>, with
-/// <c>xmlns:sgt="using:Sundew.GetText"</c>.
+/// Translates a text in XAML in the language of <see cref="LocalizationManager.Current"/> when the XAML is loaded (that is
+/// <see cref="LocalizationManager.Default"/> unless it is loaded inside <see cref="LocalizationManager.Use"/>), and keeps the target property
+/// live: <c>{sgt:Localize Text='Open file'}</c>, with <c>xmlns:sgt="using:Sundew.GetText"</c>.
 /// </summary>
 /// <remarks>
 /// <para>
 /// WinUI takes no positional arguments, so the text is written with <c>Text=</c>; element syntax is written
 /// <c>&lt;sgt:LocalizeExtension Text="Cancel"/&gt;</c>. Bound values go on the element's attached <see cref="Localizations"/> properties,
-/// never inside the extension (decision 23): <c>{sgt:Localize Text='{Done} of {Total} files'}</c> with
+/// never inside the extension: <c>{sgt:Localize Text='{Done} of {Total} files'}</c> with
 /// <c>sgt:Localizations.Argument0="{x:Bind ViewModel.Done, Mode=OneWay}"</c>. Without <see cref="Text"/>, Localizations.Value is translated,
-/// such as an enum.
+/// such as an enum. <see cref="Converter"/> maps Localizations.Value to the text to translate first, again after each language change.
+/// A live text (<see cref="ILocalized"/>) as the Value, as the converter's result or as an argument is already translated: it is shown as
+/// its <see cref="ILocalized.Text"/>, never looked up, and followed, so the element changes when the live text does.
 /// </para>
 /// <para>
 /// The catalog domain is <see cref="Domain"/> when set, else the library's (library XAML uses the generated <c>{l:Localize}</c> of its own
-/// root namespace, decision 25), else the application's.
+/// root namespace), else the application's.
 /// </para>
 /// </remarks>
 [MarkupExtensionReturnType(ReturnType = typeof(object))]
@@ -51,6 +55,19 @@ public partial class LocalizeExtension : MarkupExtension
     /// Gets or sets the catalog domain, overriding the assembly's.
     /// </summary>
     public string? Domain { get; set; }
+
+    /// <summary>
+    /// Gets or sets the converter that maps <see cref="Localizations.ValueProperty"/> to the text to translate, such as a
+    /// <see cref="LocalizableText"/> from the generated <c>Localizable(...)</c>, a string, an enum or a live text (shown as its text and
+    /// followed); it translates nothing. Its language argument is the culture name of the localization manager, such as fr-CA. It is
+    /// called again after each language change, and not while the element has no Value.
+    /// </summary>
+    public IValueConverter? Converter { get; set; }
+
+    /// <summary>
+    /// Gets or sets the parameter passed to <see cref="Converter"/>.
+    /// </summary>
+    public object? ConverterParameter { get; set; }
 
     /// <summary>
     /// Gets the catalog domain of the application, set by the generated module initializer of the app.
@@ -122,11 +139,17 @@ public partial class LocalizeExtension : MarkupExtension
     /// <inheritdoc/>
     protected override object ProvideValue(IXamlServiceProvider serviceProvider)
     {
-        return serviceProvider is null ? this.ProvideValue() : XamlProvider.Provide(this.CreateRequest(), serviceProvider, this.XamlAssemblyName);
+        var request = this.CreateRequest();
+        if (this.Converter is null && this.ConverterParameter != null)
+        {
+            Trace.TraceWarning($"Sundew.GetText: {request} has a ConverterParameter but no Converter, so it is ignored (SGT3021).");
+        }
+
+        return serviceProvider is null ? XamlProvider.OneShot(request, LocalizationManager.Current) : XamlProvider.Provide(request, serviceProvider, this.XamlAssemblyName);
     }
 
     private LocalizationRequest CreateRequest()
     {
-        return new LocalizationRequest(ResolveDomain(this.Domain, this.AssemblyDomain), this.Context, this.Text, null, null);
+        return new LocalizationRequest(ResolveDomain(this.Domain, this.AssemblyDomain), this.Context, this.Text, null, null, null, WinUIValueConversion.Create(this.Converter, this.ConverterParameter));
     }
 }

@@ -1,0 +1,79 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sgt="https://github.com/sundews/Sundew.GetText"
+             xmlns:local="using:Sundew.GetText.Avalonia.Tests.Infrastructure"
+             x:Class="Sundew.GetText.Avalonia.Tests.Views.NestedView"
+             x:DataType="local:ViewModel">
+  <!-- A translation as the argument of another one, in every form an argument can be written in: positional, ArgumentN=, sgt:Arg, Value=
+       and content. The Captions are plain .NET properties, which are translated once (SGT3023, suppressed in the project). -->
+  <StackPanel>
+    <StackPanel Name="Bound">
+      <TextBlock Text="{sgt:Localize 'In {0}', {sgt:Plural '{}{FileCount} file', '{}{FileCount} files', {Binding FileCount}, Domain=AvNest}, Domain=AvNest}" />
+      <TextBlock Text="{sgt:Localize 'In {0}', Argument0={sgt:Plural '{}{FileCount} file', '{}{FileCount} files', {Binding FileCount}, Domain=AvNest}, Domain=AvNest}" />
+      <TextBlock Text="{sgt:Localize 'In {What}', {sgt:Arg What, {sgt:Plural '{}{FileCount} file', '{}{FileCount} files', {Binding FileCount}, Domain=AvNest}}, Domain=AvNest}" />
+      <TextBlock Text="{sgt:Localize 'In {What}', Argument0={sgt:Arg Placeholder=What, Value={sgt:Plural '{}{FileCount} file', '{}{FileCount} files', {Binding FileCount}, Domain=AvNest}}, Domain=AvNest}" />
+      <TextBlock Text="{sgt:Localize 'In {0}', Value={sgt:Plural '{}{FileCount} file', '{}{FileCount} files', {Binding FileCount}, Domain=AvNest}, Domain=AvNest}" />
+      <TextBlock Text="{sgt:Localize 'In {0}', {sgt:Plural '{}{0} file', '{}{0} files', Count={Binding FileCount}, Domain=AvNest}, Domain=AvNest}" />
+      <TextBlock Text="{sgt:Localize 'In {0}', Argument0={sgt:Plural '{}{0} file', '{}{0} files', Count={Binding FileCount}, Domain=AvNest}, Domain=AvNest}" />
+      <TextBlock Text="{sgt:Localize 'In {What}', {sgt:Arg What, {sgt:Plural '{}{0} file', '{}{0} files', Count={Binding FileCount}, Domain=AvNest}}, Domain=AvNest}" />
+      <TextBlock Text="{sgt:Localize 'In {What}', Argument0={sgt:Arg Placeholder=What, Value={sgt:Plural '{}{0} file', '{}{0} files', Count={Binding FileCount}, Domain=AvNest}}, Domain=AvNest}" />
+      <TextBlock Text="{sgt:Localize 'In {0}', Value={sgt:Plural '{}{0} file', '{}{0} files', Count={Binding FileCount}, Domain=AvNest}, Domain=AvNest}" />
+      <TextBlock>
+        <TextBlock.Text>
+          <sgt:Localize Text="In {0}" Domain="AvNest">
+            <sgt:Plural Text="{}{FileCount} file" PluralText="{}{FileCount} files" Domain="AvNest">
+              <Binding Path="FileCount" />
+            </sgt:Plural>
+          </sgt:Localize>
+        </TextBlock.Text>
+      </TextBlock>
+    </StackPanel>
+    <StackPanel Name="SourceNames">
+      <TextBlock Text="{Binding Source={sgt:Localize 'In {0}', {sgt:Localize Name, Domain=AvNest}, Domain=AvNest}}" />
+      <TextBlock Text="{Binding Source={sgt:Localize 'In {0}', Argument0={sgt:Localize Name, Domain=AvNest}, Domain=AvNest}}" />
+      <TextBlock Text="{Binding Source={sgt:Localize 'In {What}', {sgt:Arg What, {sgt:Localize Name, Domain=AvNest}}, Domain=AvNest}}" />
+      <TextBlock Text="{Binding Source={sgt:Localize 'In {What}', Argument0={sgt:Arg Placeholder=What, Value={sgt:Localize Name, Domain=AvNest}}, Domain=AvNest}}" />
+      <TextBlock Text="{Binding Source={sgt:Localize 'In {0}', Value={sgt:Localize Name, Domain=AvNest}, Domain=AvNest}}" />
+    </StackPanel>
+    <StackPanel Name="SourceConstants">
+      <TextBlock Text="{Binding Source={sgt:Localize 'In {0}', {sgt:Localize 'Hi {0}', Carol, Domain=AvNest}, Domain=AvNest}}" />
+      <TextBlock Text="{Binding Source={sgt:Localize 'In {0}', Argument0={sgt:Localize 'Hi {0}', Carol, Domain=AvNest}, Domain=AvNest}}" />
+      <TextBlock Text="{Binding Source={sgt:Localize 'In {What}', {sgt:Arg What, {sgt:Localize 'Hi {0}', Carol, Domain=AvNest}}, Domain=AvNest}}" />
+      <TextBlock Text="{Binding Source={sgt:Localize 'In {What}', Argument0={sgt:Arg Placeholder=What, Value={sgt:Localize 'Hi {0}', Carol, Domain=AvNest}}, Domain=AvNest}}" />
+      <TextBlock Text="{Binding Source={sgt:Localize 'In {0}', Value={sgt:Localize 'Hi {0}', Carol, Domain=AvNest}, Domain=AvNest}}" />
+    </StackPanel>
+    <StackPanel Name="SourceNamedConstants">
+      <TextBlock Text="{Binding Source={sgt:Localize 'In {0}', {sgt:Localize 'Hi {0}', Argument0=Carol, Domain=AvNest}, Domain=AvNest}}" />
+      <TextBlock Text="{Binding Source={sgt:Localize 'In {0}', Argument0={sgt:Localize 'Hi {0}', Argument0=Carol, Domain=AvNest}, Domain=AvNest}}" />
+      <TextBlock Text="{Binding Source={sgt:Localize 'In {What}', {sgt:Arg What, {sgt:Localize 'Hi {0}', Argument0=Carol, Domain=AvNest}}, Domain=AvNest}}" />
+      <TextBlock Text="{Binding Source={sgt:Localize 'In {What}', Argument0={sgt:Arg Placeholder=What, Value={sgt:Localize 'Hi {0}', Argument0=Carol, Domain=AvNest}}, Domain=AvNest}}" />
+      <TextBlock Text="{Binding Source={sgt:Localize 'In {0}', Value={sgt:Localize 'Hi {0}', Argument0=Carol, Domain=AvNest}, Domain=AvNest}}" />
+    </StackPanel>
+    <StackPanel Name="SourcePlurals">
+      <TextBlock Text="{Binding Source={sgt:Localize 'In {0}', {sgt:Plural '{}{0} file', '{}{0} files', Count=2, Domain=AvNest}, Domain=AvNest}}" />
+      <TextBlock Text="{Binding Source={sgt:Localize 'In {0}', Argument0={sgt:Plural '{}{0} file', '{}{0} files', Count=2, Domain=AvNest}, Domain=AvNest}}" />
+      <TextBlock Text="{Binding Source={sgt:Localize 'In {What}', {sgt:Arg What, {sgt:Plural '{}{0} file', '{}{0} files', Count=2, Domain=AvNest}}, Domain=AvNest}}" />
+      <TextBlock Text="{Binding Source={sgt:Localize 'In {What}', Argument0={sgt:Arg Placeholder=What, Value={sgt:Plural '{}{0} file', '{}{0} files', Count=2, Domain=AvNest}}, Domain=AvNest}}" />
+      <TextBlock Text="{Binding Source={sgt:Localize 'In {0}', Value={sgt:Plural '{}{0} file', '{}{0} files', Count=2, Domain=AvNest}, Domain=AvNest}}" />
+    </StackPanel>
+    <StackPanel Name="SourceDeep">
+      <TextBlock Text="{Binding Source={sgt:Localize 'In {0}', {sgt:Localize 'Hi {0}', Argument0={sgt:Plural '{}{0} file', '{}{0} files', Count=2, Domain=AvNest}, Domain=AvNest}, Domain=AvNest}}" />
+      <TextBlock Text="{Binding Source={sgt:Localize 'In {0}', Argument0={sgt:Localize 'Hi {0}', Argument0={sgt:Plural '{}{0} file', '{}{0} files', Count=2, Domain=AvNest}, Domain=AvNest}, Domain=AvNest}}" />
+      <TextBlock Text="{Binding Source={sgt:Localize 'In {What}', {sgt:Arg What, {sgt:Localize 'Hi {0}', Argument0={sgt:Plural '{}{0} file', '{}{0} files', Count=2, Domain=AvNest}, Domain=AvNest}}, Domain=AvNest}}" />
+      <TextBlock Text="{Binding Source={sgt:Localize 'In {What}', Argument0={sgt:Arg Placeholder=What, Value={sgt:Localize 'Hi {0}', Argument0={sgt:Plural '{}{0} file', '{}{0} files', Count=2, Domain=AvNest}, Domain=AvNest}}, Domain=AvNest}}" />
+      <TextBlock Text="{Binding Source={sgt:Localize 'In {0}', Value={sgt:Localize 'Hi {0}', Argument0={sgt:Plural '{}{0} file', '{}{0} files', Count=2, Domain=AvNest}, Domain=AvNest}, Domain=AvNest}}" />
+    </StackPanel>
+    <StackPanel Name="SourceBound">
+      <TextBlock Text="{Binding Source={sgt:Localize 'In {0}', {sgt:Localize 'Hi {0}', {Binding UserName}, Domain=AvNest}, Domain=AvNest}}" />
+      <TextBlock Text="{Binding Source={sgt:Localize 'In {0}', Argument0={sgt:Localize 'Hi {0}', {Binding UserName}, Domain=AvNest}, Domain=AvNest}}" />
+      <TextBlock Text="{Binding Source={sgt:Localize 'In {What}', {sgt:Arg What, {sgt:Localize 'Hi {0}', {Binding UserName}, Domain=AvNest}}, Domain=AvNest}}" />
+      <TextBlock Text="{Binding Source={sgt:Localize 'In {What}', Argument0={sgt:Arg Placeholder=What, Value={sgt:Localize 'Hi {0}', {Binding UserName}, Domain=AvNest}}, Domain=AvNest}}" />
+    </StackPanel>
+    <StackPanel Name="Captions">
+      <local:PlainCard Caption="{sgt:Localize 'In {0}', {sgt:Localize 'Hi {0}', Carol, Domain=AvNest}, Domain=AvNest}" />
+      <local:PlainCard Caption="{sgt:Localize 'In {0}', Argument0={sgt:Localize 'Hi {0}', Carol, Domain=AvNest}, Domain=AvNest}" />
+      <local:PlainCard Caption="{sgt:Localize 'In {What}', {sgt:Arg What, {sgt:Localize 'Hi {0}', Carol, Domain=AvNest}}, Domain=AvNest}" />
+      <local:PlainCard Caption="{sgt:Localize 'In {What}', Argument0={sgt:Arg Placeholder=What, Value={sgt:Localize 'Hi {0}', Carol, Domain=AvNest}}, Domain=AvNest}" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

@@ -14,7 +14,7 @@ using Sundew.GetText.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// Plural forms come from the catalog's Plural-Forms header, evaluated unsigned (decision 21), and the count can change (plan: plural).
+/// Plural forms come from the catalog's Plural-Forms header, evaluated unsigned, and the count can change.
 /// </summary>
 [NotInParallel("CatalogRefresh")]
 public class PluralTest
@@ -27,14 +27,14 @@ public class PluralTest
     [Arguments(21L, "{0} файл")]
     [Arguments(22L, "{0} файла")]
     [Arguments(101L, "{0} файл")]
-    [Arguments(-22L, "{0} файла")] // Decision 21: evaluated as the unsigned value 2^64 - 22, which ends in 94, so form 1.
+    [Arguments(-22L, "{0} файла")] // Evaluated as the unsigned value 2^64 - 22, which ends in 94, so form 1.
     public void LN_When_Russian_Then_TheHeaderFormulaChoosesTheForm(long count, string expectedForm)
     {
         LocalizationManager.Current.Culture = Cultures.Russian;
 
         var files = LN($"{count} file", $"{count} files", count);
 
-        files.Value.Should().Be(string.Format(Cultures.Russian, expectedForm, count));
+        files.Text.Should().Be(string.Format(Cultures.Russian, expectedForm, count));
     }
 
     [Test]
@@ -43,7 +43,7 @@ public class PluralTest
         LocalizationManager.Current.Culture = Cultures.Russian;
         var count = 22;
 
-        LNC("Disk", $"{count} file", $"{count} files", count).Value.Should().Be("22 файла на диске");
+        LNC("Disk", $"{count} file", $"{count} files", count).Text.Should().Be("22 файла на диске");
     }
 
     [Test]
@@ -53,14 +53,14 @@ public class PluralTest
         var files = LN("{0} file", "{0} files", 1);
         var changes = new List<string?>();
         files.PropertyChanged += (_, e) => changes.Add(e.PropertyName);
-        files.Value.Should().Be("1 fil");
+        files.Text.Should().Be("1 fil");
         files.Arguments.Should().Equal(1L);
 
         files.Count = 5;
 
-        files.Value.Should().Be("5 filer");
+        files.Text.Should().Be("5 filer");
         files.Arguments.Should().Equal(5L);
-        changes.Should().Equal(nameof(LocalizedPlural.Count), nameof(LocalizedPlural.Value));
+        changes.Should().Equal(nameof(LocalizedPlural.Count), nameof(LocalizedPlural.Text));
     }
 
     [Test]
@@ -70,18 +70,18 @@ public class PluralTest
         var name = "Kim";
         var count = 1;
         var files = LN($"{name} has one file", $"{name} has {count} files", count);
-        files.Value.Should().Be("Kim har én fil");
+        files.Text.Should().Be("Kim har én fil");
 
         files.Count = 3;
 
-        files.Value.Should().Be("Kim har 3 filer");
+        files.Text.Should().Be("Kim har 3 filer");
         files.Arguments.Should().Equal("Kim", 3);
     }
 
     [Test]
     public void Count_When_TwoHolesHaveTheSameValue_Then_OnlyTheHoleWrittenLikeTheCountIsReplaced()
     {
-        // Review wf8 and decision 3: with done == total the count's hole could not be told apart by value; it is found by how it is written.
+        // With done == total the count's hole cannot be told apart by value; it is found by how it is written.
         LocalizationManager.Current.Culture = Cultures.Danish;
         var done = 5;
         var total = 5;
@@ -91,7 +91,7 @@ public class PluralTest
 
         files.Count.Should().Be(1);
         files.Arguments.Should().Equal(5, 1);
-        files.Value.Should().Be("5 of 1 file");
+        files.Text.Should().Be("5 of 1 file");
     }
 
     [Test]
@@ -105,7 +105,7 @@ public class PluralTest
         files.Count = 7;
 
         files.Arguments.Should().Equal(2, 7);
-        files.Value.Should().Be("2 of 7 files");
+        files.Text.Should().Be("2 of 7 files");
     }
 
     [Test]
@@ -128,7 +128,7 @@ public class PluralTest
     {
         LocalizationManager.Current.Culture = Cultures.Danish;
 
-        LN("One file", $"{count} files", count).Value.Should().Be(expected);
+        LN("One file", $"{count} files", count).Text.Should().Be(expected);
     }
 
     [Test]
@@ -139,7 +139,7 @@ public class PluralTest
         LocalizationManager.Current.Culture = Cultures.Danish;
         var name = "Kim";
 
-        LN($"{name} has one file", $"{name} has {count} files", count).Value.Should().Be(expected);
+        LN($"{name} has one file", $"{name} has {count} files", count).Text.Should().Be(expected);
     }
 
     [Test]
@@ -150,7 +150,7 @@ public class PluralTest
     {
         LocalizationManager.Current.Culture = Cultures.French;
 
-        LN($"{count} file", $"{count} files", count).Value.Should().Be(expected);
+        LN($"{count} file", $"{count} files", count).Text.Should().Be(expected);
     }
 
     [Test]
@@ -159,11 +159,11 @@ public class PluralTest
         LocalizationManager.Current.Culture = Cultures.Danish;
         var count = 0;
         var files = LN($"{count} file", $"{count} files", count);
-        files.Value.Should().Be("0 filer");
+        files.Text.Should().Be("0 filer");
 
         LocalizationManager.Current.Culture = Cultures.French;
 
-        files.Value.Should().Be("0 fichier");
+        files.Text.Should().Be("0 fichier");
     }
 
     [Test]
@@ -177,9 +177,9 @@ public class PluralTest
 
         files.Count = 9;
 
-        files.PluralText.Should().Be("{total} files: {done} of {total}");
+        files.PluralId.Should().Be("{total} files: {done} of {total}");
         files.Arguments.Should().Equal(9, 2);
-        files.Value.Should().Be("9 files: 2 of 9");
+        files.Text.Should().Be("9 files: 2 of 9");
     }
 
     [Test]
@@ -193,7 +193,7 @@ public class PluralTest
 
         files.Arguments.Should().Equal(7);
         files.Arguments[0].Should().BeOfType<int>();
-        files.Value.Should().Be("7 filer");
+        files.Text.Should().Be("7 filer");
     }
 
     [Test]
@@ -221,7 +221,7 @@ public class PluralTest
         files.Count = 7;
 
         files.Arguments.Should().Equal(7);
-        files.Value.Should().Be("7 filer");
+        files.Text.Should().Be("7 filer");
     }
 
     [Test]
@@ -235,7 +235,7 @@ public class PluralTest
         files.Count = 9;
 
         files.Arguments.Should().Equal(1, 9);
-        files.Value.Should().Be("1 of 9 items");
+        files.Text.Should().Be("1 of 9 items");
     }
 
     [Test]
@@ -252,7 +252,7 @@ public class PluralTest
         files.Count = 2;
 
         files.Arguments.Should().Equal(5);
-        files.Value.Should().Be("No hole of this plural is written like its count: 5 files");
+        files.Text.Should().Be("No hole of this plural is written like its count: 5 files");
         trace.Messages.Should().ContainSingle().Which.Should().Contain("'total'").And.Contain("SGT0004");
     }
 
@@ -317,7 +317,7 @@ public class PluralTest
         files.Count = 7;
 
         files.Arguments.Should().Equal(5);
-        files.Value.Should().Be("A plural without a count link: 5 files");
+        files.Text.Should().Be("A plural without a count link: 5 files");
         trace.Messages.Should().BeEmpty();
     }
 

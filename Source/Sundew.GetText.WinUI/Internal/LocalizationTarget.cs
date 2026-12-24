@@ -18,7 +18,8 @@ using Sundew.GetText.Xaml;
 /// <remarks>
 /// The element holds its targets (<see cref="Localizations.TargetsProperty"/>); a target holds its element only weakly, and the manager
 /// reaches a target only through a subscription the target owns. So no strong reference leads from managed code back to the element, and
-/// the element and its targets are collected together.
+/// the element and its targets are collected together. A live text the translation shows (the Value, the Converter's result or an
+/// argument) is followed: the target holds it, and it reaches the target only weakly (<see cref="LiveTextFollower"/>).
 /// </remarks>
 internal sealed class LocalizationTarget : IElementTarget
 {
@@ -28,6 +29,9 @@ internal sealed class LocalizationTarget : IElementTarget
     private readonly LocalizationManager manager;
     private readonly string? file;
     private LiveSubscription? subscription;
+    private LiveTextFollower? follower;
+    private Action? refreshIfLiveTextChanged;
+    private Action? recheckLiveText;
     private string? written;
 
     /// <summary>
@@ -72,6 +76,10 @@ internal sealed class LocalizationTarget : IElementTarget
     {
         this.subscription?.Unsubscribe();
         this.subscription = null;
+
+        // A released setter slot target must never write its old text again.
+        this.follower?.Clear();
+        this.follower = null;
     }
 
     /// <summary>
@@ -83,7 +91,10 @@ internal sealed class LocalizationTarget : IElementTarget
     {
         var input = Localizations.ReadInput(element);
         var entry = this.file is null ? null : ArgumentNames.Table.Find(this.file, this.request.Context, this.request.Text, this.request.PluralText, input.ElementName);
-        return this.request.Translate(this.manager, input, entry);
+        var shown = new LiveTextCollector(this.manager);
+        var translation = this.request.Translate(this.manager, input, entry, shown);
+        this.Follow(shown);
+        return translation;
     }
 
     /// <summary>
@@ -164,6 +175,60 @@ internal sealed class LocalizationTarget : IElementTarget
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             Trace.TraceWarning($"Sundew.GetText: setting {this.property.Name} of {target.GetType().Name} to {this.request} threw {exception.GetType().Name}: {exception.Message}");
+        }
+    }
+
+    private void Follow(LiveTextCollector shown)
+    {
+        if (shown.Count == 0)
+        {
+            this.follower?.Clear();
+            return;
+        }
+
+        if (this.subscription is null)
+        {
+            // Detached: nothing refreshes the target any more.
+            return;
+        }
+
+        this.follower ??= new LiveTextFollower(this.OnLiveTextChanged);
+        this.follower.Follow(shown);
+    }
+
+    private void OnLiveTextChanged()
+    {
+        // Any thread: the change is applied on the UI thread the target was attached on.
+        this.subscription?.Run(this.refreshIfLiveTextChanged ??= this.RefreshIfLiveTextChanged);
+    }
+
+    private void RefreshIfLiveTextChanged()
+    {
+        // The second notice of a language change the target has already shown finds the same texts. A notice that comes before the
+        // target's own language change (a live text of the same manager is refreshed first) waits for it, so the target usually translates
+        // once. A change of a live text's values waits too while that language change is still queued.
+        var current = this.follower;
+        if (current?.HasChanged() != true)
+        {
+            return;
+        }
+
+        if (current.IsLanguageChangePending)
+        {
+            this.subscription?.RunLater(this.recheckLiveText ??= this.RecheckLiveText);
+            return;
+        }
+
+        this.Refresh();
+    }
+
+    private void RecheckLiveText()
+    {
+        // Usually after the target's own language change: it shows the current texts, unless that change did not reach it. If this runs
+        // first, the target is refreshed now, and its language change refreshes it again.
+        if (this.follower?.HasChanged() == true)
+        {
+            this.Refresh();
         }
     }
 }

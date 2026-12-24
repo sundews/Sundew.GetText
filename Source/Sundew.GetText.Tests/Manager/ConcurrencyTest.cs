@@ -17,7 +17,7 @@ using Sundew.GetText.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// Texts created and read while the language changes end on the last language (design 5.4: every handler recomputes from the newest state).
+/// Texts created and read while the language changes end on the last language (every handler recomputes from the newest state).
 /// </summary>
 [NotInParallel("CatalogRefresh")]
 public class ConcurrencyTest
@@ -43,17 +43,17 @@ public class ConcurrencyTest
                 if (created.Count == TextsPerReader)
                 {
                     // Bounded, so a slow switcher cannot make the readers fill the memory; keep reading meanwhile.
-                    _ = created[i % TextsPerReader].Value;
+                    _ = created[i % TextsPerReader].Text;
                     continue;
                 }
 
                 var text = manager.Text(Texts.Domain, "Open");
                 if (i % 2 == 0)
                 {
-                    text.PropertyChanged += (_, _) => lastNotified[text] = text.Value;
+                    text.PropertyChanged += (_, _) => lastNotified[text] = text.Text;
                 }
 
-                _ = text.Value;
+                _ = text.Text;
                 created.Add(text);
                 texts.Add(text);
             }
@@ -73,7 +73,7 @@ public class ConcurrencyTest
         var last = manager.Culture;
         last.Should().BeSameAs(cultures[Switches % cultures.Length]);
         var expected = manager.GetString(Texts.Domain, "Open");
-        texts.Should().OnlyContain(x => x.Value == expected);
+        texts.Should().OnlyContain(x => x.Text == expected);
         lastNotified.Values.Should().OnlyContain(x => x == expected);
     }
 }

@@ -18,7 +18,7 @@ using Sundew.GetText.Generator.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// When the generator emits CallerArgumentExpressionAttribute, which the plurals of the generated Texts use (decision 3), and that the compiler
+/// When the generator emits CallerArgumentExpressionAttribute, which the plurals of the generated Texts use, and that the compiler
 /// then fills in the count's text.
 /// </summary>
 public class CallerArgumentExpressionPolyfillTest

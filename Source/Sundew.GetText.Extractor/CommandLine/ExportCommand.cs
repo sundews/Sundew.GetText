@@ -15,11 +15,12 @@ using System.Linq;
 using System.Threading.Tasks;
 using Sundew.GetText.Extractor.Delta;
 using Sundew.GetText.Extractor.Inputs;
+using Sundew.GetText.Extractor.Languages;
 using Sundew.GetText.Extractor.Po;
 
 /// <summary>
-/// Runs <c>sgx export</c> (spec 9.1): per .po, the untranslated and fuzzy entries into <c>&lt;name&gt;.delta.po</c> and the manifest
-/// <c>&lt;name&gt;.delta.json</c>, next to the .po or in <c>--output</c> (UNCONFIRMED U10). A .po with nothing to translate writes no delta
+/// Runs <c>sgx export</c>: per .po, the untranslated and fuzzy entries into <c>&lt;name&gt;.delta.po</c> and the manifest
+/// <c>&lt;name&gt;.delta.json</c>, next to the .po or in <c>--output</c>. A .po with nothing to translate writes no delta
 /// and deletes an old delta of that name, so a stale delta is never sent to a translator.
 /// </summary>
 internal static class ExportCommand
@@ -47,7 +48,7 @@ internal static class ExportCommand
 
             var file = InputFiles.Read(po);
             var language = file.HeaderFields.Get("Language") ?? DeltaPaths.GetName(po);
-            if (verb.Languages.Count > 0 && !verb.Languages.Any(x => string.Equals(x, language, StringComparison.OrdinalIgnoreCase)))
+            if (verb.Languages.Count > 0 && !verb.Languages.Any(x => IsLanguage(x, language)))
             {
                 continue;
             }
@@ -117,5 +118,12 @@ internal static class ExportCommand
         }
 
         return Task.FromResult(exitCode);
+    }
+
+    private static bool IsLanguage(string value, string language)
+    {
+        // The header has gettext's spelling, pt_BR or zh_CN; the .NET name of the language, pt-BR or zh-Hans, is accepted too.
+        return string.Equals(value, language, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(LanguageName.GetGettextName(value), language.Replace('-', '_'), StringComparison.OrdinalIgnoreCase);
     }
 }

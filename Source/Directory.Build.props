@@ -26,8 +26,12 @@
     <NeutralLanguage>en</NeutralLanguage>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <PackageReadmeFile>docs/README.md</PackageReadmeFile>
-    <PackageReleaseNotes>
-    </PackageReleaseNotes>
+    <!-- One text for every package: they are released together, and this is the first release of each. -->
+    <PackageReleaseNotes>First release of Sundew.GetText, a fork of GetText.NET (based on NGettext).
+- Sundew.GetText: GNU gettext catalogs for .NET with translations that follow a language change (L, LC, LN, LNC and LocalizationManager), interpolated texts whose placeholders keep their names in the msgid, enum texts, the available languages for a language menu, a source generator and analyzer, and a build step that compiles .po files with msgfmt and embeds them. For translators, a build can embed the .po files instead, and the running application then shows each saved change.
+- Sundew.GetText.Avalonia, Sundew.GetText.Wpf and Sundew.GetText.WinUI: the markup extensions {sgt:Localize} and {sgt:Plural}, which follow a language change and their bound values.
+- Sundew.GetText.Extractor: the sgx tool, which extracts the texts of C# and XAML into .pot templates, starts new languages (sgx add) and keeps the .po files in step with GNU gettext.
+Coming from GetText.NET: the package and namespaces are Sundew.GetText, interpolated texts are taken as LocalizeFormat instead of FormattableString, the lowest target is .NET Standard 2.1, and projects build with the .NET 11 SDK and C# 10 or later. See the README.</PackageReleaseNotes>
     <Configurations>Debug;Release;Debug-Publish;Release-Publish;Release-Stable</Configurations>
   </PropertyGroup>
   <PropertyGroup Condition="'$(ContinuousIntegrationBuild)' == 'true'">

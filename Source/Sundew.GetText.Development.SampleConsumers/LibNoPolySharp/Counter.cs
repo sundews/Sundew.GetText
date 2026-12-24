@@ -11,6 +11,6 @@ using Sundew.GetText;
 
 public static class Counter
 {
-    // Decision 3: the hole written like the count follows Count; the compiler fills in the count's text through the generated attribute.
+    // The hole written like the count follows Count; the compiler fills in the count's text through the generated attribute.
     public static LocalizedPlural Files(int done, int total) => LN($"{done} of {total} file", $"{done} of {total} files", total);
 }

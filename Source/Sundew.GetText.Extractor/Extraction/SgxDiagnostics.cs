@@ -80,6 +80,12 @@ internal static class SgxDiagnostics
     /// <summary>An alias call read by name alone: the alias has no declaration in the project, the call fits none, or its receiver is not the declaring type.</summary>
     public const string AliasByName = "SGX0022";
 
+    /// <summary>A project MSBuild could not evaluate, so its .csproj is read alone.</summary>
+    public const string NotEvaluated = "SGX0023";
+
+    /// <summary>A library's markup extension whose XML namespace maps the extensions of several input projects.</summary>
+    public const string AmbiguousLibrary = "SGX0024";
+
     private static readonly Dictionary<string, SgxDiagnosticLevel> Levels = new Dictionary<string, SgxDiagnosticLevel>
     {
         [NotConstant] = SgxDiagnosticLevel.Warning,
@@ -104,6 +110,8 @@ internal static class SgxDiagnostics
         [NullTextBraces] = SgxDiagnosticLevel.Warning,
         [InvalidAlias] = SgxDiagnosticLevel.Warning,
         [AliasByName] = SgxDiagnosticLevel.Info,
+        [NotEvaluated] = SgxDiagnosticLevel.Warning,
+        [AmbiguousLibrary] = SgxDiagnosticLevel.Warning,
     };
 
     /// <summary>

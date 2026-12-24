@@ -17,10 +17,10 @@ using Sundew.GetText.Extractor.Delta;
 using Sundew.GetText.Extractor.Po;
 
 /// <summary>
-/// Runs <c>sgx import</c> (spec 9.2): every delta and target is read first; the deltas are applied in the order given, in memory; then
+/// Runs <c>sgx import</c>: every delta and target is read first; the deltas are applied in the order given, in memory; then
 /// each target is written once, with sgx's PO writer (msgmerge's layout, so the next <c>sgx update</c> changes nothing), and only when its
-/// bytes change. Rejected entries go to <c>&lt;name&gt;.delta.rej.po</c>, which is deleted when a later import of the delta has none
-/// (UNCONFIRMED U42).
+/// bytes change. Rejected entries go to <c>&lt;name&gt;.delta.rej.po</c>, which is deleted when a later import of the delta has
+/// none.
 /// </summary>
 internal static class ImportCommand
 {

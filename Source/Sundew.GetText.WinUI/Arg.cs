@@ -14,14 +14,14 @@ using Sundew.GetText.Internal;
 /// <summary>
 /// A named argument in element form, the escape hatch for a value whose binding path gives no clear name and for XAML the generator does
 /// not see (XamlReader.Load, a library built without the generator):
-/// <c>&lt;sgt:Localizations.Arguments&gt;&lt;sgt:Arg Name="Done" Value="{x:Bind ViewModel.Done, Mode=OneWay}"/&gt;&lt;/sgt:Localizations.Arguments&gt;</c>.
+/// <c>&lt;sgt:Localizations.Arguments&gt;&lt;sgt:Arg Placeholder="Done" Value="{x:Bind ViewModel.Done, Mode=OneWay}"/&gt;&lt;/sgt:Localizations.Arguments&gt;</c>.
 /// </summary>
 /// <remarks>A dependency object, so <c>{x:Bind}</c> and <c>{Binding}</c> can target <see cref="Value"/>; it learns its element when it is added to the element's <see cref="ArgCollection"/>.</remarks>
 public sealed partial class Arg : DependencyObject
 {
-    /// <summary>Identifies the <see cref="Name"/> dependency property.</summary>
-    public static readonly DependencyProperty NameProperty = DependencyProperty.Register(
-        nameof(Name),
+    /// <summary>Identifies the <see cref="Placeholder"/> dependency property.</summary>
+    public static readonly DependencyProperty PlaceholderProperty = DependencyProperty.Register(
+        nameof(Placeholder),
         typeof(string),
         typeof(Arg),
         new PropertyMetadata(null, OnChanged));
@@ -36,12 +36,16 @@ public sealed partial class Arg : DependencyObject
     private WeakReference<DependencyObject>? owner;
 
     /// <summary>
-    /// Gets or sets the argument's name, as written in the text (<c>{Done}</c> is <c>Done</c>; names match case-sensitively).
+    /// Gets or sets the name of the placeholder the argument fills, as written in the text (<c>{Done}</c> is <c>Done</c>; names match case-sensitively).
     /// </summary>
-    public string? Name
+    /// <remarks>
+    /// It is not called Name, because XAML Hot Reload takes a Name for an x:Name, and then stops for a file in which two arguments, or an
+    /// argument and an element, have the same one.
+    /// </remarks>
+    public string? Placeholder
     {
-        get => (string?)this.GetValue(NameProperty);
-        set => this.SetValue(NameProperty, value);
+        get => (string?)this.GetValue(PlaceholderProperty);
+        set => this.SetValue(PlaceholderProperty, value);
     }
 
     /// <summary>

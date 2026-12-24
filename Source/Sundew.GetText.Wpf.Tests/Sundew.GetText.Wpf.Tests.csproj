@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <Compile Include="..\Sundew.GetText.Tests\Infrastructure\DictionaryCatalogSource.cs" Link="Infrastructure\DictionaryCatalogSource.cs" />
+    <Compile Include="..\Sundew.GetText.Tests\Infrastructure\LanguageMenu.cs" Link="Infrastructure\LanguageMenu.cs" />
     <Compile Include="..\Sundew.GetText.Tests\Infrastructure\TraceRecorder.cs" Link="Infrastructure\TraceRecorder.cs" />
   </ItemGroup>
 

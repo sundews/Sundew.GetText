@@ -16,8 +16,8 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
 /// <summary>
-/// Runs msgmerge and msgfmt the one way sgx ever runs them (7.2): in a fresh temporary folder with the inputs copied in as <c>in.po</c> and
-/// <c>in.pot</c> (UNCONFIRMED U31), so paths with spaces or non-ASCII characters never reach the tools, with <c>LC_ALL=C</c> and always the
+/// Runs msgmerge and msgfmt the one way sgx ever runs them: in a fresh temporary folder with the inputs copied in as <c>in.po</c> and
+/// <c>in.pot</c>, so paths with spaces or non-ASCII characters never reach the tools, with <c>LC_ALL=C</c> and always the
 /// same options, so a no-op update is a no-op. The lines the tools print are mapped back to the real file names.
 /// </summary>
 internal sealed class GettextRunner

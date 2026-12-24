@@ -12,17 +12,23 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using Sundew.GetText.Extractor.Extraction;
 using Sundew.GetText.Extractor.Extraction.CSharp;
 
 /// <summary>
-/// Finds the templates and .po files the verbs after <c>extract</c> work on (UNCONFIRMED U7): <c>--pot</c> and <c>--po</c>, .pot and .po
+/// Finds the templates and .po files the verbs after <c>extract</c> work on: <c>--pot</c> and <c>--po</c>, .pot and .po
 /// inputs, and the domain .pot of every project in scope with the .po files next to it (<c>&lt;lang&gt;.po</c> beside it,
 /// <c>&lt;lang&gt;/&lt;Domain&gt;.po</c> and <c>&lt;lang&gt;/LC_MESSAGES/&lt;Domain&gt;.po</c> below it). Deltas and rejects are never catalogs.
 /// </summary>
 internal static class CatalogResolver
 {
-    private const string LcMessages = "LC_MESSAGES";
+    /// <summary>
+    /// The folder of the message catalogs in a language's folder, as gettext lays them out.
+    /// </summary>
+    public const string LcMessages = "LC_MESSAGES";
+
+    private static readonly Regex CultureName = new Regex("^[a-z]{2,3}([-_@][A-Za-z0-9]+)*$", RegexOptions.CultureInvariant);
 
     /// <summary>
     /// Resolves the catalogs of a verb.
@@ -72,6 +78,11 @@ internal static class CatalogResolver
         }
 
         resolved.WriteNotes(verbose, environment);
+        foreach (var diagnostic in resolved.Diagnostics)
+        {
+            environment.Error.WriteLine(diagnostic.ToString());
+        }
+
         foreach (var template in resolved.Templates)
         {
             result.Add(new DomainCatalogs(template, TemplateSource.Input, Distinct(FindPoFiles(template, IsOnlyTemplate(template)), seen)));
@@ -177,6 +188,17 @@ internal static class CatalogResolver
         return name.EndsWith(".po", StringComparison.OrdinalIgnoreCase)
             && !name.EndsWith(".delta.po", StringComparison.OrdinalIgnoreCase)
             && !name.EndsWith(".rej.po", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Determines whether the name of a .po or of its folder looks like a language, such as <c>da</c>, <c>pt_BR</c> or <c>sr@latin</c>, and
+    /// not like a domain, such as <c>App</c>.
+    /// </summary>
+    /// <param name="name">The name, without extension.</param>
+    /// <returns><see langword="true"/> for the name of a language.</returns>
+    public static bool IsCultureName(string name)
+    {
+        return CultureName.IsMatch(name);
     }
 
     /// <summary>

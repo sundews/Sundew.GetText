@@ -15,7 +15,7 @@ using Sundew.GetText.Extractor.Po;
 using TUnit.Core;
 
 /// <summary>
-/// The agreed delta rules (spec 9 and 12.4) on in-memory files: what export holds, the hash, untouched entries, the manifest, a code
+/// The delta rules on in-memory files: what export holds, the hash, untouched entries, the manifest, a code
 /// change since export, machine translation, re-import, the header and the manifest checks.
 /// </summary>
 public class DeltaRulesTest

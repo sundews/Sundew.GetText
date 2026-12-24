@@ -16,7 +16,7 @@ using Sundew.GetText.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
-/// Live translations nobody references are collected, even while they listen to a long-lived manager (plan: collection of unreferenced translations).
+/// Live translations nobody references are collected, even while they listen to a long-lived manager.
 /// </summary>
 /// <remarks>
 /// The tests count notifications, so they must not run alongside tests that register catalogs of looked-up domains, which invalidate
@@ -41,7 +41,7 @@ public class CollectionTest
 
         references.Count(x => x.TryGetTarget(out _)).Should().Be(0);
         invocations.Value.Should().Be(ReferencedCount / 2);
-        referenced.Should().OnlyContain(x => x.Value == "Ouvrir");
+        referenced.Should().OnlyContain(x => x.Text == "Ouvrir");
         GC.KeepAlive(referenced);
     }
 

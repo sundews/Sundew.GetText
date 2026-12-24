@@ -13,6 +13,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using Sundew.Base.Notifications;
@@ -37,8 +38,11 @@ using Sundew.GetText.Internal;
 /// </remarks>
 public sealed class LocalizationManager : INotifyPropertyChanged
 {
+    private const int UnknownMode = -1;
     private static readonly AsyncLocal<Scope?> Ambient = new AsyncLocal<Scope?>();
     private static readonly PropertyChangedEventArgs CultureChangedEventArgs = new PropertyChangedEventArgs(nameof(Culture));
+    private static readonly PropertyChangedEventArgs CatalogModeChangedEventArgs = new PropertyChangedEventArgs(nameof(CatalogMode));
+    private static readonly PropertyChangedEventArgs AvailableCulturesChangedEventArgs = new PropertyChangedEventArgs(nameof(AvailableCultures));
     private static LocalizationManager? defaultManager;
     private readonly object gate = new object();
     private readonly DelegateEvent<LocalizationInvalidated> liveValues = new DelegateEvent<LocalizationInvalidated>();
@@ -48,6 +52,10 @@ public sealed class LocalizationManager : INotifyPropertyChanged
     private readonly IsolatedNotify<LanguageChanged> isolatedLanguageChanged;
     private readonly Dictionary<string, ICatalogSource>? catalogOverrides;
     private readonly ConcurrentDictionary<(string Domain, string CultureName), CatalogSet>? overrideCatalogs;
+    private readonly ConcurrentDictionary<string, IReadOnlyCollection<string>>? overrideCultureNames;
+    private readonly CatalogProperty<CatalogMode> catalogMode;
+    private readonly CatalogProperty<IReadOnlyList<CultureInfo>> availableCultures;
+    private int overrideMode = UnknownMode;
     private LanguageState state;
 
     /// <summary>
@@ -64,6 +72,8 @@ public sealed class LocalizationManager : INotifyPropertyChanged
         this.state = new LanguageState(culture, 0);
         this.isolatedLocalizationInvalidated = new IsolatedNotify<LocalizationInvalidated>(this.localizationInvalidated, static x => x.Errors, nameof(this.LocalizationInvalidated));
         this.isolatedLanguageChanged = new IsolatedNotify<LanguageChanged>(this.languageChanged, static x => x.Errors, nameof(this.LanguageChanged));
+        this.catalogMode = new CatalogProperty<CatalogMode>(this.ComputeCatalogMode, static (left, right) => left == right);
+        this.availableCultures = new CatalogProperty<IReadOnlyList<CultureInfo>>(this.ComputeAvailableCultures, static (left, right) => left.SequenceEqual(right));
         CatalogRegistry.AddManager(this);
     }
 
@@ -71,6 +81,9 @@ public sealed class LocalizationManager : INotifyPropertyChanged
     /// Initializes a new instance of the <see cref="LocalizationManager"/> class whose catalogs of the specified domains come only from the
     /// specified sources instead of the shared registrations, for tests and previews. Other domains use the shared registrations.
     /// </summary>
+    /// <remarks>
+    /// Each catalog is loaded once per manager: unlike a registered source, an override does not follow changes of .po files.
+    /// </remarks>
     /// <param name="culture">The initial culture.</param>
     /// <param name="catalogOverrides">The sources per domain.</param>
     public LocalizationManager(CultureInfo culture, IReadOnlyDictionary<string, ICatalogSource> catalogOverrides)
@@ -88,17 +101,70 @@ public sealed class LocalizationManager : INotifyPropertyChanged
         }
 
         this.overrideCatalogs = new ConcurrentDictionary<(string Domain, string CultureName), CatalogSet>();
+        this.overrideCultureNames = new ConcurrentDictionary<string, IReadOnlyCollection<string>>(StringComparer.Ordinal);
     }
 
     /// <summary>
-    /// Occurs when <see cref="Culture"/> changes, on the thread that set it.
+    /// Occurs when <see cref="Culture"/>, <see cref="CatalogMode"/> or <see cref="AvailableCultures"/> changes.
     /// </summary>
     /// <remarks>
-    /// An ordinary strong event, raised for culture changes only: catalogs registered late raise <see cref="LocalizationInvalidated"/> but
-    /// not this event, so code that refreshes texts should listen to <see cref="LocalizationInvalidated"/>. Code that subscribes to a
+    /// <para>
+    /// For <see cref="Culture"/> it is raised on the thread that set it. For the other two it is raised on the thread that registered or removed
+    /// catalogs, or on a thread of the thread pool when the reason was a .po file that the application follows or an assembly that is unloading,
+    /// once the property has been read from this manager: whoever has not read it has nothing that is out of date.
+    /// </para>
+    /// <para>
+    /// A subscriber that throws does not stop the others. For a culture change the <see cref="Culture"/> setter rethrows afterwards; for the other
+    /// two the exception is only traced, because registrations run in module initializers.
+    /// </para>
+    /// <para>
+    /// An ordinary strong event. Catalogs registered late raise <see cref="LocalizationInvalidated"/>, but not this event for
+    /// <see cref="Culture"/>, so code that refreshes texts should listen to <see cref="LocalizationInvalidated"/>. Code that subscribes to a
     /// long-lived manager with <c>+=</c> must unsubscribe again, or use <see cref="LanguageChanged"/>, which does not keep its subscribers alive.
+    /// </para>
     /// </remarks>
     public event PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary>
+    /// Occurs when a catalog source throws while it loads a catalog, for the shared registrations and for the catalog overrides of every
+    /// manager. The sender is <see langword="null"/>.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// An ordinary static event: it keeps its subscribers alive for as long as the process runs. A subscriber that should not live that long
+    /// unsubscribes with <c>-=</c> and the same delegate, so it subscribes with a method or keeps the delegate in a field.
+    /// </para>
+    /// <para>
+    /// The failure is also traced, and the lookup carries on without the catalog: a broken translation never breaks the application.
+    /// </para>
+    /// <para>
+    /// Raised on the thread whose lookup loaded the catalog (the first lookup of the domain in that culture), after the failed result is
+    /// cached, so a subscriber may translate. When a live translation loaded it, the event is raised after the translation computed its text
+    /// and released its lock, so a subscriber may also wait for another thread or change the culture: a translation read by that change is
+    /// computed again. A subscriber that throws does not stop the others; its exception is traced and not rethrown.
+    /// </para>
+    /// <para>
+    /// The lookup does not wait for an <c>async</c> handler. As with any .NET event, such a handler must catch its own exceptions: one
+    /// thrown after its first await is rethrown on its synchronization context or the thread pool, where it can end the process.
+    /// </para>
+    /// <para>
+    /// Raised once per failed load. The result is cached per domain and culture name, so a failing source is asked again only after the
+    /// registrations of its domain change. Two threads that load the same catalog for the first time at the same moment may both report it.
+    /// </para>
+    /// <para>
+    /// Where an <see cref="EmbeddedCatalogSource"/> follows the .po files of the project (<see cref="CatalogMode.LivePo"/>), a file that is saved
+    /// with an error is reported too, once and on a thread of the thread pool; the texts it had before stay until it is saved without the error.
+    /// </para>
+    /// <para>
+    /// A source that throws while <see cref="AvailableCultures"/> or <see cref="GetAvailableCultures"/> asks it for its cultures is reported in the
+    /// same way, with an empty <see cref="Sundew.GetText.CatalogLoadFailed.CultureName"/>.
+    /// </para>
+    /// </remarks>
+    public static event EventHandler<CatalogLoadFailed>? CatalogLoadFailed
+    {
+        add => CatalogRegistry.LoadFailed += value;
+        remove => CatalogRegistry.LoadFailed -= value;
+    }
 
     /// <summary>
     /// Gets the process-wide manager, created on first use with <see cref="CultureInfo.CurrentUICulture"/>.
@@ -194,19 +260,70 @@ public sealed class LocalizationManager : INotifyPropertyChanged
 
             if (this.State.Version == version)
             {
-                try
-                {
-                    this.PropertyChanged?.Invoke(this, CultureChangedEventArgs);
-                }
-                catch (Exception exception)
-                {
-                    errors.Add(exception);
-                }
+                this.RaisePropertyChanged(CultureChangedEventArgs, errors);
             }
 
             errors.ThrowIfAny();
         }
     }
+
+    /// <summary>
+    /// Gets how the catalogs of the application are used, so that an application can show that it runs on .po files: compiled as in a normal build,
+    /// or from .po files, which a build for translators embeds and follows.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// It answers for the application as a whole: the highest value among the registered catalogs of every domain, whichever assembly
+    /// registered them, and the catalog overrides of this manager.
+    /// </para>
+    /// <para>
+    /// An <see cref="EmbeddedCatalogSource"/> counts as <see cref="Sundew.GetText.CatalogMode.LivePo"/> while its assembly says where its .po files
+    /// lie, they are on this machine and the source is registered, and as <see cref="Sundew.GetText.CatalogMode.Po"/> when the files are not there or are
+    /// not followed. A <see cref="FolderCatalogSource"/> counts as <see cref="Sundew.GetText.CatalogMode.Po"/> when it has a .po file for the domain. Any
+    /// other source counts as <see cref="Sundew.GetText.CatalogMode.Compiled"/>, because it cannot tell.
+    /// </para>
+    /// <para>
+    /// Only names of resources and files are read, on the first read and after registrations changed: no catalog is loaded and no file is watched
+    /// for the answer. Whether files can be followed shows when the first of them is watched, at the first lookup; if they cannot, the property
+    /// changes to <see cref="Sundew.GetText.CatalogMode.Po"/>.
+    /// </para>
+    /// <para>
+    /// <see cref="PropertyChanged"/> is raised when a registration, or its removal, changes the value. Catalogs of the assemblies that the application
+    /// references are registered when the application starts, so the value is right before the first text is translated.
+    /// </para>
+    /// </remarks>
+    public CatalogMode CatalogMode => this.catalogMode.Get();
+
+    /// <summary>
+    /// Gets the cultures the application can be switched to, sorted by name, for a language menu: those with a catalog in any domain, and the
+    /// language the msgids are written in.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A culture is listed when setting <see cref="Culture"/> to it finds a catalog of its own, one of a library included; use
+    /// <see cref="GetAvailableCultures"/> with the domain of the application when its libraries have more languages than it has. Regions without a
+    /// catalog are not listed: with a catalog for da, the list has da and not da-DK, whose texts are those of da. An empty or barely translated
+    /// catalog counts like any other, because no catalog is loaded for the list. A folder or file whose name is not that of a language that .NET, ISO
+    /// 639-1 or gettext knows is not taken for a culture.
+    /// </para>
+    /// <para>
+    /// The msgids have no catalog. Their language is the neutral language of the assembly that embeds the catalogs of the domain
+    /// (<c>&lt;NeutralLanguage&gt;</c> in the project, which gives the <see cref="System.Resources.NeutralResourcesLanguageAttribute"/>). An assembly
+    /// without it adds nothing: set it, or append the language to the list. It is left out when the list has a culture it falls back to:
+    /// en-US is listed beside en-GB, but not beside en. Libraries add their languages like the application does.
+    /// </para>
+    /// <para>
+    /// For the domains of its catalog overrides, the manager lists the cultures of the override instead of the registered ones.
+    /// </para>
+    /// <para>
+    /// The list cannot be changed and stays the same instance until it has other cultures; then <see cref="PropertyChanged"/> is raised. That is after
+    /// catalogs were registered or removed, and, in an application that follows the .po files it was built from
+    /// (<see cref="Sundew.GetText.CatalogMode.LivePo"/>), after a .po file was added or deleted; reading the property starts to watch their folders. The files of a
+    /// <see cref="FolderCatalogSource"/> are not watched. Under InvariantGlobalization the list is empty unless
+    /// <c>&lt;PredefinedCulturesOnly&gt;false&lt;/PredefinedCulturesOnly&gt;</c> allows the application to create cultures.
+    /// </para>
+    /// </remarks>
+    public IReadOnlyList<CultureInfo> AvailableCultures => this.availableCultures.Get();
 
     /// <summary>
     /// Gets the event raised after the culture changed, after <see cref="LocalizationInvalidated"/>. It does not keep its subscribers alive.
@@ -249,32 +366,6 @@ public sealed class LocalizationManager : INotifyPropertyChanged
     public INotify<LocalizationInvalidated> LocalizationInvalidated => this.isolatedLocalizationInvalidated;
 
     /// <summary>
-    /// Gets the event raised when a catalog source throws while it loads a catalog, for the shared registrations and for the catalog overrides
-    /// of every manager. It does not keep its subscribers alive.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// The failure is also traced, and the lookup carries on without the catalog: a broken translation never breaks the application.
-    /// </para>
-    /// <para>
-    /// Raised on the thread whose lookup loaded the catalog (the first lookup of the domain in that culture), after the failed result is
-    /// cached, so a subscriber may translate. When a live translation loaded it, the event is raised after the translation computed its value
-    /// and released its lock, so a subscriber may also wait for another thread or change the culture: a translation read by that change is
-    /// computed again. A subscriber that throws does not stop the others; its exception is traced and not rethrown.
-    /// </para>
-    /// <para>
-    /// A subscriber that does not complete synchronously is not awaited, so an asynchronous logger cannot block the looking-up thread;
-    /// an exception it throws after its first await is traced.
-    /// </para>
-    /// <para>
-    /// Raised once per failed load. The result is cached per domain and culture name, so a failing source is asked again only after the
-    /// registrations of its domain change. Two threads that load the same catalog for the first time at the same moment may both report it.
-    /// </para>
-    /// </remarks>
-    [CLSCompliant(false)]
-    public static INotify<CatalogLoadFailed> CatalogLoadFailed => CatalogRegistry.LoadFailed;
-
-    /// <summary>
     /// Gets or sets a value indicating whether a culture change also sets <see cref="CultureInfo.CurrentUICulture"/> of the setting thread
     /// and <see cref="CultureInfo.DefaultThreadCurrentUICulture"/>.
     /// </summary>
@@ -297,8 +388,11 @@ public sealed class LocalizationManager : INotifyPropertyChanged
     /// </summary>
     /// <remarks>
     /// When several sources are registered for a domain, the newest is asked first. When the domain has been looked up, every manager
-    /// raises <see cref="LocalizationInvalidated"/> at once, which refreshes its live translations; <see cref="LanguageChanged"/> and
-    /// <see cref="PropertyChanged"/> are not raised, because the language did not change. Disposing the token does the same.
+    /// raises <see cref="LocalizationInvalidated"/> at once, which refreshes its live translations; <see cref="LanguageChanged"/> is not raised,
+    /// because the language did not change, and <see cref="PropertyChanged"/> only for <see cref="CatalogMode"/> and
+    /// <see cref="AvailableCultures"/>, when they changed. Disposing the token does the same, and so does a
+    /// source whose catalogs change: an <see cref="EmbeddedCatalogSource"/> that follows the .po files of the project, when one is saved. That is
+    /// raised on a thread of the thread pool.
     /// </remarks>
     /// <param name="domain">The catalog domain.</param>
     /// <param name="source">The source.</param>
@@ -311,9 +405,11 @@ public sealed class LocalizationManager : INotifyPropertyChanged
     /// <summary>
     /// Gets the domain under which an assembly registered its embedded catalogs.
     /// </summary>
+    /// <remarks>Used by the XAML packages of Sundew.GetText; not meant to be called by hand.</remarks>
     /// <param name="assemblyName">The simple name of the assembly.</param>
     /// <param name="domain">The domain.</param>
     /// <returns><see langword="true"/> if the assembly registered embedded catalogs; otherwise, <see langword="false"/>.</returns>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public static bool TryGetDomain(string assemblyName, [NotNullWhen(true)] out string? domain)
     {
         if (assemblyName is null)
@@ -322,6 +418,35 @@ public sealed class LocalizationManager : INotifyPropertyChanged
         }
 
         return CatalogRegistry.TryGetDomain(assemblyName, out domain);
+    }
+
+    /// <summary>
+    /// Gets the cultures of one domain, by the rules of <see cref="AvailableCultures"/>: for an application whose libraries have more languages than it
+    /// has itself, with <c>Texts.Domain</c>.
+    /// </summary>
+    /// <remarks>
+    /// Each call may return another instance. Call it again when <see cref="PropertyChanged"/> is raised for <see cref="AvailableCultures"/>, which is
+    /// raised when the list of all domains changed and after that property was read. As for the first lookup of a domain, the module initializer
+    /// of the assembly that the domain is named after is run when nothing is registered for the domain yet.
+    /// </remarks>
+    /// <param name="domain">The catalog domain.</param>
+    /// <returns>The cultures, sorted by name; none when nothing is registered for the domain.</returns>
+    public IReadOnlyList<CultureInfo> GetAvailableCultures(string domain)
+    {
+        CheckDomain(domain);
+        var cultures = new CultureListBuilder();
+        var failures = new List<CatalogLoadFailed>();
+        ICatalogSource? source = null;
+        this.catalogOverrides?.TryGetValue(domain, out source);
+        CatalogRegistry.AddCultures(domain, cultures, source is null, failures);
+        if (source != null)
+        {
+            this.AddOverrideCultures(domain, source, cultures, failures);
+        }
+
+        var list = cultures.Build();
+        CatalogRegistry.RaiseLoadFailed(failures);
+        return list;
     }
 
     /// <summary>
@@ -354,7 +479,7 @@ public sealed class LocalizationManager : INotifyPropertyChanged
     /// Translates an interpolated text and formats it with <see cref="Culture"/> when it has arguments.
     /// </summary>
     /// <param name="domain">The catalog domain.</param>
-    /// <param name="text">The interpolated text; its named msgid (<see cref="LocalizeFormat.MsgId"/>) is looked up.</param>
+    /// <param name="text">The interpolated text; its named msgid (<see cref="LocalizeFormat.Id"/>) is looked up.</param>
     /// <returns>The translation.</returns>
     public string GetString(string domain, LocalizeFormat text)
     {
@@ -370,7 +495,7 @@ public sealed class LocalizationManager : INotifyPropertyChanged
     public string GetString(LocalizableText text)
     {
         CheckLocalizable(text);
-        return this.Translate(this.State, text.Domain, text.Context, text.Text);
+        return this.Translate(this.State, text.Domain, text.Context, text.Id);
     }
 
     /// <summary>
@@ -392,7 +517,7 @@ public sealed class LocalizationManager : INotifyPropertyChanged
     /// </summary>
     /// <param name="domain">The catalog domain.</param>
     /// <param name="context">The context (msgctxt).</param>
-    /// <param name="text">The interpolated text; its named msgid (<see cref="LocalizeFormat.MsgId"/>) is looked up.</param>
+    /// <param name="text">The interpolated text; its named msgid (<see cref="LocalizeFormat.Id"/>) is looked up.</param>
     /// <returns>The translation.</returns>
     public string GetParticularString(string domain, string context, LocalizeFormat text)
     {
@@ -530,9 +655,11 @@ public sealed class LocalizationManager : INotifyPropertyChanged
     /// <c>0</c> up to the highest hole number; a msgid without holes, with malformed braces or with a numeric hole that is not at its own
     /// argument index has none.
     /// </summary>
+    /// <remarks>Used by the XAML packages of Sundew.GetText; not meant to be called by hand.</remarks>
     /// <param name="text">The msgid.</param>
     /// <param name="pluralText">The msgid_plural, or <see langword="null"/>.</param>
     /// <returns>The argument names.</returns>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public static IReadOnlyList<string> GetArgumentNames(string text, string? pluralText)
     {
         if (text is null)
@@ -548,7 +675,7 @@ public sealed class LocalizationManager : INotifyPropertyChanged
     /// enum arguments are translated. A translation that cannot be formatted falls back to the format, and nothing throws.
     /// </summary>
     /// <remarks>
-    /// A named msgid (<c>{Done} of {Total} files</c>) takes its arguments in the order of <see cref="GetArgumentNames"/>. Its translations
+    /// A named msgid (<c>{Done} of {Total} files</c>) takes one argument per name, in the order the names first appear. Its translations
     /// may reorder the names; each is converted once per catalog entry, names matched ordinally. The alignment and format written in the
     /// msgid (<c>{Price:N2}</c>) apply to every translation, whose own are dropped, and they are not part of the msgid the catalogs are
     /// searched for (<c>{Price} each</c> for <c>{Price:N2} each</c>), as in C#. A translation with an unknown name or broken braces
@@ -574,8 +701,8 @@ public sealed class LocalizationManager : INotifyPropertyChanged
     /// Translates a plural known only at run time and formats it with run-time arguments, or <c>[count]</c> when there are none.
     /// </summary>
     /// <remarks>
-    /// Named msgids work as in <see cref="GetFormattedString"/>; the arguments follow <see cref="GetArgumentNames"/>, the names of
-    /// <paramref name="pluralText"/> first.
+    /// Named msgids work as in <see cref="GetFormattedString"/>; the arguments follow the names of <paramref name="pluralText"/> first, then
+    /// those only <paramref name="text"/> has.
     /// </remarks>
     /// <param name="domain">The catalog domain.</param>
     /// <param name="context">The context (msgctxt), or <see langword="null"/>.</param>
@@ -611,7 +738,7 @@ public sealed class LocalizationManager : INotifyPropertyChanged
     /// Gets a live translation of an interpolated text, formatted with <see cref="Culture"/> when it has arguments.
     /// </summary>
     /// <param name="domain">The catalog domain.</param>
-    /// <param name="text">The interpolated text; its named msgid (<see cref="LocalizeFormat.MsgId"/>) is looked up.</param>
+    /// <param name="text">The interpolated text; its named msgid (<see cref="LocalizeFormat.Id"/>) is looked up.</param>
     /// <returns>The live translation.</returns>
     public LocalizedText Text(string domain, LocalizeFormat text)
     {
@@ -627,7 +754,7 @@ public sealed class LocalizationManager : INotifyPropertyChanged
     public LocalizedText Text(LocalizableText text)
     {
         CheckLocalizable(text);
-        return new LocalizedText(this, text.Domain, text.Context, text.Text, null, Array.Empty<object?>());
+        return new LocalizedText(this, text.Domain, text.Context, text.Id, null, Array.Empty<object?>());
     }
 
     /// <summary>
@@ -649,7 +776,7 @@ public sealed class LocalizationManager : INotifyPropertyChanged
     /// </summary>
     /// <param name="domain">The catalog domain.</param>
     /// <param name="context">The context (msgctxt).</param>
-    /// <param name="text">The interpolated text; its named msgid (<see cref="LocalizeFormat.MsgId"/>) is looked up.</param>
+    /// <param name="text">The interpolated text; its named msgid (<see cref="LocalizeFormat.Id"/>) is looked up.</param>
     /// <returns>The live translation.</returns>
     public LocalizedText Particular(string domain, string context, LocalizeFormat text)
     {
@@ -763,7 +890,7 @@ public sealed class LocalizationManager : INotifyPropertyChanged
     /// </summary>
     /// <remarks>A <see cref="string"/> argument calls <see cref="Format(string, string)"/> instead.</remarks>
     /// <param name="domain">The catalog domain.</param>
-    /// <param name="format">The interpolated format; its named msgid (<see cref="LocalizeFormat.MsgId"/>) is looked up, and its distinct holes, in order of first appearance, are the initial arguments.</param>
+    /// <param name="format">The interpolated format; its named msgid (<see cref="LocalizeFormat.Id"/>) is looked up, and its distinct holes, in order of first appearance, are the initial arguments.</param>
     /// <returns>The live translation.</returns>
     public LocalizedFormat Format(string domain, LocalizeFormat format)
     {
@@ -791,7 +918,7 @@ public sealed class LocalizationManager : INotifyPropertyChanged
     /// <remarks>A <see cref="string"/> argument calls <see cref="ParticularFormat(string, string, string)"/> instead.</remarks>
     /// <param name="domain">The catalog domain.</param>
     /// <param name="context">The context (msgctxt).</param>
-    /// <param name="format">The interpolated format; its named msgid (<see cref="LocalizeFormat.MsgId"/>) is looked up, and its distinct holes, in order of first appearance, are the initial arguments.</param>
+    /// <param name="format">The interpolated format; its named msgid (<see cref="LocalizeFormat.Id"/>) is looked up, and its distinct holes, in order of first appearance, are the initial arguments.</param>
     /// <returns>The live translation.</returns>
     public LocalizedFormat ParticularFormat(string domain, string context, LocalizeFormat format)
     {
@@ -817,14 +944,19 @@ public sealed class LocalizationManager : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// Gets a live translation of a composite format known only at run time, such as <c>Signed in as {0}</c> from XAML, whose arguments are
-    /// <see langword="null"/> until they are set through its indexer.
+    /// Gets a live translation of a composite format known only at run time, such as <c>Signed in as {0}</c>, with the given number of
+    /// arguments, which are <see langword="null"/> until they are set through its indexer.
     /// </summary>
+    /// <remarks>
+    /// For a library that counted the arguments itself; not meant to be called by hand: <see cref="Format(string, string)"/> and
+    /// <see cref="ParticularFormat(string, string, string)"/> count them from the format.
+    /// </remarks>
     /// <param name="domain">The catalog domain.</param>
     /// <param name="context">The context (msgctxt), or <see langword="null"/>.</param>
     /// <param name="format">The composite format (msgid).</param>
     /// <param name="argumentCount">The number of arguments.</param>
     /// <returns>The live translation.</returns>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public LocalizedFormat Format(string domain, string? context, string format, int argumentCount)
     {
         CheckDomainAndText(domain, format, nameof(format));
@@ -873,6 +1005,23 @@ public sealed class LocalizationManager : INotifyPropertyChanged
 
         var errors = new ErrorCollector();
         this.RaiseLocalizationInvalidated(new LocalizationInvalidated(this, this.State.Culture, LocalizationInvalidationReason.CatalogsChanged, Array.AsReadOnly(new[] { domain }), errors), errors);
+    }
+
+    /// <summary>
+    /// Raises <see cref="PropertyChanged"/> for <see cref="CatalogMode"/> and <see cref="AvailableCultures"/>, each if it was read before and is
+    /// different now. Exceptions of listeners are only traced, as in <see cref="InvalidateCatalogs"/>.
+    /// </summary>
+    internal void NotifyCatalogProperties()
+    {
+        if (this.catalogMode.Update())
+        {
+            this.RaisePropertyChanged(CatalogModeChangedEventArgs, new ErrorCollector());
+        }
+
+        if (this.availableCultures.Update())
+        {
+            this.RaisePropertyChanged(AvailableCulturesChangedEventArgs, new ErrorCollector());
+        }
     }
 
     /// <summary>
@@ -1025,7 +1174,7 @@ public sealed class LocalizationManager : INotifyPropertyChanged
                     Array.Copy(arguments, prepared, argumentCount);
                 }
 
-                prepared[i] = this.Translate(state, text.Domain, text.Context, text.Text);
+                prepared[i] = this.Translate(state, text.Domain, text.Context, text.Id);
             }
         }
 
@@ -1063,12 +1212,12 @@ public sealed class LocalizationManager : INotifyPropertyChanged
     internal string GetEnumString<TEnum>(LanguageState state, TEnum value, string? context)
         where TEnum : struct, Enum
     {
-        return EnumTexts.TryGet(value, out var text) ? this.Translate(state, text.Domain, context ?? text.Context, text.Text) : value.ToString();
+        return EnumTexts.TryGet(value, out var text) ? this.Translate(state, text.Domain, context ?? text.Context, text.Id) : value.ToString();
     }
 
     internal string GetEnumString(LanguageState state, Enum value, string? context)
     {
-        return EnumTexts.TryGet(value, out var text) ? this.Translate(state, text.Domain, context ?? text.Context, text.Text) : value.ToString();
+        return EnumTexts.TryGet(value, out var text) ? this.Translate(state, text.Domain, context ?? text.Context, text.Id) : value.ToString();
     }
 
     private static LocalizedText CreateText(LocalizationManager manager, string domain, string? context, in LocalizeFormat text)
@@ -1096,7 +1245,7 @@ public sealed class LocalizationManager : INotifyPropertyChanged
         var shape = pluralText.Slots is null ? null : MessageShapeCache.GetPlural(in pluralText, in text);
         if (shape is null || shape.ArgumentCount == 0)
         {
-            return new LocalizedPlural(manager, domain, context, shape?.Shape.MsgId ?? text.MsgId, shape?.Shape.PluralMsgId ?? pluralText.MsgId, null, null, 0, null, count);
+            return new LocalizedPlural(manager, domain, context, shape?.Shape.MsgId ?? text.Id, shape?.Shape.PluralMsgId ?? pluralText.Id, null, null, 0, null, count);
         }
 
         var arguments = shape.GetPluralArguments(pluralText.Values, text.PlainText is null ? text.Values : null);
@@ -1144,7 +1293,7 @@ public sealed class LocalizationManager : INotifyPropertyChanged
 
     private static void CheckLocalizable(LocalizableText text)
     {
-        if (text.Domain is null || text.Text is null)
+        if (text.Domain is null || text.Id is null)
         {
             throw new ArgumentException("The marked text has no domain or no text.", nameof(text));
         }
@@ -1178,7 +1327,7 @@ public sealed class LocalizationManager : INotifyPropertyChanged
         var shape = pluralText.Slots is null ? null : MessageShapeCache.GetPlural(in pluralText, in text);
         if (shape is null || shape.ArgumentCount == 0)
         {
-            return this.TranslatePluralFormat(state, domain, context, shape?.Shape.MsgId ?? text.MsgId, shape?.Shape.PluralMsgId ?? pluralText.MsgId, count, ReadOnlySpan<object?>.Empty);
+            return this.TranslatePluralFormat(state, domain, context, shape?.Shape.MsgId ?? text.Id, shape?.Shape.PluralMsgId ?? pluralText.Id, count, ReadOnlySpan<object?>.Empty);
         }
 
         var arguments = shape.GetPluralArguments(pluralText.Values, text.PlainText is null ? text.Values : null);
@@ -1214,7 +1363,7 @@ public sealed class LocalizationManager : INotifyPropertyChanged
 
     private object? PrepareArgument(LanguageState state, object? argument)
     {
-        return argument is Enum value && EnumTexts.TryGet(value, out var text) ? this.Translate(state, text.Domain, text.Context, text.Text) : argument;
+        return argument is Enum value && EnumTexts.TryGet(value, out var text) ? this.Translate(state, text.Domain, text.Context, text.Id) : argument;
     }
 
     /// <summary>
@@ -1241,6 +1390,78 @@ public sealed class LocalizationManager : INotifyPropertyChanged
         }
     }
 
+    /// <summary>
+    /// Raises <see cref="PropertyChanged"/>, each handler on its own, so that one that throws does not stop the others.
+    /// </summary>
+    private void RaisePropertyChanged(PropertyChangedEventArgs arguments, ErrorCollector errors)
+    {
+        var handlers = this.PropertyChanged;
+        if (handlers is null)
+        {
+            return;
+        }
+
+        foreach (var handler in handlers.GetInvocationList())
+        {
+            try
+            {
+                ((PropertyChangedEventHandler)handler).Invoke(this, arguments);
+            }
+            catch (Exception exception)
+            {
+                errors.Add(exception);
+            }
+        }
+    }
+
+    private CatalogMode ComputeCatalogMode(List<CatalogLoadFailed> failures)
+    {
+        var registeredMode = CatalogRegistry.GetMode();
+        if (this.catalogOverrides is null)
+        {
+            return registeredMode;
+        }
+
+        // Found once per manager, as its catalogs are loaded once.
+        var mode = Volatile.Read(ref this.overrideMode);
+        if (mode == UnknownMode)
+        {
+            mode = (int)CatalogMode.Compiled;
+            foreach (var pair in this.catalogOverrides)
+            {
+                mode = Math.Max(mode, (int)Registration.GetMode(pair.Value, pair.Key));
+            }
+
+            Volatile.Write(ref this.overrideMode, mode);
+        }
+
+        return (CatalogMode)Math.Max(mode, (int)registeredMode);
+    }
+
+    private IReadOnlyList<CultureInfo> ComputeAvailableCultures(List<CatalogLoadFailed> failures)
+    {
+        var cultures = new CultureListBuilder();
+        CatalogRegistry.AddCultures(cultures, this.catalogOverrides, failures);
+        if (this.catalogOverrides != null)
+        {
+            foreach (var pair in this.catalogOverrides)
+            {
+                this.AddOverrideCultures(pair.Key, pair.Value, cultures, failures);
+            }
+        }
+
+        return cultures.Build();
+    }
+
+    private void AddOverrideCultures(string domain, ICatalogSource source, CultureListBuilder cultures, List<CatalogLoadFailed> failures)
+    {
+        cultures.AddSourceLanguage((source as EmbeddedCatalogSource)?.GetSourceLanguage());
+        cultures.AddCatalogs(this.overrideCultureNames!.GetOrAdd(
+            domain,
+            static (key, state) => CatalogRegistry.GetCultureNames(state.Source, key, () => state.Source.GetCultureNames(key), state.Failures),
+            (Source: source, Failures: failures)));
+    }
+
     private CatalogSet? GetCatalogs(string domain, string cultureName)
     {
         if (this.catalogOverrides != null && this.catalogOverrides.TryGetValue(domain, out var source))
@@ -1251,17 +1472,26 @@ public sealed class LocalizationManager : INotifyPropertyChanged
                 return cached;
             }
 
-            var failures = new List<CatalogLoadFailed>();
-            var catalogs = this.overrideCatalogs.GetOrAdd(
-                key,
-                static (key, state) =>
-                {
-                    var catalog = CatalogRegistry.TryLoad(state.Source, key.Domain, key.CultureName, state.Failures);
-                    return catalog is null ? CatalogSet.Empty : new CatalogSet(new[] { catalog });
-                },
-                (Source: source, Failures: failures));
-            CatalogRegistry.RaiseLoadFailed(failures);
-            return catalogs;
+            // Raised once the result is cached, also what the source raises itself: a subscriber that translates would otherwise load it again.
+            CatalogRegistry.DeferLoadFailed();
+            try
+            {
+                var failures = new List<CatalogLoadFailed>();
+                var catalogs = this.overrideCatalogs.GetOrAdd(
+                    key,
+                    static (key, state) =>
+                    {
+                        var catalog = CatalogRegistry.TryLoad(state.Source, key.Domain, key.CultureName, state.Failures);
+                        return catalog is null ? CatalogSet.Empty : new CatalogSet(new[] { catalog });
+                    },
+                    (Source: source, Failures: failures));
+                CatalogRegistry.RaiseLoadFailed(failures);
+                return catalogs;
+            }
+            finally
+            {
+                CatalogRegistry.EndDeferLoadFailed();
+            }
         }
 
         return CatalogRegistry.GetCatalogs(domain, cultureName);

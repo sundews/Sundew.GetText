@@ -30,9 +30,10 @@ public class NamedHolesTest
     [Arguments("{name} has one file", "{name} has {count} files", "{count} filer hos {name}", "{1} filer hos {0}")]
     [Arguments("{count} of {1}", null, "{1} af {count}", "{1} af {0}")]
     [Arguments("{done} of {total} files", null, "{1} filer, {0} færdige", "{1} filer, {0} færdige")]
-    [Arguments("{size} MB", null, "{size:.1f} MB", "{0} MB")]
-    [Arguments("{size} MB", null, "{size,5} MB", "{0} MB")]
-    [Arguments("{size} MB", null, "{size,5:N2} MB", "{0} MB")]
+    [Arguments("{size} MB", null, "{size:N1} MB", "{0:N1} MB")]
+    [Arguments("{size} MB", null, "{size,5} MB", "{0,5} MB")]
+    [Arguments("{size} MB", null, "{size,5:N2} MB", "{0,5:N2} MB")]
+    [Arguments("{size} MB", null, "{size:} MB", "{0:} MB")]
     [Arguments("{files.Count} files", null, "{files.Count} filer", "{0} filer")]
     [Arguments("{1} of {0}", null, "{0} af {1}", "{0} af {1}")]
     [Arguments("{0:N2} MB", null, "{0:N2} MB", "{0:N2} MB")]
@@ -67,23 +68,48 @@ public class NamedHolesTest
     }
 
     [Test]
-    public void TryConvert_When_TheCodeHasAlignmentAndFormat_Then_TheyReplaceTheTranslators()
+    public void TryConvert_When_TheCodeHasAlignmentAndFormat_Then_EachAppliesWhereTheTranslationWritesNone()
     {
         var names = new[] { "done", "total" };
         var suffixes = new[] { string.Empty, ",6:N0" };
 
-        NamedHoles.TryConvert("{total:.1f} filer, {done,-3} færdige", names, suffixes, false).Should().Be("{1,6:N0} filer, {0} færdige");
-        NamedHoles.TryConvert("{1} filer", names, suffixes, false).Should().Be("{1,6:N0} filer");
+        NamedHoles.TryConvert("{total:N1} filer, {done,-3} færdige", names, suffixes, false).Should().Be("{1,6:N1} filer, {0,-3} færdige");
+        NamedHoles.TryConvert("{total,0} filer, {total:} i alt, {total,2:D}", names, suffixes, false).Should().Be("{1,0:N0} filer, {1,6:} i alt, {1,2:D}");
+        NamedHoles.TryConvert("{total} filer, {1}", names, suffixes, false).Should().Be("{1,6:N0} filer, {1,6:N0}");
+        NamedHoles.TryConvert("{total:a,b:c}", names, suffixes, false).Should().Be("{1,6:a,b:c}");
     }
 
     [Test]
-    public void TryConvert_When_ANumberedHoleHasNoFormatOfItsOwn_Then_TheCodesIsUsed()
+    [Arguments(false, "{done} af {total}", "{0:N1} af {1,4}")]
+    [Arguments(false, "{done,9:N3} af {total:D2}", "{0:N1} af {1,4}")]
+    [Arguments(true, "{0,9:N3} af {1:D2}", "{0:N1} af {1,4}")]
+    [Arguments(false, "{done:N3} af {totl}", null)]
+    [Arguments(true, "{0:N3} af {2}", null)]
+    public void TryConvertWithCodeFormats_When_TheTextWritesOthers_Then_TheyAreDropped(bool numbered, string text, string? expected)
+    {
+        var names = numbered ? new[] { "0", "1" } : new[] { "done", "total" };
+
+        NamedHoles.TryConvertWithCodeFormats(text, names, new[] { ":N1", ",4" }, numbered).Should().Be(expected);
+    }
+
+    [Test]
+    public void TryConvert_When_TheMsgidIsNumbered_Then_TheCodesFillInTheSameWay()
     {
         var names = new[] { "0", "1" };
         var suffixes = new[] { ":N1", ",4" };
 
         NamedHoles.TryConvert("{1} af {0}", names, suffixes, true).Should().Be("{1,4} af {0:N1}");
-        NamedHoles.TryConvert("{1:D2} af {0:N3}", names, suffixes, true).Should().Be("{1:D2} af {0:N3}");
+        NamedHoles.TryConvert("{1:D2} af {0:N3}", names, suffixes, true).Should().Be("{1,4:D2} af {0:N3}");
+    }
+
+    [Test]
+    [Arguments("{0} af {2} ({1:D2})", false, "{0:N1} af {2} ({1,4:D2})")]
+    [Arguments("{0} af {2:N3}", true, "{0:N1} af {2}")]
+    [Arguments("{0} af {total}", false, null)]
+    [Arguments("{0} af {1", false, null)]
+    public void TryConvertNumbered_When_TheTextHasANumberMore_Then_ItHasNoFormatOfTheCode(string text, bool useCodeFormatsOnly, string? expected)
+    {
+        NamedHoles.TryConvertNumbered(text, new[] { ":N1", ",4" }, useCodeFormatsOnly).Should().Be(expected);
     }
 
     [Test]

@@ -494,8 +494,8 @@ public static class Program
 
     private static void CheckNamedMsgIds()
     {
-        // 15. Named msgids: the shorthand looks up {done} of {total} files, the translation may reorder the names, the code's alignment and
-        // format apply instead of the translator's, every plural form is converted, and an untranslated text shows with the code's format.
+        // 15. Named msgids: the shorthand looks up {done} of {total} files, the translation may reorder the names, a format it writes wins
+        // over the code's (also from a .po the build compiled), every plural form is converted, and an untranslated text has the code's format.
         var current = LocalizationManager.Current;
         current.Culture = GetCulture("da");
         var done = 2;
@@ -503,7 +503,7 @@ public static class Program
         var size = 1234.56;
         var dir = "C:";
         Check("15 a translation that reorders the names", () => L($"{done} of {total} files copied").Text, "7 filer, 2 kopieret");
-        Check("15 the code's format applies, not the translator's", () => L($"{size:N1} MB free").Text, string.Format(current.Culture, "{0:N1} MB ledig", size));
+        Check("15 the format the translation writes wins", () => L($"{size:N1} MB free").Text, string.Format(current.Culture, "{0:N2} MB ledig", size));
         foreach (var (count, form) in new[] { (1L, "{1}: {0} fil"), (3L, "{1}: {0} filer") })
         {
             Check($"15 named plural form of {count}", () => LN($"{count} file in {dir}", $"{count} files in {dir}", count).Text, string.Format(current.Culture, form, count, dir));
@@ -514,6 +514,8 @@ public static class Program
         current.Culture = GetCulture("ja");
         Check("15 an untranslated named msgid shows with the code's alignment and format", () => L($"{size,10:N1} MB free").Text, string.Format(current.Culture, "{0,10:N1} MB free", size));
         Check("15 a live named text follows a switch", () => copied.Text, "2 of 7 files copied");
+        current.Culture = GetCulture("br");
+        Check("15 the width and the format of a .po the build compiled win", () => L($"{size:N1} MB free").Text, string.Format(current.Culture, "{0,10:N2} MB dieub", size));
     }
 
     /// <summary>

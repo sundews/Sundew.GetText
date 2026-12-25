@@ -103,85 +103,60 @@ internal static class NamedHoles
     }
 
     /// <summary>
-    /// Converts a text, a translation or a msgid, to an indexed composite format for the argument names.
+    /// Converts a translation to an indexed composite format for the argument names. An alignment or a format the translation writes wins,
+    /// else the code's applies, each by itself.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// For a named msgid, each hole becomes its argument index followed by the code's alignment and format of that argument; the
-    /// alignment and format written in the text are dropped. A numeric hole below the argument count is taken as that index, so a
-    /// translation that was converted to indices already still works.
+    /// Each hole becomes its argument index, followed by an alignment and a format: with the code's <c>,10:N2</c>, <c>{price}</c> gives
+    /// <c>{0,10:N2}</c>, <c>{price:N0}</c> gives <c>{0,10:N0}</c> and <c>{price,0}</c>, which removes the width, gives <c>{0,0:N2}</c>. An
+    /// empty format, <c>{price:}</c>, is written too: it gives the plain value.
     /// </para>
     /// <para>
-    /// For a numbered msgid, the text is used as written; only a hole without an alignment or format of its own gets the code's, so the
-    /// code's format still applies to a translation of a msgid such as <c>{0} MB</c>.
+    /// In a translation of a named msgid, a numeric hole below the argument count is taken as that index, so a translation that was
+    /// converted to indices already still works.
     /// </para>
     /// <para>
-    /// An unknown name, a numeric hole that is not below the argument count and malformed braces reject the text. <c>{{</c> and <c>}}</c>
-    /// are kept. A text that needs no change is returned as it is.
+    /// An unknown name, a numeric hole that is not below the argument count and malformed braces reject the text; an alignment or a format
+    /// that cannot be used does not (<see cref="TryConvertWithCodeFormats"/>). <c>{{</c> and <c>}}</c> are kept. A text that needs no change is
+    /// returned as it is.
     /// </para>
     /// </remarks>
-    /// <param name="text">The text.</param>
+    /// <param name="text">The translation.</param>
     /// <param name="names">The argument names, in argument order.</param>
     /// <param name="suffixes">The code's alignment and format of each argument, such as <c>,10:N1</c>, or <see langword="null"/> for none.</param>
     /// <param name="numbered">Whether the msgid is a legacy numbered one (<see cref="IsNumbered(IReadOnlyList{string})"/>).</param>
     /// <returns>The indexed composite format, or <see langword="null"/> when the text is rejected.</returns>
     public static string? TryConvert(string text, IReadOnlyList<string> names, IReadOnlyList<string>? suffixes, bool numbered)
     {
-        StringBuilder? builder = null;
-        var copiedUntil = 0;
-        var position = 0;
-        while (true)
-        {
-            var result = NextHole(text, ref position, out var nameStart, out var nameEnd);
-            if (result == HoleResult.End)
-            {
-                break;
-            }
+        return Convert(text, names, names.Count, suffixes, numbered, false);
+    }
 
-            if (result == HoleResult.Malformed)
-            {
-                return null;
-            }
+    /// <summary>
+    /// Converts a text as <see cref="TryConvert"/> does, but with the code's alignments and formats only: the source text, and a
+    /// translation whose own could not be used.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="names">The argument names, in argument order.</param>
+    /// <param name="suffixes">The code's alignment and format of each argument.</param>
+    /// <param name="numbered">Whether the msgid is a legacy numbered one.</param>
+    /// <returns>The indexed composite format, or <see langword="null"/> when the text is rejected.</returns>
+    public static string? TryConvertWithCodeFormats(string text, IReadOnlyList<string> names, IReadOnlyList<string> suffixes, bool numbered)
+    {
+        return Convert(text, names, names.Count, suffixes, numbered, true);
+    }
 
-            var itemEnd = position - 1;
-            int index;
-            if (numbered)
-            {
-                if (!TryParseIndex(text, nameStart, nameEnd, out index) || index >= names.Count)
-                {
-                    return null;
-                }
-
-                if (nameEnd != itemEnd)
-                {
-                    // The translator's own alignment or format stays in a numbered msgid.
-                    continue;
-                }
-            }
-            else
-            {
-                index = IndexOf(names, text, nameStart, nameEnd);
-                if (index < 0 && (!TryParseIndex(text, nameStart, nameEnd, out index) || index >= names.Count))
-                {
-                    return null;
-                }
-            }
-
-            var suffix = suffixes is null ? string.Empty : suffixes[index];
-            var indexText = index.ToString(CultureInfo.InvariantCulture);
-            if (itemEnd - nameStart == indexText.Length + suffix.Length
-                && string.CompareOrdinal(text, nameStart, indexText, 0, indexText.Length) == 0
-                && string.CompareOrdinal(text, nameStart + indexText.Length, suffix, 0, suffix.Length) == 0)
-            {
-                continue;
-            }
-
-            builder ??= new StringBuilder(text.Length + 8);
-            builder.Append(text, copiedUntil, nameStart - copiedUntil).Append(indexText).Append(suffix);
-            copiedUntil = itemEnd;
-        }
-
-        return builder is null ? text : builder.Append(text, copiedUntil, text.Length - copiedUntil).ToString();
+    /// <summary>
+    /// Converts a translation of a numbered text known only at run time, as <see cref="TryConvert"/> does. A number that the text does not have
+    /// is kept, because the arguments decide whether it can be formatted: it is an argument without an alignment or a format of the code's.
+    /// </summary>
+    /// <param name="text">The translation.</param>
+    /// <param name="suffixes">The code's alignment and format of each argument.</param>
+    /// <param name="useCodeFormatsOnly">Whether to use the code's alignments and formats only (<see cref="TryConvertWithCodeFormats"/>).</param>
+    /// <returns>The composite format, or <see langword="null"/> when a placeholder is not a number or a brace is malformed.</returns>
+    public static string? TryConvertNumbered(string text, IReadOnlyList<string> suffixes, bool useCodeFormatsOnly)
+    {
+        return Convert(text, System.Array.Empty<string>(), int.MaxValue, suffixes, true, useCodeFormatsOnly);
     }
 
     /// <summary>
@@ -230,7 +205,7 @@ internal static class NamedHoles
     /// </summary>
     /// <remarks>
     /// A msgid written in code has no specs (they stay in code); a msgid written in XAML has nowhere else to put them, so its specs act as
-    /// the code's: <see cref="TryConvert"/> applies them to every translation, whose own specs are dropped.
+    /// the code's: they apply to every hole of the name in the source text, and in a translation where it writes none of its own.
     /// </remarks>
     /// <param name="msgId">The msgid.</param>
     /// <param name="pluralMsgId">The msgid_plural, or <see langword="null"/>.</param>
@@ -354,6 +329,64 @@ internal static class NamedHoles
         return HoleResult.End;
     }
 
+    private static string? Convert(string text, IReadOnlyList<string> names, int argumentCount, IReadOnlyList<string>? suffixes, bool numbered, bool useCodeFormatsOnly)
+    {
+        StringBuilder? builder = null;
+        var copiedUntil = 0;
+        var position = 0;
+        while (true)
+        {
+            var result = NextHole(text, ref position, out var nameStart, out var nameEnd);
+            if (result == HoleResult.End)
+            {
+                break;
+            }
+
+            if (result == HoleResult.Malformed)
+            {
+                return null;
+            }
+
+            var itemEnd = position - 1;
+            int index;
+            if (numbered)
+            {
+                if (!TryParseIndex(text, nameStart, nameEnd, out index) || index >= argumentCount)
+                {
+                    return null;
+                }
+            }
+            else
+            {
+                index = IndexOf(names, text, nameStart, nameEnd);
+                if (index < 0 && (!TryParseIndex(text, nameStart, nameEnd, out index) || index >= argumentCount))
+                {
+                    return null;
+                }
+            }
+
+            var suffix = suffixes is null || index >= suffixes.Count ? string.Empty : suffixes[index];
+            if (nameEnd != itemEnd && !useCodeFormatsOnly)
+            {
+                suffix = MergeSuffixes(text.Substring(nameEnd, itemEnd - nameEnd), suffix);
+            }
+
+            var indexText = index.ToString(CultureInfo.InvariantCulture);
+            if (itemEnd - nameStart == indexText.Length + suffix.Length
+                && string.CompareOrdinal(text, nameStart, indexText, 0, indexText.Length) == 0
+                && string.CompareOrdinal(text, nameStart + indexText.Length, suffix, 0, suffix.Length) == 0)
+            {
+                continue;
+            }
+
+            builder ??= new StringBuilder(text.Length + 8);
+            builder.Append(text, copiedUntil, nameStart - copiedUntil).Append(indexText).Append(suffix);
+            copiedUntil = itemEnd;
+        }
+
+        return builder is null ? text : builder.Append(text, copiedUntil, text.Length - copiedUntil).ToString();
+    }
+
     private static void AddSuffixes(string format, IReadOnlyList<string> names, string?[] suffixes)
     {
         var position = 0;
@@ -365,6 +398,22 @@ internal static class NamedHoles
                 suffixes[index] = format.Substring(nameEnd, position - 1 - nameEnd);
             }
         }
+    }
+
+    /// <summary>
+    /// Merges the alignment and format a translation writes with the code's: each part is the translation's when it writes one.
+    /// </summary>
+    private static string MergeSuffixes(string suffix, string codeSuffix)
+    {
+        var hasAlignment = suffix[0] == ',';
+        var hasFormat = suffix.IndexOf(':') >= 0;
+        var codeColon = codeSuffix.IndexOf(':');
+        if (hasAlignment)
+        {
+            return hasFormat || codeColon < 0 ? suffix : suffix + codeSuffix.Substring(codeColon);
+        }
+
+        return (codeColon < 0 ? codeSuffix : codeSuffix.Substring(0, codeColon)) + suffix;
     }
 
     private static int IndexOf(IReadOnlyList<string> names, string text, int start, int end)

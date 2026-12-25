@@ -18,7 +18,8 @@ using Sundew.GetText.Extractor.Inputs;
 /// <summary>
 /// Runs <c>sgx compile</c>: <c>msgfmt -c --statistics</c> per .po; on success the .mo is copied next to the .po, or into <c>--output</c> in
 /// the folders the run time looks in (<see cref="GetOutputMoPath"/>), only when its bytes differ; on a failed check the existing .mo is left
-/// as it is, although msgfmt writes one. Fuzzy entries are left out, as msgfmt does by default.
+/// as it is, although msgfmt writes one. Fuzzy entries are left out, as msgfmt does by default. A format in a translation that looks like
+/// Python's, or a width that is not a number, is a warning.
 /// </summary>
 internal static class CompileCommand
 {
@@ -83,6 +84,7 @@ internal static class CompileCommand
             }
 
             GettextSetup.WriteMessages(result.Messages, environment);
+            GettextSetup.WriteFormatProblems(result, po, "warning", environment);
             var statistics = result.Statistics is null ? string.Empty : " (" + result.Statistics + ")";
             if (result.ExitCode != 0 || result.Output is null)
             {

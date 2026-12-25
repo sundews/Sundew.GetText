@@ -55,6 +55,7 @@ public class TextChecksTest
     [Arguments("""<TextBlock Text="{sgt:Plural 'One file', 'Many files'}" />""", "SGT3011", 5, 12)]
     [Arguments("""<TextBlock Text="{sgt:Localize '{}{Total:N2} or {Total:N0}', {Binding Total}}" />""", "SGT3014", 5, 12)]
     [Arguments("""<TextBlock Text="{sgt:Localize '{}{Total:.2f}', {Binding Total}}" />""", "SGT3015", 5, 12)]
+    [Arguments("""<TextBlock Text="{sgt:Localize '{}{Total:,d}', {Binding Total}}" />""", "SGT3015", 5, 12)]
     [Arguments("""<TextBlock Text="{sgt:Localize '{}{0}', Argument0={x:Static SystemParameters.CaptionHeight}}" />""", "SGT3201", 5, 12)]
     [Arguments("""<TextBlock Text="{sgt:Localize Value={x:Static Visibility.Visible}}" />""", "SGT3201", 5, 12)]
     [Arguments("""<TextBlock Text="{sgt:Plural '{}{0} file', '{}{0} files', Count={x:Static SystemParameters.CaptionHeight}}" />""", "SGT3201", 5, 12)]

@@ -84,7 +84,7 @@ public static class TestCatalogData
 
                 // The named msgid step of the NativeAOT tester: reordered names, a format of the translator's and named plural forms.
                 T("{done} of {total} files copied", "{total} filer, {done} kopieret"),
-                T("{size} MB free", "{size:.1f} MB ledig"),
+                T("{size} MB free", "{size:N2} MB ledig"),
                 P("{count} file in {dir}", "{count} files in {dir}", "{dir}: {count} fil", "{dir}: {count} filer"),
             }),
         new TestCatalogFile(

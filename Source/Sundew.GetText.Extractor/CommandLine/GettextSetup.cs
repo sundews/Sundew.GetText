@@ -72,6 +72,21 @@ internal static class GettextSetup
     }
 
     /// <summary>
+    /// Prints the formats in the translations of a .po that cannot be right.
+    /// </summary>
+    /// <param name="result">The result of msgfmt.</param>
+    /// <param name="path">The .po.</param>
+    /// <param name="level">How they count: <c>error</c> or <c>warning</c>.</param>
+    /// <param name="environment">The environment.</param>
+    public static void WriteFormatProblems(GettextResult result, string path, string level, SgxEnvironment environment)
+    {
+        foreach (var (line, text) in result.FormatProblems)
+        {
+            environment.Error.WriteLine(path + "(" + line.ToString(System.Globalization.CultureInfo.InvariantCulture) + "): " + level + " sgx: " + text);
+        }
+    }
+
+    /// <summary>
     /// Prints why a tool failed and returns the exit code of an unexpected tool failure.
     /// </summary>
     /// <param name="result">The result.</param>

@@ -468,9 +468,9 @@ internal sealed class CSharpExtractor
             return;
         }
 
-        var msgId = text.Constant ?? MsgIdShape.Create(text.Parts!).MsgId;
-        var isFormatted = alwaysFormatted || bound.ContainsKey(Arguments) || (text.Constant is null && text.Parts!.Any(x => x.IsHole));
-        this.Add(domain, context, msgId, null, isFormatted, textArgument);
+        var shape = text.Constant is null ? MsgIdShape.Create(text.Parts!) : null;
+        var isFormatted = alwaysFormatted || bound.ContainsKey(Arguments) || shape?.ArgumentCount > 0;
+        this.Add(domain, context, text.Constant ?? shape!.MsgId, null, isFormatted, textArgument, shape?.Names, shape?.Suffixes);
     }
 
     private void AddPlural(Dictionary<string, ExpressionSyntax>? bound, string? domain)
@@ -492,22 +492,11 @@ internal sealed class CSharpExtractor
             return;
         }
 
-        string msgId;
-        string msgIdPlural;
-        if (plural.Constant != null)
-        {
-            // A constant plural text gives no shape: the msgids are the texts' own (LocalizationManager.CreatePlural).
-            msgId = text.Constant ?? MsgIdShape.Create(text.Parts!).MsgId;
-            msgIdPlural = plural.Constant;
-        }
-        else
-        {
-            var shape = text.Constant != null ? MsgIdShape.CreatePlural(plural.Parts!, text.Constant) : MsgIdShape.CreatePlural(plural.Parts!, text.Parts!);
-            msgId = shape.MsgId;
-            msgIdPlural = shape.PluralMsgId!;
-        }
-
-        this.Add(domain, context, msgId, msgIdPlural, true, textArgument);
+        // A constant plural text gives no shape: the msgids are the texts' own (LocalizationManager.CreatePlural).
+        var shape = plural.Constant != null
+            ? (text.Constant != null ? null : MsgIdShape.Create(text.Parts!))
+            : text.Constant != null ? MsgIdShape.CreatePlural(plural.Parts!, text.Constant) : MsgIdShape.CreatePlural(plural.Parts!, text.Parts!);
+        this.Add(domain, context, text.Constant ?? shape!.MsgId, plural.Constant ?? shape!.PluralMsgId!, true, textArgument, shape?.Names, shape?.Suffixes);
     }
 
     private void AddManagerText(Dictionary<string, ExpressionSyntax>? bound, bool isFormat)
@@ -561,11 +550,12 @@ internal sealed class CSharpExtractor
         }
 
         var hasArguments = !IsEmptyArray(argumentsArgument);
-        var layout = NamedHoles.GetArgumentNames(text, pluralText, new List<string>());
+        var names = new List<string>();
+        var layout = NamedHoles.GetArgumentNames(text, pluralText, names);
         var isNamedLookup = hasArguments && layout == NamedLayout.Named;
         var msgId = isNamedLookup ? NamedHoles.GetCatalogMsgId(text, layout) : text;
         var msgIdPlural = pluralText is null ? null : (isNamedLookup ? NamedHoles.GetCatalogMsgId(pluralText, layout) : pluralText);
-        this.Add(domain, context, msgId, msgIdPlural, hasArguments || pluralText != null, textArgument);
+        this.Add(domain, context, msgId, msgIdPlural, hasArguments || pluralText != null, textArgument, names, isNamedLookup ? NamedHoles.GetSuffixes(text, pluralText, names) : null);
     }
 
     private string? AnalyzeString(ExpressionSyntax argument)
@@ -755,7 +745,7 @@ internal sealed class CSharpExtractor
         return null;
     }
 
-    private void Add(string? domain, string? context, string msgId, string? msgIdPlural, bool isFormatted, ExpressionSyntax textArgument)
+    private void Add(string? domain, string? context, string msgId, string? msgIdPlural, bool isFormatted, ExpressionSyntax textArgument, IReadOnlyList<string>? names, IReadOnlyList<string>? suffixes)
     {
         if (msgId.Length == 0)
         {
@@ -764,7 +754,10 @@ internal sealed class CSharpExtractor
         }
 
         var line = textArgument.GetLocation().GetLineSpan().StartLinePosition.Line + 1;
-        this.texts.Add(new ExtractedText(domain, context, msgId, msgIdPlural, isFormatted, this.project.GetPath(textArgument.SyntaxTree), line, TranslatorComments.Get(textArgument)));
+        this.texts.Add(new ExtractedText(domain, context, msgId, msgIdPlural, isFormatted, this.project.GetPath(textArgument.SyntaxTree), line, TranslatorComments.Get(textArgument))
+        {
+            Formats = names is null || suffixes is null ? Array.Empty<KeyValuePair<string, string>>() : ExtractedText.GetFormats(names, suffixes),
+        });
     }
 
     private void Report(string id, SyntaxNode node, string message)

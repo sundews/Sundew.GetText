@@ -44,6 +44,54 @@ public class CompileCommandTest
     }
 
     [Test]
+    public async Task Run_When_ATranslationHasItsOwnFormats_Then_ACopyWithoutThemIsCheckedAndThePoIsCompiled()
+    {
+        using var folder = CreatePo();
+        var text = Po + "\n#, python-brace-format\nmsgid \"{price} each\"\nmsgstr \"{price:N0} stk\"\n";
+        folder.Write("Catalogs/da.po", text);
+        using var gettext = new FakeGettext(run => FakeGettext.Compile(0, run.Arguments[0] == "-c" ? new byte[] { 1 } : Mo, "in.po:2: warning: from " + run.Arguments[0] + "\n2 translated messages.\n")(run));
+
+        var result = await SgxRun.WithFakeAsync(folder.Path, gettext, "compile", "--gettext", gettext.Folder, "Catalogs/da.po");
+
+        result.ExitCode.Should().Be(ExitCodes.Success, result.All);
+        gettext.Runs.Select(x => string.Join(" ", x.Arguments)).Should().Equal("-c --statistics -o out.mo in.po", "--statistics -o out.mo in.po");
+        gettext.Runs[0].ReadInput("in.po").Should().Be(text.Replace("{price:N0}", "{price}", System.StringComparison.Ordinal));
+        gettext.Runs[1].ReadInput("in.po").Should().Be(text);
+        File.ReadAllBytes(folder.GetPath("Catalogs/da.mo")).Should().Equal(Mo);
+        result.Output.Split("2 translated messages.").Should().HaveCount(2);
+        result.Error.Should().Contain("warning msgfmt: from -c").And.Contain("warning msgfmt: from --statistics");
+    }
+
+    [Test]
+    public async Task Run_When_TheCopyFailsTheCheck_Then_ThePoIsNotCompiled()
+    {
+        using var folder = CreatePo();
+        folder.Write("Catalogs/da.po", Po + "\n#, python-brace-format\nmsgid \"{price} each\"\nmsgstr \"{pris:N0} stk\"\n");
+        using var gettext = new FakeGettext(FakeGettext.Compile(1, Mo, "in.po:12: a format specification for argument 'price' doesn't exist in 'msgstr'\n2 translated messages.\n"));
+
+        var result = await SgxRun.WithFakeAsync(folder.Path, gettext, "compile", "--gettext", gettext.Folder, "Catalogs/da.po");
+
+        result.ExitCode.Should().Be(ExitCodes.Findings);
+        gettext.Runs.Should().ContainSingle();
+        File.Exists(folder.GetPath("Catalogs/da.mo")).Should().BeFalse();
+        result.Output.Should().Contain("Failed: " + folder.GetPath("Catalogs/da.po") + " (2 translated messages.)");
+    }
+
+    [Test]
+    public async Task Run_When_AFormatLooksLikePythons_Then_ItIsAWarningAtItsLine()
+    {
+        using var folder = CreatePo();
+        folder.Write("Catalogs/da.po", Po + "\n#, python-brace-format\nmsgid \"{price} each\"\nmsgstr \"{price:.2f} stk\"\n");
+        using var gettext = new FakeGettext(FakeGettext.Compile(0, Mo, "2 translated messages.\n"));
+
+        var result = await SgxRun.WithFakeAsync(folder.Path, gettext, "compile", "--gettext", gettext.Folder, "Catalogs/da.po");
+
+        result.ExitCode.Should().Be(ExitCodes.Success, result.All);
+        result.Error.Should().Contain(folder.GetPath("Catalogs/da.po") + "(11): warning sgx: the format '.2f' of {price} looks like Python's");
+        File.Exists(folder.GetPath("Catalogs/da.mo")).Should().BeTrue();
+    }
+
+    [Test]
     public async Task Run_When_TheMoIsUnchanged_Then_ItIsNotWritten()
     {
         using var folder = CreatePo();

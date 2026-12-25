@@ -93,6 +93,24 @@ public class DeltaCommandTest
     }
 
     [Test]
+    [Arguments("{count,8:N0}", false)]
+    [Arguments("{count:.2f}", true)]
+    [Arguments("{count,x}", true)]
+    public async Task Import_When_ATranslationHasItsOwnFormat_Then_ItIsFuzzyOnlyWhenTheFormatCannotBeRight(string placeholder, bool isFuzzy)
+    {
+        using var folder = CreateCatalogs();
+        await SgxRun.WithFakeAsync(folder.Path, NoProcessRunner.Instance, "export", "--po", "Catalogs/da.po");
+        TranslateFile(folder.GetPath("Catalogs/da.delta.po"), x => x.Translate("Exported {count} rows", "Eksporterede " + placeholder + " rækker"));
+
+        var result = await SgxRun.WithFakeAsync(folder.Path, NoProcessRunner.Instance, "import", "Catalogs/da.delta.po");
+
+        result.Output.Should().Contain(isFuzzy ? "  imported fuzzy 'Exported {count} rows' (" : "  imported 'Exported {count} rows'");
+        var entry = PoReader.ReadFile(folder.GetPath("Catalogs/da.po")).Get("Exported {count} rows");
+        entry.IsFuzzy.Should().Be(isFuzzy);
+        entry.Translations.Single().Should().Be("Eksporterede " + placeholder + " rækker");
+    }
+
+    [Test]
     public async Task Import_When_NothingChanges_Then_APoInAnotherLayoutIsNotRewritten()
     {
         using var folder = CreateCatalogs();

@@ -150,11 +150,11 @@ internal static class Diagnostics
     public static readonly DiagnosticDescriptor DifferentFormats = new DiagnosticDescriptor(
         "SGT3014",
         "One name with different formats",
-        "{{{0}}} is written with different formats ({1}) in {2}; every {{{0}}} is formatted with the first, in the source text and in every translation, so give the other a name of its own",
+        "{{{0}}} is written with different formats ({1}) in {2}; every {{{0}}} is formatted with the first, in the source text and in every translation without a format of its own, so give the other a name of its own",
         Category,
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true,
-        description: "The alignment and format a XAML msgid writes for a name act as the code's: they apply to every hole of that name, in every language. A translator's own formats are dropped.");
+        description: "The alignment and format a XAML msgid writes for a name act as the code's: they apply to every hole of that name, in every language. A translation that writes an alignment or a format of its own uses that instead.");
 
     /// <summary>SGT3015: a Python format spec in a XAML msgid.</summary>
     public static readonly DiagnosticDescriptor PythonFormat = new DiagnosticDescriptor(

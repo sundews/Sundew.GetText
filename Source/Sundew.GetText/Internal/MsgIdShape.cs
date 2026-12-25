@@ -180,7 +180,11 @@ internal sealed class MsgIdShape
         var arguments = new Arguments();
         var pluralText = arguments.Add(pluralParts, false);
         var names = arguments.Names;
-        var indexedFormat = NamedHoles.TryConvert(singularMsgId, names, arguments.Suffixes, NamedHoles.IsNumbered(names)) ?? singularMsgId;
+
+        // The source text takes the code's formats only; a numbered one keeps the formats it writes, as any numbered source text does.
+        var indexedFormat = (NamedHoles.IsNumbered(names)
+            ? NamedHoles.TryConvert(singularMsgId, names, arguments.Suffixes, true)
+            : NamedHoles.TryConvertWithCodeFormats(singularMsgId, names, arguments.Suffixes, false)) ?? singularMsgId;
         return new MsgIdShape(new Text(singularMsgId, indexedFormat, System.Array.Empty<int>()), pluralText, arguments);
     }
 

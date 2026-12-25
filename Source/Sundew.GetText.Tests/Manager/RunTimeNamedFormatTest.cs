@@ -74,7 +74,7 @@ public class RunTimeNamedFormatTest
     [Test]
     public void GetFormattedString_When_TheMsgidHasAFormat_Then_ItIsLookedUpWithoutItAndItAppliesToTheTranslation()
     {
-        var manager = CreateManager(Cultures.Danish, T("{Name} costs {Price}", "{Price:.2f} kr. for {Name}"));
+        var manager = CreateManager(Cultures.Danish, T("{Name} costs {Price}", "{Price} kr. for {Name}"));
 
         var formatted = manager.GetFormattedString(Texts.Domain, null, "{Name} costs {Price:N2}", new object?[] { "Te", 1234.5 });
 
@@ -115,13 +115,13 @@ public class RunTimeNamedFormatTest
     [Test]
     public void GetFormattedString_When_ANumberedTranslationCannotBeFormatted_Then_TheMsgidIsFormattedAndItIsTracedOnce()
     {
-        var manager = CreateManager(Cultures.Danish, T("Value {0} (bad index)", "Værdi {1}"), T("Value {0} (bad alignment)", "Wert {0,abc}"));
+        var manager = CreateManager(Cultures.Danish, T("Value {0} (bad index)", "Værdi {1}"), T("Value {0} (bad brace)", "Værdi {0"));
         using var trace = new TraceRecorder("(bad ");
 
         for (var i = 0; i < 5; i++)
         {
             manager.GetFormattedString(Texts.Domain, null, "Value {0} (bad index)", new object?[] { 1234.5 }).Should().Be("Value 1234,5 (bad index)");
-            manager.GetFormattedString(Texts.Domain, null, "Value {0} (bad alignment)", new object?[] { 1234.5 }).Should().Be("Value 1234,5 (bad alignment)");
+            manager.GetFormattedString(Texts.Domain, null, "Value {0} (bad brace)", new object?[] { 1234.5 }).Should().Be("Value 1234,5 (bad brace)");
         }
 
         trace.Messages.Should().HaveCount(2);
@@ -149,7 +149,7 @@ public class RunTimeNamedFormatTest
             Texts.For(manager).L($"Item {Name} (switching)").Text.Should().Be("Item Bob (switching)");
         }
 
-        trace.Messages.Should().HaveCount(8);
+        trace.Messages.Should().HaveCount(4);
     }
 
     [Test]
@@ -162,7 +162,7 @@ public class RunTimeNamedFormatTest
     }
 
     [Test]
-    public void GetFormattedString_When_TheMsgidIsNumbered_Then_TheTranslationIsUsedAsWritten()
+    public void GetFormattedString_When_TheMsgidIsNumbered_Then_ItIsLookedUpAsWritten()
     {
         var manager = CreateManager(Cultures.Danish, T("{0} costs {1:N2}", "{0} koster {1:N2}"));
 

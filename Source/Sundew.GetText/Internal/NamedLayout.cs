@@ -15,7 +15,7 @@ internal enum NamedLayout
     /// <summary>The braces of the msgid are malformed.</summary>
     Malformed,
 
-    /// <summary>Every hole is numeric (or there is none): a legacy numbered msgid, whose translations are used as written.</summary>
+    /// <summary>Every hole is numeric (or there is none): a legacy numbered msgid.</summary>
     Numbered,
 
     /// <summary>The holes are named; numeric holes, if any, sit at their own argument index.</summary>

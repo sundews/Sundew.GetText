@@ -245,8 +245,7 @@ public sealed partial class LocalizedPlural : ILocalized, INotificationOwner, IL
             return this.Manager.TranslatePluralShaped(state, this.Domain, this.Context, this.shape, this.count, shownArguments ?? this.explicitArguments!);
         }
 
-        var translation = this.Manager.TranslatePlural(state, this.Domain, this.Context, this.Id, this.PluralId, this.count);
-        return this.Manager.FormatTranslation(state, translation, this.count == 1 ? this.Id : this.PluralId, new object?[] { this.count });
+        return this.Manager.TranslateCountedPlural(state, this.Domain, this.Context, this.Id, this.PluralId, this.count);
     }
 
     /// <summary>

@@ -116,6 +116,50 @@ public class RealGettextTest
 
     [Test]
     [RequiresGettext]
+    public async Task Compile_When_ATranslationHasItsOwnFormats_Then_TheMoHoldsThemAndStatsCheckPasses()
+    {
+        using var folder = new TempFolder();
+        folder.Write("da.po", Header + "#, python-brace-format\nmsgid \"{n} file, {size} MB\"\nmsgid_plural \"{n} files, {size} MB\"\nmsgstr[0] \"{n} fil, {size,8:N1} MB\"\nmsgstr[1] \"{n:N0} filer, {size:#,##0.0} MB\"\n");
+
+        var compile = await SgxRun.WithRealToolsAsync(folder.Path, "compile", "da.po");
+        var stats = await SgxRun.WithRealToolsAsync(folder.Path, "stats", "--check", "da.po");
+
+        compile.ExitCode.Should().Be(ExitCodes.Success, compile.All);
+        compile.Error.Should().BeEmpty();
+        ReadMo(folder.GetPath("da.mo")).Translations["{n} file, {size} MB"].Should().Equal("{n} fil, {size,8:N1} MB", "{n:N0} filer, {size:#,##0.0} MB");
+        stats.ExitCode.Should().Be(ExitCodes.Success, stats.All);
+    }
+
+    [Test]
+    [RequiresGettext]
+    public async Task Update_When_TheNoteOfAFormatChanges_Then_OnlyThatLineChangesAndNothingIsFuzzy()
+    {
+        using var folder = new TempFolder();
+        folder.Write("App.csproj", "<Project Sdk=\"Microsoft.NET.Sdk\"><ItemGroup><ProjectReference Include=\"..\\Sundew.GetText\\Sundew.GetText.csproj\" /></ItemGroup></Project>");
+        WriteUsage(folder, "N2");
+        var extract = await SgxRun.WithRealToolsAsync(folder.Path, "extract", "--creation-date", "2026-12-19 00:00+0000", ".");
+        var pot = PoReader.ReadFile(folder.GetPath("Catalogs/App.pot"));
+        folder.Write("Catalogs/da.po", Header + "#, python-brace-format\nmsgid \"{price} each\"\nmsgstr \"{price:N0} stk\"\n");
+        await SgxRun.WithRealToolsAsync(folder.Path, "update", ".");
+        var before = File.ReadAllLines(folder.GetPath("Catalogs/da.po"));
+
+        WriteUsage(folder, "C");
+        await SgxRun.WithRealToolsAsync(folder.Path, "extract", "--creation-date", "2026-12-19 00:00+0000", ".");
+        var again = await SgxRun.WithRealToolsAsync(folder.Path, "extract", "--creation-date", "2026-12-20 00:00+0000", ".");
+        var update = await SgxRun.WithRealToolsAsync(folder.Path, "update", ".");
+        var export = await SgxRun.WithRealToolsAsync(folder.Path, "export", ".");
+
+        extract.ExitCode.Should().Be(ExitCodes.Success, extract.All);
+        pot.Entries.Single().ExtractedComments.Should().Equal("Format: {price:N2}");
+        again.Output.Should().Contain("Unchanged: ");
+        update.ExitCode.Should().Be(ExitCodes.Success, update.All);
+        before.Should().ContainSingle(x => x == "#. Format: {price:N2}");
+        File.ReadAllLines(folder.GetPath("Catalogs/da.po")).Should().Equal(before.Select(x => x == "#. Format: {price:N2}" ? "#. Format: {price:C}" : x));
+        export.Output.Should().Contain("nothing to translate");
+    }
+
+    [Test]
+    [RequiresGettext]
     public async Task Update_When_ThePathHasSpacesAndNonAsciiCharacters_Then_TheToolsStillRun()
     {
         using var folder = new TempFolder();
@@ -129,6 +173,11 @@ public class RealGettextTest
         PoReader.ReadFile(folder.GetPath("Kataloger med æøå/da.po")).Find(new PoKey(null, "Close")).Should().NotBeNull();
         compile.ExitCode.Should().Be(ExitCodes.Success, compile.All);
         File.Exists(folder.GetPath("Kataloger med æøå/da.mo")).Should().BeTrue();
+    }
+
+    private static void WriteUsage(TempFolder folder, string format)
+    {
+        folder.Write("Code.cs", "using Sundew.GetText;\n\npublic static class Code\n{\n    public static object Run(decimal price) => Texts.L($\"{price,10:" + format + "} each\");\n}\n");
     }
 
     internal static Catalog ReadMo(string path)

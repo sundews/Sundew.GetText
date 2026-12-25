@@ -24,7 +24,7 @@ using XamlNamespaces = Sundew.GetText.Xaml.Generator.Xaml.XamlNamespaces;
 /// <summary>
 /// Extracts the texts of <c>{sgt:Localize}</c>, <c>{sgt:Plural}</c> and a library's <c>{l:Localize}</c> and <c>{l:Plural}</c> from XAML and
 /// AXAML, with the scanners the generators use, so sgx sees each file as the generators do. A named text loses its specs, as the run
-/// time looks it up (<see cref="NamedHoles.GetCatalogMsgId"/>). The NullText of a plural is an entry of its own: a plain text in the
+/// time looks it up (<see cref="NamedHoles.GetCatalogMsgId"/>), and keeps them for the translator's note (<see cref="ExtractedText.Formats"/>). The NullText of a plural is an entry of its own: a plain text in the
 /// plural's domain and context, never formatted.
 /// </summary>
 internal sealed class XamlExtractor
@@ -366,7 +366,11 @@ internal sealed class XamlExtractor
 
         var msgIdPlural = pluralText is null ? null : (layout == NamedLayout.Malformed ? pluralText : NamedHoles.GetCatalogMsgId(pluralText, layout));
         var comments = element is null ? (IReadOnlyList<string>)Array.Empty<string>() : GetComments(element);
-        this.texts.Add(new ExtractedText(domain, context, msgId, msgIdPlural, isFormatted, path, line, comments));
+        this.texts.Add(new ExtractedText(domain, context, msgId, msgIdPlural, isFormatted, path, line, comments)
+        {
+            // Any other text is the msgid as written, formats and all.
+            Formats = layout == NamedLayout.Named ? ExtractedText.GetFormats(names, NamedHoles.GetSuffixes(text, pluralText, names)) : Array.Empty<KeyValuePair<string, string>>(),
+        });
     }
 
     private void AddNullText(string? domain, string? context, string nullText, string text, string? pluralText, string path, int line, int column, XElement? element)

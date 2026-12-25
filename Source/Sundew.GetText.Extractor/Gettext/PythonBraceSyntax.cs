@@ -12,7 +12,8 @@ namespace Sundew.GetText.Extractor.Gettext;
 /// <c>sgx import</c> does not take a translation that the next <c>sgx compile</c> rejects: a field name (<c>[A-Za-z0-9_]</c>, digits alone or
 /// a name), then <c>.name</c> and <c>[key]</c> parts, then an optional format specifier: one nested <c>{name}</c>, or
 /// <c>[[fill]align][sign][#][0][width][.precision][type]</c> with a type of <c>bcdoxXneEfFgG%</c>. No conversion (<c>!r</c>); <c>{{</c> and
-/// <c>}}</c> are literal braces and a lone <c>}</c> is text. A .NET format such as <c>{count:N0}</c> is not valid.
+/// <c>}}</c> are literal braces and a lone <c>}</c> is text. A .NET format such as <c>{count:N0}</c> is not valid, so the .NET formats are
+/// removed before (<see cref="Sundew.GetText.Shared.TranslationFormats"/>).
 /// </summary>
 internal static class PythonBraceSyntax
 {

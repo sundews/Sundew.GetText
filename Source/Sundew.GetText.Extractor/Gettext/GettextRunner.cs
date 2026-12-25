@@ -12,13 +12,16 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+using Sundew.GetText.Shared;
 
 /// <summary>
 /// Runs msgmerge and msgfmt the one way sgx ever runs them: in a fresh temporary folder with the inputs copied in as <c>in.po</c> and
 /// <c>in.pot</c>, so paths with spaces or non-ASCII characters never reach the tools, with <c>LC_ALL=C</c> and always the
-/// same options, so a no-op update is a no-op. The lines the tools print are mapped back to the real file names.
+/// same options, so a no-op update is a no-op. The lines the tools print are mapped back to the real file names. A .po whose translations write
+/// .NET formats, which <c>msgfmt -c</c> does not know, is checked as a copy without them (<see cref="TranslationFormats"/>).
 /// </summary>
 internal sealed class GettextRunner
 {
@@ -63,6 +66,11 @@ internal sealed class GettextRunner
     public static IReadOnlyList<string> CompileArguments { get; } = new[] { "-c", "--statistics", "-o", OutMo, InPo };
 
     /// <summary>
+    /// Gets the arguments of the msgfmt run that makes the .mo when a copy of the .po was checked: <see cref="CompileArguments"/> without <c>-c</c>.
+    /// </summary>
+    public static IReadOnlyList<string> CompileUncheckedArguments { get; } = new[] { "--statistics", "-o", OutMo, InPo };
+
+    /// <summary>
     /// Merges a .po with a template: <c>msgmerge --quiet --previous</c>.
     /// </summary>
     /// <param name="poPath">The .po.</param>
@@ -70,17 +78,27 @@ internal sealed class GettextRunner
     /// <returns>The result; <see cref="GettextResult.Output"/> holds the merged .po.</returns>
     public Task<GettextResult> MergeAsync(string poPath, string potPath)
     {
-        return this.RunAsync(MsgMerge, MergeArguments, poPath, potPath, OutPo);
+        return this.RunAsync(MsgMerge, MergeArguments, poPath, null, potPath, OutPo);
     }
 
     /// <summary>
-    /// Compiles a .po with its format checks: <c>msgfmt -c --statistics</c>.
+    /// Compiles a .po with its format checks: <c>msgfmt -c --statistics</c>, and once more without <c>-c</c> when a copy was checked.
     /// </summary>
     /// <param name="poPath">The .po.</param>
     /// <returns>The result; <see cref="GettextResult.Output"/> holds the .mo when msgfmt exited with 0.</returns>
-    public Task<GettextResult> CompileAsync(string poPath)
+    public async Task<GettextResult> CompileAsync(string poPath)
     {
-        return this.RunAsync(MsgFmt, CompileArguments, poPath, null, OutMo);
+        var problems = new List<KeyValuePair<int, string>>();
+        var po = await File.ReadAllBytesAsync(poPath).ConfigureAwait(false);
+        var copy = TranslationFormats.RemoveFromPo(po, problems);
+        var result = await this.RunAsync(MsgFmt, CompileArguments, poPath, copy ?? po, null, OutMo).ConfigureAwait(false);
+        if (copy != null && result.ExitCode == 0 && result.Failure is null)
+        {
+            var compiled = await this.RunAsync(MsgFmt, CompileUncheckedArguments, poPath, po, null, OutMo).ConfigureAwait(false);
+            result = compiled with { Messages = result.Messages.Where(x => x.Kind != GettextMessageKind.Statistics).Concat(compiled.Messages).ToList() };
+        }
+
+        return result with { FormatProblems = problems };
     }
 
     /// <summary>
@@ -177,12 +195,20 @@ internal sealed class GettextRunner
         return InPoName.Replace(text, poPath.Replace("$", "$$", StringComparison.Ordinal));
     }
 
-    private async Task<GettextResult> RunAsync(string tool, IReadOnlyList<string> arguments, string poPath, string? potPath, string outputName)
+    private async Task<GettextResult> RunAsync(string tool, IReadOnlyList<string> arguments, string poPath, byte[]? po, string? potPath, string outputName)
     {
         var folder = TemporaryFolders.Create();
         try
         {
-            File.Copy(poPath, Path.Combine(folder, InPo));
+            if (po is null)
+            {
+                File.Copy(poPath, Path.Combine(folder, InPo));
+            }
+            else
+            {
+                await File.WriteAllBytesAsync(Path.Combine(folder, InPo), po).ConfigureAwait(false);
+            }
+
             if (potPath != null)
             {
                 File.Copy(potPath, Path.Combine(folder, InPot));

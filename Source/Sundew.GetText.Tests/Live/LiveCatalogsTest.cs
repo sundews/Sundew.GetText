@@ -112,6 +112,31 @@ public class LiveCatalogsTest
     }
 
     [Test]
+    public void Text_When_ThePoWritesAFormat_Then_ItWinsAndASavedOneReplacesIt()
+    {
+        static string Po(string format) => LiveFolder.Po("Åbn") + "\n#, python-brace-format\nmsgid \"{price} each\"\nmsgstr \"{price" + format + "} stk.\"\n";
+        using var folder = new LiveFolder().Locate(DanishFile);
+        folder.Write(DanishFile, Po(":N0"));
+        var environment = new ManualEnvironment();
+        using var registration = LocalizationManager.RegisterCatalogs(Domain, folder.CreateSource(environment));
+        var price = 1234.6;
+        var text = new LocalizationManager(Cultures.Danish).Text(Domain, $"{price:N2} each");
+        var values = new List<string>();
+        using var subscription = text.Subscribe(new DelegateObserver(values.Add));
+
+        foreach (var format in new[] { ":N1", ":Q", string.Empty, ":" })
+        {
+            folder.Write(DanishFile, Po(format));
+            environment.RaiseChanged();
+            environment.RunTimer().Should().BeTrue();
+            text.Text.Should().Be(values[^1]);
+        }
+
+        // :Q cannot be used, so it shows as the code's N2 does.
+        values.Distinct().Should().Equal("1.235 stk.", "1.234,6 stk.", "1.234,60 stk.", "1234,6 stk.");
+    }
+
+    [Test]
     public void Text_When_ThePoIsSaved_Then_TheLiveTextIsRefreshedOnceTheFileHasSettled()
     {
         using var folder = CreateFolder("Åbn");

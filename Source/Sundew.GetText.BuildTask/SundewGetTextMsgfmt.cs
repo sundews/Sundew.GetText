@@ -15,6 +15,7 @@ using System.IO;
 using System.Security;
 using System.Text;
 using Microsoft.Build.Framework;
+using Sundew.GetText.Shared;
 
 /// <summary>
 /// Compiles a .po catalog with msgfmt -c and LC_ALL=C, reading the .po from stdin and writing the .mo to stdout, so no path reaches msgfmt's
@@ -24,10 +25,18 @@ using Microsoft.Build.Framework;
 /// the next build checks the .po again. A .po that does not exist, is a folder or cannot be read is error SGT2009, and msgfmt is not started.
 /// A cancelled build stops msgfmt.
 /// </summary>
+/// <remarks>
+/// A translation may write .NET formats in its placeholders, which msgfmt -c rejects in an entry with python-brace-format. Such a .po is checked
+/// as a copy without them (<see cref="TranslationFormats"/>), whose lines keep their numbers, and msgfmt without -c makes the .mo from the .po
+/// itself. A format that looks like Python's, or a width that is not a number, is warning SGT2010.
+/// </remarks>
 public sealed class SundewGetTextMsgfmt : Microsoft.Build.Utilities.Task, ICancelableTask
 {
     private const int DefaultTimeout = 300000;
     private const int StreamsTimeout = 5000;
+    private const string CheckArguments = "-c -o - -";
+    private const string CompileArguments = "-o - -";
+    private const string FormatCode = "SGT2010";
     private const string ByteOrderMarkHint = " (the file starts with a UTF-8 byte order mark, which msgfmt rejects; save it as UTF-8 without one)";
     private static readonly object ConsoleInputEncodingLock = new();
     private readonly object processLock = new();
@@ -80,9 +89,16 @@ public sealed class SundewGetTextMsgfmt : Microsoft.Build.Utilities.Task, ICance
 
         // The .po is read before msgfmt starts: msgfmt waits on stdin until it is closed, so a .po that cannot be read must never start it.
         var bytes = this.ReadPo();
+        var problems = new List<KeyValuePair<int, string>>();
         if (bytes != null)
         {
-            exitCode = this.Run(bytes, lines, output);
+            var copy = TranslationFormats.RemoveFromPo(bytes, problems);
+            exitCode = this.Run(copy ?? bytes, CheckArguments, lines, output);
+            if (copy != null && exitCode == 0 && !this.IsCancelled && !this.Log.HasLoggedErrors)
+            {
+                output.SetLength(0);
+                exitCode = this.Run(bytes, CompileArguments, lines, output);
+            }
         }
 
         // MSBuild reports the cancellation itself; the .mo is left out as on a failure.
@@ -90,6 +106,7 @@ public sealed class SundewGetTextMsgfmt : Microsoft.Build.Utilities.Task, ICance
         if (!isCancelled && !this.Log.HasLoggedErrors)
         {
             this.Report(MsgfmtOutput.Parse(lines), exitCode, StartsWithByteOrderMark(bytes));
+            this.ReportFormats(problems);
         }
 
         if (isCancelled || this.Log.HasLoggedErrors)
@@ -264,11 +281,11 @@ public sealed class SundewGetTextMsgfmt : Microsoft.Build.Utilities.Task, ICance
         return null;
     }
 
-    private int Run(byte[] bytes, List<string> lines, MemoryStream output)
+    private int Run(byte[] bytes, string arguments, List<string> lines, MemoryStream output)
     {
         var start = new ProcessStartInfo(this.Msgfmt)
         {
-            Arguments = "-c -o - -",
+            Arguments = arguments,
             UseShellExecute = false,
             RedirectStandardInput = true,
             RedirectStandardError = true,
@@ -373,6 +390,24 @@ public sealed class SundewGetTextMsgfmt : Microsoft.Build.Utilities.Task, ICance
             foreach (var text in output.Unlocated)
             {
                 this.Log.LogMessage(MessageImportance.Low, this.PoFile + ": msgfmt -c " + text);
+            }
+        }
+    }
+
+    private void ReportFormats(List<KeyValuePair<int, string>> problems)
+    {
+        // An error where the project treats the warning as one, so the .mo is not written and the next build reports it again. For -warnaserror on
+        // the command line MSBuild answers false in an SDK project and makes the warning an error itself, after which the .mo exists.
+        var isError = problems.Count > 0 && this.BuildEngine is IBuildEngine8 engine && engine.ShouldTreatWarningAsError(FormatCode);
+        foreach (var problem in problems)
+        {
+            if (isError)
+            {
+                this.Log.LogError(null, FormatCode, null, this.PoFile, problem.Key, 0, 0, 0, problem.Value);
+            }
+            else
+            {
+                this.Log.LogWarning(null, FormatCode, null, this.PoFile, problem.Key, 0, 0, 0, problem.Value);
             }
         }
     }

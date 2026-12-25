@@ -30,6 +30,8 @@
          generator's namespace, so they read its own descriptor table and model. -->
     <Compile Include="..\Shared\Generator\Model\DiagnosticInfo.cs" Link="Model\DiagnosticInfo.cs" />
     <Compile Include="..\Shared\Generator\Resolution\FormatChecks.cs" Link="Resolution\FormatChecks.cs" />
+    <!-- The test for a format written for Python, which the build task and sgx use for the .po files (SGT2010). -->
+    <Compile Include="..\Shared\Gettext\PythonFormat.cs" Link="Resolution\PythonFormat.cs" />
   </ItemGroup>
 
 </Project>

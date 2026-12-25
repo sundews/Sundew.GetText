@@ -46,6 +46,9 @@ public class TextChecksTest
     [Arguments("{0:.1%} done", ".1%")]
     [Arguments("{Price:>10}", ">10")]
     [Arguments("{Price:*^12}", "*^12")]
+    [Arguments("{Price:,}", ",")]
+    [Arguments("{Price:05d}", "05d")]
+    [Arguments("{Price:%Y-%m-%d}", "%Y-%m-%d")]
     public void Run_When_AFormatLooksLikePython_Then_SGT3015Warns(string text, string format)
     {
         var project = new WinUITestProject().AddPage("Main", $$"""<TextBlock Text="{sgt:Localize Text='{{text}}'}" sgt:Localizations.Argument0="{x:Bind ViewModel.Price}" />""");
@@ -57,21 +60,16 @@ public class TextChecksTest
     }
 
     [Test]
-    [Arguments("N2", false)]
-    [Arguments("0.00", false)]
-    [Arguments("#,##0.0", false)]
-    [Arguments("C", false)]
-    [Arguments("yyyy-MM-dd", false)]
-    [Arguments("s", false)]
-    [Arguments("D3", false)]
-    [Arguments(".2f", true)]
-    [Arguments(",.2f", true)]
-    [Arguments("08.3e", true)]
-    [Arguments("<8", true)]
-    [Arguments("0>5", true)]
-    public void LooksLikePython_When_AFormatIsGiven_Then_OnlyPythonSpecsMatch(string format, bool expected)
+    [Arguments("0.0%")]
+    [Arguments("#,##0.0%")]
+    [Arguments("0.0s")]
+    public void Run_When_ADotNetFormatResemblesPython_Then_NoDiagnostic(string format)
     {
-        FormatChecks.LooksLikePython(format).Should().Be(expected);
+        var project = new WinUITestProject().AddPage("Main", $$"""<TextBlock Text="{sgt:Localize Text='{Price:{{format}}}'}" sgt:Localizations.Argument0="{x:Bind ViewModel.Price}" />""");
+
+        var result = WinUIGeneratorHarness.Run(project);
+
+        result.GeneratorDiagnostics.Should().BeEmpty(WinUIHarnessResult.Describe(result.GeneratorDiagnostics));
     }
 
     [Test]

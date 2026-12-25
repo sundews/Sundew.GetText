@@ -150,6 +150,39 @@ public class ProvideValueTest
     }
 
     [Test]
+    public Task LocalizeAndPlural_When_TheTranslationWritesAFormat_Then_ItWins()
+    {
+        return AvaloniaUi.Run(() =>
+        {
+            using var language = new LanguageScope("en");
+            using var catalogs = LocalizationManager.RegisterCatalogs("AvFormats", new DictionaryCatalogSource()
+                .Add("da", "{Total} pages", "{Total:N3} sider")
+                .Add("da", "{0:N1} pages", "{0} sider")
+                .Add("da", "{FileCount} file", "{FileCount} fil", "{FileCount:N2} filer")
+                .Add("da", "{0:N1} file", "{0:N0} fil", "{0:Q} filer"));
+            var model = new ViewModel { Total = 7, FileCount = 1 };
+            var named = new TextBlock { DataContext = model };
+            var numbered = new TextBlock { DataContext = model };
+            var namedPlural = new TextBlock { DataContext = model };
+            var numberedPlural = new TextBlock { DataContext = model };
+
+            Bind(named, new LocalizeExtension("{Total:N1} pages", new ReflectionBinding("Total")) { Domain = "AvFormats" });
+            Bind(numbered, new LocalizeExtension("{0:N1} pages", new ReflectionBinding("Total")) { Domain = "AvFormats" });
+            Bind(namedPlural, new PluralExtension("{FileCount:N1} file", "{FileCount:N1} files") { Count = new ReflectionBinding("FileCount"), Domain = "AvFormats" });
+            Bind(numberedPlural, new PluralExtension("{0:N1} file", "{0:N1} files") { Count = new ReflectionBinding("FileCount"), Domain = "AvFormats" });
+
+            Texts(named, numbered, namedPlural, numberedPlural).Should().Equal("7.0 pages", "7.0 pages", "1.0 file", "1.0 file");
+            LanguageScope.Set("da");
+            AvaloniaUi.Pump();
+            Texts(named, numbered, namedPlural, numberedPlural).Should().Equal("7,000 sider", "7,0 sider", "1,0 fil", "1 fil");
+            model.Total = 8;
+            model.FileCount = 1200;
+            AvaloniaUi.Pump();
+            Texts(named, numbered, namedPlural, numberedPlural).Should().Equal("8,000 sider", "8,0 sider", "1.200,00 filer", "1.200,0 filer");
+        });
+    }
+
+    [Test]
     public Task Localize_When_ANameHasNoArgument_Then_TheHoleShowsRaw()
     {
         return AvaloniaUi.Run(() =>

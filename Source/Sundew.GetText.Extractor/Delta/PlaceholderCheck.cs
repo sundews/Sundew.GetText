@@ -12,6 +12,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Sundew.GetText.Extractor.Po;
+using Sundew.GetText.Shared;
 
 /// <summary>
 /// The placeholder check of <c>sgx import</c>, as <c>msgfmt -c</c> does it, so an entry that would fail the check is
@@ -19,10 +20,13 @@ using Sundew.GetText.Extractor.Po;
 /// <list type="bullet">
 /// <item><c>python-brace-format</c>: a msgstr names only placeholders of the msgid (of msgid_plural for a plural), and holds all of them,
 /// except a plural form used for at most four values of n (msgstr[0] of <c>n != 1</c>, probed with msgfmt 1.0);</item>
-/// <item><c>csharp-format</c>: the argument count (highest index + 1) equals the msgid's, or is not above it in such a plural form;</item>
+/// <item><c>csharp-format</c>: the argument count (highest index + 1) equals the msgid's, or is not above it in such a plural form, and no width
+/// has spaces around it, unless the msgid has such a width too, because msgfmt then skips the entry;</item>
 /// <item>no format flag: a msgstr with a <c>{name}</c> placeholder the msgid does not have (a false friend such as <c>Pause sync</c> →
 /// <c>Senest synkroniseret {time}</c>, which msgfmt does not check);</item>
-/// <item>a <c>python-brace-format</c> msgstr that msgfmt's grammar rejects, such as <c>{count:N0}</c> (<see cref="Gettext.PythonBraceSyntax"/>);</item>
+/// <item>a <c>python-brace-format</c> msgstr that msgfmt's grammar rejects without its .NET formats and widths, which it may have
+/// (<see cref="Gettext.PythonBraceSyntax"/>);</item>
+/// <item>with either flag: a format that looks like Python's, such as <c>.2f</c>, or a width that is not a number (<see cref="TranslationFormats"/>);</item>
 /// <item>every entry: a msgstr that does not begin and end with <c>\n</c> as the msgid does.</item>
 /// </list>
 /// Names are read with the run time's hole grammar (<c>NamedHoles</c>), so <c>{user.Name}</c> and <c>{user.Email}</c> differ, as they do at
@@ -59,10 +63,11 @@ internal static class PlaceholderCheck
             switch (language)
             {
                 case PythonBrace:
-                    CheckNames(source, translation, label, strict, problems);
+                    CheckNames(source, RemoveFormats(translation, label, problems), label, strict, problems);
                     break;
                 case CSharp:
-                    CheckIndexes(source, translation, label, strict, problems);
+                    CheckIndexes(source, RemoveFormats(translation, label, problems), label, strict, problems);
+                    CheckWidths(source, translation, label, problems);
                     break;
                 case null:
                     CheckUnformatted(entry, translation, label, problems);
@@ -87,11 +92,19 @@ internal static class PlaceholderCheck
         }
     }
 
+    private static string RemoveFormats(string translation, string label, List<string> problems)
+    {
+        var found = new List<string>();
+        var result = TranslationFormats.Remove(translation, found);
+        problems.AddRange(found.Select(x => label + ": " + x));
+        return result;
+    }
+
     private static void CheckNames(string source, string translation, string label, bool strict, List<string> problems)
     {
         if (!Gettext.PythonBraceSyntax.IsValid(translation))
         {
-            problems.Add(label + " is not a valid Python brace format for msgfmt -c (an unmatched brace, or a .NET format such as {count:N0})");
+            problems.Add(label + " is not a valid Python brace format for msgfmt -c (an unmatched brace or an invalid name)");
             return;
         }
 
@@ -131,6 +144,29 @@ internal static class PlaceholderCheck
         {
             problems.Add(label + " uses " + actual.Value.ToString(CultureInfo.InvariantCulture) + " arguments, the msgid " + expected.ToString(CultureInfo.InvariantCulture));
         }
+    }
+
+    private static void CheckWidths(string source, string translation, string label, List<string> problems)
+    {
+        if (GetSpacedWidths(source).Count > 0)
+        {
+            return;
+        }
+
+        foreach (var placeholder in GetSpacedWidths(translation))
+        {
+            problems.Add(label + " has spaces around the width of {" + placeholder + "}, which msgfmt -c does not allow");
+        }
+    }
+
+    /// <summary>
+    /// Gets the placeholders with a space beside their width, as in <c>{0, 5}</c>, which .NET allows.
+    /// </summary>
+    private static List<string> GetSpacedWidths(string format)
+    {
+        var holes = new List<KeyValuePair<string, string>>();
+        _ = Sundew.GetText.Internal.NamedHoles.TryAddHoles(format, holes);
+        return holes.Where(x => x.Value.StartsWith(',') && x.Value.Split(':')[0].Contains(' ', StringComparison.Ordinal)).Select(x => x.Key).Distinct(StringComparer.Ordinal).ToList();
     }
 
     private static void CheckUnformatted(PoEntry entry, string translation, string label, List<string> problems)

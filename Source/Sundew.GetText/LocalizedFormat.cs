@@ -171,8 +171,9 @@ public sealed partial class LocalizedFormat : ILocalized, INotificationOwner, IL
             return this.Manager.TranslateShaped(state, this.Domain, this.Context, this.shape, arguments);
         }
 
-        var translation = this.Manager.Translate(state, this.Domain, this.Context, this.Id);
-        return arguments.Length == 0 ? translation : this.Manager.FormatTranslation(state, translation, this.Id, arguments);
+        return arguments.Length == 0
+            ? this.Manager.Translate(state, this.Domain, this.Context, this.Id)
+            : this.Manager.TranslateNumberedFormat(state, this.Domain, this.Context, this.Id, arguments);
     }
 
     private void CheckIndex(int index)

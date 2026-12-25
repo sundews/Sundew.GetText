@@ -15,6 +15,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
+#. Format: {0:N2}
 #: ../Program.cs:259
 #, python-brace-format
 msgid "Balance: {0}"
@@ -26,7 +27,7 @@ msgstr ""
 
 #: ../Program.cs:63 ../Program.cs:150 ../Program.cs:228 ../Program.cs:246
 #: ../Program.cs:248 ../Program.cs:321 ../Program.cs:412 ../Program.cs:419
-#: ../Program.cs:529 ../Program.cs:556
+#: ../Program.cs:531 ../Program.cs:558
 msgid "Open"
 msgstr ""
 
@@ -39,7 +40,7 @@ msgstr ""
 msgid "Signed in as {0}"
 msgstr ""
 
-#: ../Program.cs:265 ../Program.cs:532
+#: ../Program.cs:265 ../Program.cs:534
 #, python-brace-format
 msgid "Signed in as {user}"
 msgstr ""
@@ -103,12 +104,13 @@ msgstr ""
 msgid "{files} {open} {custom}"
 msgstr ""
 
-#: ../Program.cs:506 ../Program.cs:515
+#. Format: {size:N1}
+#: ../Program.cs:506 ../Program.cs:515 ../Program.cs:518
 #, python-brace-format
 msgid "{size} MB free"
 msgstr ""
 
-#: ../Program.cs:530
+#: ../Program.cs:532
 #, python-brace-format
 msgid "{total} file"
 msgid_plural "{total} files"
@@ -122,7 +124,7 @@ msgid_plural "{total} of {total} files"
 msgstr[0] ""
 msgstr[1] ""
 
-#: ../Program.cs:535
+#: ../Program.cs:537
 #, python-brace-format
 msgctxt "Disk"
 msgid "{0} file"
@@ -138,7 +140,7 @@ msgid_plural "{disk} files"
 msgstr[0] ""
 msgstr[1] ""
 
-#: ../Program.cs:210 ../Program.cs:534
+#: ../Program.cs:210 ../Program.cs:536
 msgctxt "Menu"
 msgid "Open"
 msgstr ""

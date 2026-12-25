@@ -47,13 +47,13 @@ public class NamedMsgIdTest
     }
 
     [Test]
-    public void L_When_TheTranslatorWritesAnAlignmentOrFormat_Then_TheCodesApplyInstead()
+    public void L_When_TheTranslationWritesNoAlignmentOrFormat_Then_TheCodesApply()
     {
-        var manager = CreateManager(Cultures.Danish, T("{size} MB", "{size:.1f} MB"), T("{size} of {total} MB", "{total,20} MB, {size:X} brugt"));
+        var manager = CreateManager(Cultures.Danish, T("{size} MB", "{size} MB i alt"), T("{size} of {total} MB", "{total} MB, {size} brugt"));
         var size = 1234.56;
         var total = 2000.0;
 
-        Texts.For(manager).L($"{size:N1} MB").Text.Should().Be("1.234,6 MB");
+        Texts.For(manager).L($"{size:N1} MB").Text.Should().Be("1.234,6 MB i alt");
         Texts.For(manager).L($"{size:N1} of {total,8:N0} MB").Text.Should().Be("   2.000 MB, 1.234,6 brugt");
     }
 
@@ -147,7 +147,7 @@ public class NamedMsgIdTest
     [Test]
     public void LN_When_ANameIsOnlyInTheSingular_Then_ItIsAnArgumentAfterThePluralsNames()
     {
-        var manager = CreateManager(Cultures.Danish, P("{name} has one file", "{count} files", "{name} har én fil", "{count:D3} filer hos {name}"));
+        var manager = CreateManager(Cultures.Danish, P("{name} has one file", "{count} files", "{name} har én fil", "{count} filer hos {name}"));
         var name = "Kim";
         var count = 3;
 

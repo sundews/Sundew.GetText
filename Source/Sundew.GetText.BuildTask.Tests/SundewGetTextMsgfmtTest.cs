@@ -153,6 +153,94 @@ public class SundewGetTextMsgfmtTest
     }
 
     [Test]
+    public void Execute_When_ATranslationHasItsOwnFormats_Then_TheMoHasThem()
+    {
+        using var folder = new TestFolder();
+        var po = folder.WritePo("App.po", Priced("{price,12:#,##0.0%} for {navn}").Replace("{price} each", "{price} for {navn}") + "\n" + Open);
+        var (task, engine) = Create(TestFolder.Msgfmt, po, folder.GetPath("App.mo"));
+
+        var result = task.Execute();
+
+        result.Should().BeTrue();
+        engine.Errors.Should().BeEmpty();
+        engine.Warnings.Should().BeEmpty();
+        Encoding.UTF8.GetString(File.ReadAllBytes(task.MoFile)).Should().Contain("{price,12:#,##0.0%} for {navn}").And.Contain("Åbn");
+    }
+
+    [Test]
+    public void Execute_When_ATranslationWithFormatsHasAWrongName_Then_SGT2004IsReportedAtItsLineAndNoMoIsWritten()
+    {
+        using var folder = new TestFolder();
+        var po = folder.WritePo("App.po", Priced("\"\n\"{price:N\"\n\"0} kr") + "\n" + Priced("{pris:N0}").Replace("each", "piece"));
+        var (task, engine) = Create(TestFolder.Msgfmt, po, folder.GetPath("App.mo"));
+
+        var result = task.Execute();
+
+        result.Should().BeFalse();
+        var error = engine.Errors.Should().ContainSingle().Subject;
+        error.Code.Should().Be("SGT2004");
+        error.LineNumber.Should().Be(15);
+        error.Message.Should().Contain("'price'");
+        File.Exists(task.MoFile).Should().BeFalse();
+    }
+
+    [Test]
+    [Arguments("{price:.2f}", "the format '.2f' of {price} looks like Python's")]
+    [Arguments("{price,x}", "the width 'x' of {price} is not a number")]
+    public void Execute_When_AFormatCannotBeRight_Then_SGT2010IsAWarningAtItsLineAndTheMoIsWritten(string placeholder, string message)
+    {
+        using var folder = new TestFolder();
+        var po = folder.WritePo("App.po", Open + "\n" + Priced(placeholder));
+        var (task, engine) = Create(TestFolder.Msgfmt, po, folder.GetPath("App.mo"));
+
+        var result = task.Execute();
+
+        result.Should().BeTrue();
+        engine.Errors.Should().BeEmpty();
+        var warning = engine.Warnings.Should().ContainSingle().Subject;
+        warning.Code.Should().Be("SGT2010");
+        warning.File.Should().Be(po);
+        warning.LineNumber.Should().Be(12);
+        warning.Message.Should().StartWith(message);
+        File.Exists(task.MoFile).Should().BeTrue();
+    }
+
+    [Test]
+    public void Execute_When_TheBuildTreatsSGT2010AsAnError_Then_NoMoIsWrittenSoTheNextBuildReportsItAgain()
+    {
+        using var folder = new TestFolder();
+        var po = folder.WritePo("App.po", Priced("{price:.2f}"));
+        var (task, engine) = Create(TestFolder.Msgfmt, po, folder.Write("App.mo", "old"));
+        engine.WarningsAsErrors.Add("SGT2010");
+
+        var result = task.Execute();
+
+        result.Should().BeFalse();
+        engine.Warnings.Should().BeEmpty();
+        var error = engine.Errors.Should().ContainSingle().Subject;
+        error.Code.Should().Be("SGT2010");
+        error.LineNumber.Should().Be(9);
+        File.Exists(task.MoFile).Should().BeFalse();
+    }
+
+    [Test]
+    [Arguments("{price}", "[-c -o - -]")]
+    [Arguments("{price:N0}", "[-c -o - -][-o - -]")]
+    public void Execute_When_APoIsCompiled_Then_MsgfmtRunsTwiceOnlyForAPoWithFormats(string placeholder, string expected)
+    {
+        using var folder = new TestFolder();
+        var po = folder.WritePo("App.po", Priced(placeholder));
+        var log = folder.GetPath("runs.txt");
+        var msgfmt = folder.Write("msgfmt.cmd", "@more > nul\r\n@<nul set /p=[%*]>> \"" + log + "\"\r\n@exit /b 0\r\n");
+        var (task, engine) = Create(msgfmt, po, folder.GetPath("App.mo"));
+
+        var result = task.Execute();
+
+        result.Should().BeTrue(string.Join("; ", engine.Errors.Select(x => x.Message)));
+        File.ReadAllText(log).Should().Be(expected);
+    }
+
+    [Test]
     public void Execute_When_MsgfmtWritesAnErrorOverTwoLines_Then_ItIsOneSGT2004AtTheEntry()
     {
         using var folder = new TestFolder();
@@ -413,6 +501,11 @@ public class SundewGetTextMsgfmtTest
 
         result.Should().BeFalse();
         engine.Errors.Should().ContainSingle().Which.Message.Should().Be("msgfmt -c failed with exit code 3.");
+    }
+
+    private static string Priced(string translation)
+    {
+        return "#, python-brace-format\nmsgid \"{price} each\"\nmsgstr \"" + translation + "\"\n";
     }
 
     private static (SundewGetTextMsgfmt Task, TestBuildEngine Engine) Create(string msgfmt, string po, string mo)

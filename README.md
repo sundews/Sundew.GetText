@@ -188,7 +188,8 @@ domain is among its inputs, or with `--foreign-domains`; otherwise it reports SG
 `CultureInfo.CurrentUICulture` of the setting thread and `CultureInfo.DefaultThreadCurrentUICulture`. In an `async` method the first of the
 two lasts only until the method returns to its caller, see [Wait for a language change](#wait-for-a-language-change). It is `false` by default,
 and it never sets `CultureInfo.CurrentCulture`. Arguments with a format, such as `{0:N2}` or `{Price:C}`, are formatted with the culture of the
-language, the manager's `Culture`, in code and in XAML. The [Catalog API](#the-catalog-api) formats with the catalog's culture.
+language, the manager's `Culture`, in code and in XAML; a translation may write another format, see
+[Formats in translations](#formats-in-translations). The [Catalog API](#the-catalog-api) formats with the catalog's culture.
 
 A manager raises `PropertyChanged` for `Culture`, `AvailableCultures` and `CatalogMode`, so a binding to
 `LocalizationManager.Default.Culture` follows it, also when another thread changes it. `PropertyChanged` is an ordinary event, which keeps
@@ -440,7 +441,7 @@ argument.
 | Text | `Text="{sgt:Localize 'Open file'}"` | Works on any bindable property, such as `Content`, `Header` or a tooltip. A single word needs no quotes. |
 | Text in a context | `Text="{sgt:Localize Open, Context=Menu}"` | The context is the `msgctxt`. |
 | Element syntax | `<sgt:Localize Text="Cancel" />` | Inside a property element, such as `<Button.Content>`. The arguments can be its children: `<sgt:Localize Text="Signed in as {0}"><Binding Path="UserName" /></sgt:Localize>`. |
-| Numbered arguments | `Text="{sgt:Localize 'Signed in as {0}', {Binding UserName}}"` | .NET formats such as `{0:N2}` work. The first four arguments (three for a plural) may be positional; `Argument0=` to `Argument9=` set them by number. An argument may be a constant. |
+| Numbered arguments | `Text="{sgt:Localize 'Signed in as {0}', {Binding UserName}}"` | .NET formats such as `{0:N2}` work, see [Formats in translations](#formats-in-translations). The first four arguments (three for a plural) may be positional; `Argument0=` to `Argument9=` set them by number. An argument may be a constant. |
 | Named arguments | `Text="{sgt:Localize '{}{Done} of {Total} files', {Binding Done}, {Binding Total}}"` | An argument is named by the last part of its binding path, so a translation may reorder the names. An argument without a name, such as a constant, `{Binding}` or a path that ends in an indexer, fills only the placeholder with its number; a named placeholder without its argument stays visible. |
 | Arguments with a given name | `Text="{sgt:Localize '{}{Who} signed in', {sgt:Arg Who, {Binding UserName}}}"` | For a constant, a binding without a path or a path that does not end in the name. The long form is `{sgt:Arg Placeholder=Who, Value={Binding UserName}}`. |
 | Enum | `Text="{sgt:Localize Value={Binding Status}}"` | The enum is declared with `[LocalizedEnum]` in C#. `Context=` replaces the enum's name as the context. |
@@ -552,6 +553,41 @@ The build checks the texts and arguments in XAML. The diagnostics about how a te
 | SGT3025 (warning) | A numbered placeholder has no argument with its number, so it shows nothing, or shares its argument with a named placeholder, so both show the same value. |
 | SGT3026 (warning, not on WinUI) | A `{sgt:Localize}` has arguments but no text, so they are not shown. |
 
+### Formats in translations
+The source text gives a value its format, as in `L($"{price,12:N2} each")` in code or `'{}{Price,12:N2} each'` in XAML. A translation may
+write another format or width in its placeholder, and what the translation writes wins. What it does not write comes from the source
+text, the width and the format each by itself:
+
+| In the `msgstr` | Shown |
+| ----------- | ----------- |
+| `{price}` | As in the source text: `N2` in 12 characters. |
+| `{price:N0}` | `N0`, in 12 characters. |
+| `{price,0}` | `N2`, without the width. |
+| `{price:}` | The plain value without a format, in 12 characters. |
+
+This holds for every placeholder, named or numbered, in code and in XAML, and for each form of a plural. The formats are .NET formats, such
+as `N0`, `C` or `d. MMMM yyyy`, and the language's culture applies.
+
+* When the value cannot be shown with the translation's format, such as `{price:D}` for a `double`, the translation is shown with the formats of
+  the source text, and a trace message names it once. A misspelt name or a missing brace still shows the source text.
+* The `msgid` of a named placeholder has no format, so `$"{price:N2} each"` and `$"{price:C} each"` are one entry, `{price} each`, and a format
+  in its translation applies to both. A context separates them: `LC("Total", $"{price:C} each")`.
+* A number with two formats or two widths in one source text, such as `'{}{0:d} at {0:t}'`, has no single one to take over: its translation
+  writes them too, and when one of them cannot be used, the source text is shown.
+* In a plural, a named placeholder takes the format it has in the plural text, for every form. A numbered one takes the format of the source text
+  for the count: that of the singular text for 1, else that of the plural text.
+* `sgx extract` writes a format that the `msgid` does not show into a comment for the translator, such as `#. Format: {price:N2}`, or
+  `#. Format: {price:C} or {price:N2}` when the code uses several. A usage without a format counts as `{price}`; a width is left out. A
+  changed format changes only this comment, and no translation becomes fuzzy.
+* `msgfmt -c` still checks the names, in the build and in `sgx`, which leave the formats out of the check. A format written for Python, such as
+  `{price:.2f}`, or a width that is not a number is reported with its file and line: as the warning SGT2010 when the build compiles the `.po`, as a
+  warning by `sgx compile`, and as an error by `sgx stats --check`. `sgx import` imports such a translation as fuzzy.
+* In a `.po` file saved in Shift_JIS, GBK, GB18030, Big5 or Johab, `msgfmt -c` still checks the formats too and rejects one such as `{price:N0}`
+  (SGT2004); save the file as UTF-8.
+* `.po` files that the app reads while it runs are [not checked](#edit-translations-while-the-app-runs).
+* Other tools that run `msgfmt -c` themselves or compare placeholders, such as translation editors and translation platforms, may complain about a
+  format in a translation. It works all the same.
+
 ### Extracting strings
 `sgx` (Sundew.GetText.Extractor) reads the C# and XAML files of solutions, projects or folders (the current folder by default) and
 keeps the catalogs in step with the code:
@@ -594,7 +630,8 @@ the newest Gettext.Tools package in the NuGet package folder, else from `PATH`.
 `export -o` writes the deltas to another folder. `import --dry-run` and `add --dry-run` report what they would write, and
 `import --machine-translated` keeps every imported entry fuzzy, so nothing machine-translated ships unreviewed. In a continuous
 integration build, `extract --check` and `update --check` write nothing and fail when a file would change, and `stats` fails when a
-`.po` is out of step with its `.pot`; `stats --check` also runs `msgfmt -c`:
+`.po` is out of step with its `.pot`; `stats --check` also runs `msgfmt -c` and checks the
+[formats in translations](#formats-in-translations):
 ```
 sgx extract --check
 sgx update --check
@@ -780,6 +817,7 @@ Committed `.mo` files are embedded with `<SundewGetTextCatalog Include="Locales\
 | SGT2007 (error) | A `SundewGetTextPo` has a `Link` that is rooted or goes up with `..`. |
 | SGT2008 (error) | Two `.po` files would be embedded under one name (such as `..\Shared\da\App.po` and `..\Shared\de\App.po` without a `Link`). |
 | SGT2009 (error) | A `SundewGetTextPo` names a `.po` file that does not exist, is a folder or cannot be read; `msgfmt` is not started. |
+| SGT2010 (warning) | A translation has a format that is written for Python, such as `{price:.2f}`, or a width that is not a number, see [Formats in translations](#formats-in-translations). Reported at the file and line when the `.po` is compiled, so an unchanged build does not repeat it. Where the project makes it an error, with `<WarningsAsErrors>SGT2010</WarningsAsErrors>` or `MSBuildTreatWarningsAsErrors` (`TreatWarningsAsErrors` alone does not), the `.mo` is not written and the next build reports it again. |
 
 ### Edit translations while the app runs
 A developer who works on translations can build with the `.po` files themselves. The running application then shows each saved change at
@@ -809,8 +847,8 @@ integration build keep compiling `.mo` files.
    [language menu](#language-menu) lists it.
 
 What to know:
-* Such a build does not check the translations. A placeholder missing from a translation, which fails a normal build (SGT2004), is not
-  reported. Run `sgx stats --check` before committing; the continuous integration build checks them too.
+* Such a build does not check the translations. A placeholder missing from a translation, which fails a normal build (SGT2004), or a format
+  written for Python (SGT2010) is not reported. Run `sgx stats --check` before committing; the continuous integration build checks them too.
 * A `.po` file saved with an error keeps the texts it had, and `LocalizationManager.CatalogLoadFailed` reports the file and the line. The next
   good save is shown.
 * A new text in the code still needs a build, `sgx extract` and `sgx update`.
@@ -1092,7 +1130,8 @@ A `.po` file is read with `new Catalog(new PoLoader("locales/ru.po"), new Cultur
 malformed one throws a `CatalogLoadingException` with the line number.
 
 Interpolated strings are looked up by their numbered format here: `$"Hello, {name}!"` is looked up as `Hello, {0}!`, but `sgx` extracts it
-as `Hello, {name}!`, so its translation is not found. Write the numbered format, as above.
+as `Hello, {name}!`, so its translation is not found. Write the numbered format, as above. A translation is formatted as it is written:
+[Formats in translations](#formats-in-translations) does not apply here.
 
 `CatalogManager.Catalog` caches one catalog per domain and `CultureInfo.CurrentUICulture`, which `LocalizationManager.Default.Culture`
 sets too when `LocalizationManager.Default.SynchronizeUICulture` is `true`. By default the domain is the name of the calling assembly;

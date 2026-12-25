@@ -7,6 +7,7 @@
 
 namespace Sundew.GetText.Extractor.Gettext;
 
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -19,6 +20,11 @@ using System.Linq;
 /// <param name="Messages">The lines the tool printed.</param>
 internal sealed record GettextResult(int ExitCode, string? Failure, byte[]? Output, IReadOnlyList<GettextMessage> Messages)
 {
+    /// <summary>
+    /// Gets the line and the text of each format in the translations that cannot be right, which msgfmt does not report.
+    /// </summary>
+    public IReadOnlyList<KeyValuePair<int, string>> FormatProblems { get; init; } = Array.Empty<KeyValuePair<int, string>>();
+
     /// <summary>
     /// Gets the statistics line of msgfmt, or <see langword="null"/>.
     /// </summary>

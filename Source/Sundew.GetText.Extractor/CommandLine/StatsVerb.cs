@@ -53,7 +53,7 @@ internal sealed class StatsVerb : IVerb
     public IReadOnlyList<string> Projects => this.projects;
 
     /// <summary>
-    /// Gets a value indicating whether to run <c>msgfmt -c</c> on every .po too.
+    /// Gets a value indicating whether to run <c>msgfmt -c</c> on every .po too, and to check the formats in the translations.
     /// </summary>
     public bool Check { get; private set; }
 
@@ -87,7 +87,7 @@ internal sealed class StatsVerb : IVerb
     {
         argumentsBuilder.AddOptional(null, "pot", () => this.Pot, x => this.Pot = x, "The template to compare with; fails when a .po is out of step", true);
         argumentsBuilder.AddOptionalList(null, "po", this.poFiles, "The .po files to count; takes the values up to the next option, so put the inputs before it", true);
-        argumentsBuilder.AddSwitch(null, "check", this.Check, x => this.Check = x, "Also runs GNU gettext's msgfmt -c on every .po");
+        argumentsBuilder.AddSwitch(null, "check", this.Check, x => this.Check = x, "Also runs GNU gettext's msgfmt -c on every .po and checks the formats in the translations");
         argumentsBuilder.AddSwitch(null, "json", this.Json, x => this.Json = x, "Prints one JSON array");
         argumentsBuilder.AddOptional(null, "gettext", () => this.Gettext, x => this.Gettext = x, "The folder of GNU gettext's msgmerge and msgfmt; only this folder is used when given", true);
         argumentsBuilder.AddOptional(null, "timeout", () => this.Timeout, x => this.Timeout = x, "The seconds after which a gettext tool is stopped", defaultValueText: "120");

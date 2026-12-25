@@ -16,7 +16,7 @@ using Sundew.GetText.Internal;
 
 /// <summary>
 /// Builds the .pot of a domain from its texts: one entry per key (msgctxt, msgid), sorted ordinally with no context first, with the comments,
-/// references and format flag of every call site.
+/// formats, references and format flag of every call site.
 /// </summary>
 internal static class CatalogBuilder
 {
@@ -160,6 +160,12 @@ internal static class CatalogBuilder
             }
         }
 
+        var formats = DescribeFormats(key.Id, idPlural, group);
+        if (formats.Length != 0)
+        {
+            entry.ExtractedComments.Add(formats);
+        }
+
         var formatted = group.Any(x => x.IsFormatted);
         if (formatted && group.Any(x => !x.IsFormatted))
         {
@@ -181,6 +187,38 @@ internal static class CatalogBuilder
         }
 
         return entry;
+    }
+
+    /// <summary>
+    /// Describes the formats that the msgid does not show, for the translator: <c>Format: {price:N2}</c>, or <c>{price:C} or {price:N2}</c> when the
+    /// call sites differ. The placeholders have the order of the msgid, so moving code does not change the text.
+    /// </summary>
+    private static string DescribeFormats(string id, string? idPlural, List<ExtractedText> group)
+    {
+        var names = new List<string>();
+        if (!NamedHoles.TryAddNames(id, names) || (idPlural != null && !NamedHoles.TryAddNames(idPlural, names)))
+        {
+            return string.Empty;
+        }
+
+        var descriptions = new List<string>();
+        foreach (var name in names)
+        {
+            var formats = group.SelectMany(x => GetFormats(x, name)).Distinct(StringComparer.Ordinal).ToList();
+            if (formats.Exists(x => x.Length != 0))
+            {
+                descriptions.Add(string.Join(" or ", formats.Select(x => "{" + name + x + "}").Order(StringComparer.Ordinal)));
+            }
+        }
+
+        // A comment is one line.
+        return descriptions.Count == 0 ? string.Empty : ("Format: " + string.Join(", ", descriptions)).ReplaceLineEndings(" ");
+    }
+
+    private static IEnumerable<string> GetFormats(ExtractedText text, string name)
+    {
+        // A text that gives no formats of its own has them in the msgid, or has none.
+        return text.Formats.Count == 0 && text.IsFormatted ? new[] { string.Empty } : text.Formats.Where(x => x.Key == name).Select(x => x.Value);
     }
 
     private static void AddReferences(PoEntry entry, List<ExtractedText> group, string potFolder, ReferenceLocation location)

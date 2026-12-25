@@ -583,7 +583,7 @@ public sealed class LocalizationManager : INotifyPropertyChanged
     public string GetPluralString(string domain, string text, string pluralText, long count)
     {
         CheckPlural(domain, text, pluralText);
-        return this.TranslatePluralFormat(this.State, domain, null, text, pluralText, count, ReadOnlySpan<object?>.Empty);
+        return this.TranslateCountedPlural(this.State, domain, null, text, pluralText, count);
     }
 
     /// <summary>
@@ -628,7 +628,7 @@ public sealed class LocalizationManager : INotifyPropertyChanged
     {
         CheckPlural(domain, text, pluralText);
         CheckContext(context);
-        return this.TranslatePluralFormat(this.State, domain, context, text, pluralText, count, ReadOnlySpan<object?>.Empty);
+        return this.TranslateCountedPlural(this.State, domain, context, text, pluralText, count);
     }
 
     /// <summary>
@@ -723,9 +723,14 @@ public sealed class LocalizationManager : INotifyPropertyChanged
     /// <remarks>
     /// A named msgid (<c>{Done} of {Total} files</c>) takes one argument per name, in the order the names first appear. Its translations
     /// may reorder the names; each is converted once per catalog entry, names matched ordinally. The alignment and format written in the
-    /// msgid (<c>{Price:N2}</c>) apply to every translation, whose own are dropped, and they are not part of the msgid the catalogs are
-    /// searched for (<c>{Price} each</c> for <c>{Price:N2} each</c>), as in C#. A translation with an unknown name or broken braces
-    /// falls back to the msgid. A numbered msgid (<c>{0} files</c>) and its translations are used as written.
+    /// msgid (<c>{Price:N2}</c>) are not part of the msgid the catalogs are searched for (<c>{Price} each</c> for <c>{Price:N2} each</c>), as
+    /// in C#. A numbered msgid (<c>{0:N2} each</c>) is looked up as written.
+    /// <para>
+    /// For both, an alignment or a format that the translation writes wins, else the msgid's applies, each by itself: for <c>{0:N2}</c>,
+    /// <c>{0}</c> shows two decimals, <c>{0:N0}</c> none and <c>{0:}</c> the plain value. When one that the translation writes cannot be
+    /// used, the translation is formatted with those of the msgid. A translation with an unknown name or broken braces falls back to the
+    /// msgid.
+    /// </para>
     /// </remarks>
     /// <param name="domain">The catalog domain.</param>
     /// <param name="context">The context (msgctxt), or <see langword="null"/>.</param>
@@ -1111,15 +1116,6 @@ public sealed class LocalizationManager : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// Translates a plural in the specified language: the form the catalog's plural rule selects along the culture fallback chain, else
-    /// the singular for one and the plural otherwise.
-    /// </summary>
-    internal string TranslatePlural(LanguageState state, string domain, string? context, string text, string pluralText, long count)
-    {
-        return this.FindPluralTranslation(state, domain, context, text, count) ?? (count == 1 ? text : pluralText);
-    }
-
-    /// <summary>
     /// Finds the plural form of a translation in the specified language: the form the catalog's plural rule selects along the culture
     /// fallback chain.
     /// </summary>
@@ -1180,8 +1176,8 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             return SafeFormat.Format(state.Culture, translation ?? fallback, fallback, Array.Empty<object?>());
         }
 
-        var format = translation is null ? fallback : shape.ConvertTranslation(translation) ?? fallback;
-        return this.FormatIndexed(state, format, fallback, arguments, shape.ArgumentCount);
+        var format = translation is null ? null : shape.ConvertTranslation(translation);
+        return this.FormatIndexed(state, format, fallback, arguments, shape.ArgumentCount, translation, shape);
     }
 
     /// <summary>
@@ -1199,15 +1195,53 @@ public sealed class LocalizationManager : INotifyPropertyChanged
         var msgIdShape = shape.Shape;
         var translation = this.FindPluralTranslation(state, domain, context, msgIdShape.MsgId, count);
         var fallback = count == 1 ? msgIdShape.IndexedFormat : msgIdShape.PluralIndexedFormat!;
-        var format = translation is null ? fallback : shape.ConvertTranslation(translation) ?? fallback;
-        return this.FormatIndexed(state, format, fallback, arguments, shape.ArgumentCount);
+        var format = translation is null ? null : shape.ConvertTranslation(translation);
+        return this.FormatIndexed(state, format, fallback, arguments, shape.ArgumentCount, translation, shape);
     }
 
     /// <summary>
-    /// Formats an indexed format with the first <paramref name="argumentCount"/> arguments and the language's culture, translating registered
-    /// enum arguments; never throws. The arguments are copied only when an enum is translated.
+    /// Translates a composite format whose arguments have no names, only numbers, and formats it with them; never throws. A text with named
+    /// placeholders is looked up and used as written.
     /// </summary>
-    internal string FormatIndexed(LanguageState state, string format, string fallback, object?[] arguments, int argumentCount)
+    internal string TranslateNumberedFormat(LanguageState state, string domain, string? context, string format, object?[] arguments)
+    {
+        var translation = this.FindTranslation(state, domain, context, format);
+        return this.FormatNumbered(state, NamedFormatCache.Get(format, null), translation, format, arguments);
+    }
+
+    /// <summary>
+    /// Translates a plural whose only argument is its count, <c>{0}</c>, and formats the form with it; never throws. A text with named
+    /// placeholders is looked up and used as written.
+    /// </summary>
+    internal string TranslateCountedPlural(LanguageState state, string domain, string? context, string text, string pluralText, long count)
+    {
+        var translation = this.FindPluralTranslation(state, domain, context, text, count);
+        return this.FormatNumbered(state, NamedFormatCache.Get(text, pluralText).ForCount(count), translation, count == 1 ? text : pluralText, new object?[] { count });
+    }
+
+    internal string GetEnumString<TEnum>(LanguageState state, TEnum value, string? context)
+        where TEnum : struct, Enum
+    {
+        return EnumTexts.TryGet(value, out var text) ? this.Translate(state, text.Domain, context ?? text.Context, text.Id) : value.ToString();
+    }
+
+    internal string GetEnumString(LanguageState state, Enum value, string? context)
+    {
+        return EnumTexts.TryGet(value, out var text) ? this.Translate(state, text.Domain, context ?? text.Context, text.Id) : value.ToString();
+    }
+
+    private string FormatNumbered(LanguageState state, NamedFormat named, string? translation, string msgId, object?[] arguments)
+    {
+        return named.Layout == NamedLayout.Numbered
+            ? this.FormatIndexed(state, translation is null ? null : named.ConvertTranslation(translation), msgId, arguments, arguments.Length, translation, named)
+            : this.FormatIndexed(state, translation, msgId, arguments, arguments.Length, translation, null);
+    }
+
+    /// <summary>
+    /// Formats a converted translation, or the fallback when there is none, with the first <paramref name="argumentCount"/> arguments and the
+    /// language's culture, translating registered enum arguments; never throws. The arguments are copied only when an enum is translated.
+    /// </summary>
+    private string FormatIndexed(LanguageState state, string? format, string fallback, object?[] arguments, int argumentCount, string? translation, ICodeFormats? codeFormats)
     {
         object?[]? prepared = null;
         for (var i = 0; i < argumentCount; i++)
@@ -1224,13 +1258,14 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             }
         }
 
-        return SafeFormat.Format(state.Culture, format, fallback, prepared ?? arguments, argumentCount);
+        return SafeFormat.Format(state.Culture, format ?? fallback, fallback, prepared ?? arguments, argumentCount, format is null ? null : translation, codeFormats);
     }
 
     /// <summary>
-    /// Formats a translation with the arguments and the language's culture, translating registered enum arguments; never throws.
+    /// Formats the translation of a msgid known only at run time, or the fallback when there is none, with the arguments and the language's
+    /// culture, translating registered enum arguments; never throws.
     /// </summary>
-    internal string FormatTranslation(LanguageState state, string translation, string fallback, IReadOnlyList<object?> arguments)
+    private string FormatNamed(LanguageState state, NamedFormat named, string? translation, string fallback, IReadOnlyList<object?> arguments)
     {
         var prepared = new object?[arguments.Count];
         for (var i = 0; i < prepared.Length; i++)
@@ -1238,32 +1273,8 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             prepared[i] = this.PrepareArgument(state, arguments[i]);
         }
 
-        return SafeFormat.Format(state.Culture, translation, fallback, prepared);
-    }
-
-    /// <summary>
-    /// Formats a translation with the arguments of an interpolated text, without boxing them in a list first; never throws.
-    /// </summary>
-    internal string FormatTranslation(LanguageState state, string translation, string fallback, ReadOnlySpan<object?> arguments)
-    {
-        var prepared = new object?[arguments.Length];
-        for (var i = 0; i < prepared.Length; i++)
-        {
-            prepared[i] = this.PrepareArgument(state, arguments[i]);
-        }
-
-        return SafeFormat.Format(state.Culture, translation, fallback, prepared);
-    }
-
-    internal string GetEnumString<TEnum>(LanguageState state, TEnum value, string? context)
-        where TEnum : struct, Enum
-    {
-        return EnumTexts.TryGet(value, out var text) ? this.Translate(state, text.Domain, context ?? text.Context, text.Id) : value.ToString();
-    }
-
-    internal string GetEnumString(LanguageState state, Enum value, string? context)
-    {
-        return EnumTexts.TryGet(value, out var text) ? this.Translate(state, text.Domain, context ?? text.Context, text.Id) : value.ToString();
+        var format = translation is null ? null : named.ConvertTranslation(translation);
+        return SafeFormat.Format(state.Culture, format ?? fallback, fallback, prepared, prepared.Length, format is null ? null : translation, named);
     }
 
     private static LocalizedText CreateText(LocalizationManager manager, string domain, string? context, in LocalizeFormat text)
@@ -1347,19 +1358,13 @@ public sealed class LocalizationManager : INotifyPropertyChanged
 
     private string TranslateFormat(LanguageState state, string domain, string? context, string format, IReadOnlyList<object?> arguments)
     {
-        if (arguments.Count != 0)
+        if (arguments.Count == 0)
         {
-            var named = NamedFormatCache.Get(format, null);
-            if (named.Layout == NamedLayout.Named)
-            {
-                var found = this.FindTranslation(state, domain, context, named.LookupMsgId);
-                var indexed = found is null ? named.IndexedFormat : named.ConvertTranslation(found) ?? named.IndexedFormat;
-                return this.FormatTranslation(state, indexed, named.IndexedFormat, arguments);
-            }
+            return this.Translate(state, domain, context, format);
         }
 
-        var translation = this.Translate(state, domain, context, format);
-        return arguments.Count == 0 ? translation : this.FormatTranslation(state, translation, format, arguments);
+        var named = NamedFormatCache.Get(format, null);
+        return this.FormatNamed(state, named, this.FindTranslation(state, domain, context, named.LookupMsgId), named.IndexedFormat, arguments);
     }
 
     private string TranslateText(LanguageState state, string domain, string? context, in LocalizeFormat text)
@@ -1373,7 +1378,7 @@ public sealed class LocalizationManager : INotifyPropertyChanged
         var shape = pluralText.Slots is null ? null : MessageShapeCache.GetPlural(in pluralText, in text);
         if (shape is null || shape.ArgumentCount == 0)
         {
-            return this.TranslatePluralFormat(state, domain, context, shape?.Shape.MsgId ?? text.Id, shape?.Shape.PluralMsgId ?? pluralText.Id, count, ReadOnlySpan<object?>.Empty);
+            return this.TranslateCountedPlural(state, domain, context, shape?.Shape.MsgId ?? text.Id, shape?.Shape.PluralMsgId ?? pluralText.Id, count);
         }
 
         var arguments = shape.GetPluralArguments(pluralText.Values, text.PlainText is null ? text.Values : null);
@@ -1382,29 +1387,14 @@ public sealed class LocalizationManager : INotifyPropertyChanged
 
     private string TranslatePluralFormat(LanguageState state, string domain, string? context, string text, string pluralText, long count, IReadOnlyList<object?> arguments)
     {
-        if (arguments.Count != 0)
+        if (arguments.Count == 0)
         {
-            var named = NamedFormatCache.Get(text, pluralText);
-            if (named.Layout == NamedLayout.Named)
-            {
-                var found = this.FindPluralTranslation(state, domain, context, named.LookupMsgId, count);
-                var fallback = count == 1 ? named.IndexedFormat : named.PluralIndexedFormat!;
-                var indexed = found is null ? fallback : named.ConvertTranslation(found) ?? fallback;
-                return this.FormatTranslation(state, indexed, fallback, arguments);
-            }
+            return this.TranslateCountedPlural(state, domain, context, text, pluralText, count);
         }
 
-        var translation = this.TranslatePlural(state, domain, context, text, pluralText, count);
-        return this.FormatTranslation(state, translation, count == 1 ? text : pluralText, arguments.Count == 0 ? new object?[] { count } : arguments);
-    }
-
-    private string TranslatePluralFormat(LanguageState state, string domain, string? context, string text, string pluralText, long count, ReadOnlySpan<object?> arguments)
-    {
-        var translation = this.TranslatePlural(state, domain, context, text, pluralText, count);
-        var fallback = count == 1 ? text : pluralText;
-        return arguments.Length == 0
-            ? this.FormatTranslation(state, translation, fallback, new object?[] { count })
-            : this.FormatTranslation(state, translation, fallback, arguments);
+        var named = NamedFormatCache.Get(text, pluralText).ForCount(count);
+        var translation = this.FindPluralTranslation(state, domain, context, named.LookupMsgId, count);
+        return this.FormatNamed(state, named, translation, count == 1 ? named.IndexedFormat : named.PluralIndexedFormat!, arguments);
     }
 
     private object? PrepareArgument(LanguageState state, object? argument)

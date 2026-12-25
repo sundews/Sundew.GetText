@@ -9,6 +9,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=4; plural=n==0 ? 0 : n==1 ? 1 : n<=5 ? 2 : 3;\n"
 
+#. Format: {0:N2}
 #: ../Program.cs:259
 #, python-brace-format
 msgid "Balance: {0}"
@@ -20,7 +21,7 @@ msgstr ""
 
 #: ../Program.cs:63 ../Program.cs:150 ../Program.cs:228 ../Program.cs:246
 #: ../Program.cs:248 ../Program.cs:321 ../Program.cs:412 ../Program.cs:419
-#: ../Program.cs:529 ../Program.cs:556
+#: ../Program.cs:531 ../Program.cs:558
 msgid "Open"
 msgstr "Digeriñ"
 
@@ -33,7 +34,7 @@ msgstr ""
 msgid "Signed in as {0}"
 msgstr ""
 
-#: ../Program.cs:265 ../Program.cs:532
+#: ../Program.cs:265 ../Program.cs:534
 #, python-brace-format
 msgid "Signed in as {user}"
 msgstr ""
@@ -111,12 +112,13 @@ msgstr ""
 msgid "{files} {open} {custom}"
 msgstr ""
 
-#: ../Program.cs:506 ../Program.cs:515
+#. Format: {size:N1}
+#: ../Program.cs:506 ../Program.cs:515 ../Program.cs:518
 #, python-brace-format
 msgid "{size} MB free"
-msgstr ""
+msgstr "{size,10:N2} MB dieub"
 
-#: ../Program.cs:530
+#: ../Program.cs:532
 #, fuzzy, python-brace-format
 #| msgid "{count} file"
 #| msgid_plural "{count} files"
@@ -136,7 +138,7 @@ msgstr[1] ""
 msgstr[2] ""
 msgstr[3] ""
 
-#: ../Program.cs:535
+#: ../Program.cs:537
 #, fuzzy, python-brace-format
 #| msgid "{count} file"
 #| msgid_plural "{count} files"
@@ -160,7 +162,7 @@ msgstr[1] "one:{disk}"
 msgstr[2] "few:{disk}"
 msgstr[3] "many:{disk}"
 
-#: ../Program.cs:210 ../Program.cs:534
+#: ../Program.cs:210 ../Program.cs:536
 #, fuzzy
 #| msgid "Open"
 msgctxt "Menu"

@@ -48,6 +48,45 @@ public class CatalogBuilderTest
     }
 
     [Test]
+    [Arguments(":N2", null, "Format: {price:N2}")]
+    [Arguments(":N2", ":C", "Format: {price:C} or {price:N2}")]
+    [Arguments(":C", ":N2", "Format: {price:C} or {price:N2}")]
+    [Arguments(":N2", ":N2", "Format: {price:N2}")]
+    [Arguments(":N2", "", "Format: {price:N2} or {price}")]
+    [Arguments("", ":N2", "Format: {price:N2} or {price}")]
+    [Arguments("", "", null)]
+    [Arguments(":a\r\nb", null, "Format: {price:a b}")]
+    public void Build_When_TheMsgidDoesNotShowAFormat_Then_ANoteForTheTranslatorDoes(string first, string? second, string? expected)
+    {
+        var texts = new List<ExtractedText> { WithFormats("{price} each", ("price", first)) with { Comments = new[] { "TRANSLATORS: a price" } } };
+        if (second != null)
+        {
+            texts.Add(WithFormats("{price} each", ("price", second)));
+        }
+
+        Build(texts.ToArray()).Entries.Single().ExtractedComments.Should().Equal(expected is null ? new[] { "TRANSLATORS: a price" } : new[] { "TRANSLATORS: a price", expected });
+    }
+
+    [Test]
+    public void Build_When_SeveralPlaceholdersHaveFormats_Then_TheNoteHasTheOrderOfTheMsgid()
+    {
+        var file = Build(
+            WithFormats("{total}: {price} x {count}", ("count", string.Empty), ("price", ":N2"), ("total", ":C")),
+            WithFormats("{total}: {price} x {count}", ("total", ":C"), ("price", ":N0")));
+
+        file.Entries.Single().ExtractedComments.Should().Equal("Format: {total:C}, {price:N0} or {price:N2}");
+    }
+
+    [Test]
+    public void Build_When_AnotherUsageOfTheMsgidHasNoFormat_Then_TheNoteHasThePlainPlaceholderToo()
+    {
+        // {0} MB in XAML, and $"{a / b:N2} MB" in C#.
+        var file = Build(Text(null, "{0} MB") with { IsFormatted = true }, WithFormats("{0} MB", ("0", ":N2")));
+
+        file.Entries.Single().ExtractedComments.Should().Equal("Format: {0:N2} or {0}");
+    }
+
+    [Test]
     [Arguments("File", "../A.cs")]
     [Arguments("Never", "")]
     public void Build_When_Location_Then_ReferencesFollowIt(string location, string expected)
@@ -130,6 +169,11 @@ public class CatalogBuilderTest
     private static PoFile Build(params ExtractedText[] texts)
     {
         return CatalogBuilder.Build("Domain", texts, Catalogs, ReferenceLocation.Full, Date, new List<SgxDiagnostic>());
+    }
+
+    private static ExtractedText WithFormats(string id, params (string Name, string Format)[] formats)
+    {
+        return Text(null, id) with { IsFormatted = true, Formats = formats.Select(x => new KeyValuePair<string, string>(x.Name, x.Format)).ToList() };
     }
 
     private static ExtractedText Text(string? context, string id, string path = "A.cs", int line = 1, string? comment = null)

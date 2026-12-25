@@ -8,6 +8,7 @@
 namespace Sundew.GetText.Wpf.Tests;
 
 using System.Globalization;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Controls;
 using AwesomeAssertions;
@@ -91,6 +92,37 @@ public class LocalizeExtensionTest
         await WpfXaml.Pump();
 
         block.Text.Should().Be("Balance: 1.234,50");
+    }
+
+    [Test]
+    public async Task LocalizeAndPlural_When_TheTranslationWritesAFormat_Then_ItWins()
+    {
+        using var language = new LanguageScope("en");
+        using var catalogs = LocalizationManager.RegisterCatalogs("WpfFormats", new DictionaryCatalogSource()
+            .Add("da", "Saldo {Balance}", "Balance {Balance:N0}")
+            .Add("da", "Saldo {0:N2}", "Balance {0,10}")
+            .Add("da", "{FileCount} file", "{FileCount} fil", "{FileCount:N2} filer")
+            .Add("da", "{0:N1} file", "{0:N0} fil", "{0:Q} filer"));
+        var panel = WpfXaml.Parse<StackPanel>("""
+            <StackPanel>
+              <TextBlock Text="{sgt:Localize 'Saldo {Balance:N2}', {Binding Balance}, Domain=WpfFormats}" />
+              <TextBlock Text="{sgt:Localize 'Saldo {0:N2}', {Binding Balance}, Domain=WpfFormats}" />
+              <TextBlock Text="{sgt:Plural '{}{FileCount:N1} file', '{}{FileCount:N1} files', Count={Binding FileCount}, Domain=WpfFormats}" />
+              <TextBlock Text="{sgt:Plural '{}{0:N1} file', '{}{0:N1} files', Count={Binding FileCount}, Domain=WpfFormats}" />
+            </StackPanel>
+            """);
+        var model = new ViewModel { Balance = 1234.6m, FileCount = 1 };
+        panel.DataContext = model;
+        await WpfXaml.Pump();
+
+        Enumerable.Range(0, 4).Select(x => Text(panel, x)).Should().Equal("Saldo 1,234.60", "Saldo 1,234.60", "1.0 file", "1.0 file");
+        LanguageScope.Set("da");
+        await WpfXaml.Pump();
+        Enumerable.Range(0, 4).Select(x => Text(panel, x)).Should().Equal("Balance 1.235", "Balance   1.234,60", "1,0 fil", "1 fil");
+        model.FileCount = 1200;
+        await WpfXaml.Pump();
+
+        Enumerable.Range(0, 4).Select(x => Text(panel, x)).Should().Equal("Balance 1.235", "Balance   1.234,60", "1.200,00 filer", "1.200,0 filer");
     }
 
     [Test]

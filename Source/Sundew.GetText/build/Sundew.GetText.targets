@@ -11,7 +11,8 @@
 
     Compile (the default, in every configuration): each .po is compiled with GNU gettext's msgfmt -c into obj (only when the .po, msgfmt, these
     targets or their tasks are newer than its .mo; once per target framework) and embedded as if it were a .mo at the .po's path: Locales\da\App.po
-    becomes Sundew.GetText.Catalogs/Locales/da/App.mo. Fuzzy entries are left out (msgfmt's default). msgfmt is found in $(GettextToolsDir),
+    becomes Sundew.GetText.Catalogs/Locales/da/App.mo. Fuzzy entries are left out (msgfmt's default). A translation may write .NET formats in
+    its placeholders; one that looks like Python's, or a width that is not a number, is warning SGT2010. msgfmt is found in $(GettextToolsDir),
     which <PackageReference Include="Gettext.Tools" Version="1.0.0" PrivateAssets="all" /> sets (Windows), or else on PATH (apt install gettext,
     brew install gettext).
 
@@ -289,7 +290,9 @@
     lines become errors SGT2004 at the .po's file and line (a message split over two lines, "...", is one error); its warnings (such as missing
     header fields) are low-importance messages. The .mo is written only when the check passes, and an older one is deleted when it fails, so
     the next build checks the .po again. A .po that does not exist, is a folder or cannot be read is error SGT2009, and msgfmt is not started.
-    A cancelled build stops msgfmt.
+    A cancelled build stops msgfmt. A .po whose translations write .NET formats in python-brace-format entries, which msgfmt -c does not know, is
+    checked as a copy without them, and a second run without -c makes the .mo; other .po files need one run. A format or a width that cannot be
+    right is warning SGT2010, which is reported when the .po is compiled.
 
     Where the tasks run: .NET Framework MSBuild (Visual Studio, MSBuild.exe; MSBuildRuntimeType Full) keeps its nodes between builds and
     binds an assembly without a strong name by its simple name, so after a package update a reused node would go on running the tasks of

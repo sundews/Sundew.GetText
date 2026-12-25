@@ -21,7 +21,8 @@ using Sundew.GetText.Extractor.Stats;
 
 /// <summary>
 /// Runs <c>sgx stats</c>: counts per .po from sgx's reader; with a template (<c>--pot</c>, a .pot input, or the domain .pot
-/// of a project input) a .po that is out of step fails (exit 1); <c>--check</c> also runs <c>msgfmt -c</c> on every .po.
+/// of a project input) a .po that is out of step fails (exit 1); <c>--check</c> also runs <c>msgfmt -c</c> on every .po,
+/// and checks the .NET formats in the translations.
 /// </summary>
 internal static class StatsCommand
 {
@@ -80,6 +81,8 @@ internal static class StatsCommand
                 }
 
                 GettextSetup.WriteMessages(result.Messages.Where(x => x.Kind == GettextMessageKind.Error || verb.Verbose), environment);
+                GettextSetup.WriteFormatProblems(result, report.Po, "error", environment);
+                report.HasFormatProblems = result.FormatProblems.Count > 0;
                 report.CheckPassed = result.ExitCode == 0;
             }
         }
@@ -96,7 +99,7 @@ internal static class StatsCommand
                 environment.Error.WriteLine(report.Po + ": error sgx: out of step with " + Path.GetFileName(report.Pot) + ": " + difference);
             }
 
-            if (report.Statistics.Problems.Count > 0 || report.Differences?.Count > 0 || report.CheckPassed == false)
+            if (report.Statistics.Problems.Count > 0 || report.Differences?.Count > 0 || report.CheckPassed == false || report.HasFormatProblems)
             {
                 exitCode = Math.Max(exitCode, ExitCodes.Findings);
             }
@@ -134,6 +137,7 @@ internal static class StatsCommand
         if (report.CheckPassed != null)
         {
             text += report.CheckPassed == true ? ", msgfmt -c passed" : ", msgfmt -c FAILED";
+            text += report.HasFormatProblems ? ", formats FAILED" : string.Empty;
         }
 
         return text;
@@ -176,7 +180,7 @@ internal static class StatsCommand
                 }
                 else
                 {
-                    writer.WriteBoolean("checkPassed", report.CheckPassed.Value);
+                    writer.WriteBoolean("checkPassed", report.CheckPassed.Value && !report.HasFormatProblems);
                 }
 
                 writer.WriteEndObject();
@@ -218,5 +222,7 @@ internal static class StatsCommand
         public List<string>? Differences { get; }
 
         public bool? CheckPassed { get; set; }
+
+        public bool HasFormatProblems { get; set; }
     }
 }

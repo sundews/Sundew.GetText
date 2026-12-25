@@ -14,7 +14,7 @@ using System.Diagnostics;
 /// numbered format of the legacy <see cref="Catalog"/> API and the translations converted to indexed formats. Shared by every call with the
 /// same shape through <see cref="MessageShapeCache"/>.
 /// </summary>
-internal sealed class MessageShape
+internal sealed class MessageShape : ICodeFormats
 {
     private readonly TranslationConversions conversions = new TranslationConversions();
     private readonly bool valuesAreArguments;
@@ -116,11 +116,17 @@ internal sealed class MessageShape
         return this.conversions.GetOrConvert(translation, static (x, shape) => shape.Convert(x), this);
     }
 
+    /// <inheritdoc/>
+    public string? GetCodeFormat(string translation)
+    {
+        return NamedHoles.TryConvertWithCodeFormats(translation, this.Shape.Names, this.Shape.Suffixes, this.Shape.IsNumbered);
+    }
+
     private string? Convert(string translation)
     {
         var shape = this.Shape;
         var format = NamedHoles.TryConvert(translation, shape.Names, shape.Suffixes, shape.IsNumbered);
-        if (format is null)
+        if (format is null && SafeFormat.IsFirstFailure(translation))
         {
             Trace.TraceWarning($"Sundew.GetText: the translation \"{translation}\" of \"{shape.PluralMsgId ?? shape.MsgId}\" has malformed braces or a hole that is not one of its arguments ({string.Join(", ", shape.Names)}), so the msgid is shown instead.");
         }

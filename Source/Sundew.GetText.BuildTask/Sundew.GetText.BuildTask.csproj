@@ -18,6 +18,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The .NET formats of the translations, which msgfmt -c does not know; sgx handles them with the same code. -->
+    <Compile Include="..\Shared\Gettext\*.cs" LinkBase="Shared" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="Sundew.GetText.BuildTask.Tests" />
   </ItemGroup>
 

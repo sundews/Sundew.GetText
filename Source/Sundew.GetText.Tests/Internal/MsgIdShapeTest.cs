@@ -263,6 +263,19 @@ public class MsgIdShapeTest
         legacyShape.IndexedFormat.Should().Be("{0:N0} file");
     }
 
+    [Test]
+    public void IndexedFormat_When_AConstantSingularWritesAFormat_Then_ANameTakesTheCodesAndANumberKeepsIt()
+    {
+        var count = 3;
+        LocalizeFormat namedPlural = $"{count:N0} files";
+        LocalizeFormat numberedPlural = $"{count + 1:N0} files";
+        var namedSingular = LocalizeFormat.FromString("{count:N1} file");
+        var numberedSingular = LocalizeFormat.FromString("{0:N1} file");
+
+        MessageShapeCache.GetPlural(in namedPlural, in namedSingular).Shape.IndexedFormat.Should().Be("{0:N0} file");
+        MessageShapeCache.GetPlural(in numberedPlural, in numberedSingular).Shape.IndexedFormat.Should().Be("{0:N1} file");
+    }
+
     private static MsgIdShape Check(LocalizeFormat format, string msgId, string indexedFormat, params string[] names)
     {
         var shape = format.GetShape()!.Shape;

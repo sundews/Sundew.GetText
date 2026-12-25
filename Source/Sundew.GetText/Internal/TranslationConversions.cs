@@ -14,13 +14,15 @@ using System.Threading;
 /// The translations of one msgid converted to indexed formats, keyed by the translation's reference, which is the catalog entry's.
 /// </summary>
 /// <remarks>
-/// A few slots, searched in turn and replaced in turn, so the translations of the languages an application switches between stay
-/// converted: a rejected translation is converted, and traced, once, not again on every switch.
+/// A few slots, searched in turn: enough for every plural form of the languages an application switches between (Arabic has six), so a
+/// translation is converted once, not again on every switch or every other count. More translations than that replace each other in turn.
 /// </remarks>
 internal sealed class TranslationConversions
 {
-    private const int SlotCount = 4;
-    private readonly Conversion?[] slots = new Conversion?[SlotCount];
+    private const int InitialCount = 4;
+    private const int MaximumCount = 16;
+    private readonly object gate = new object();
+    private Conversion?[] slots = Array.Empty<Conversion?>();
     private int next;
 
     /// <summary>
@@ -33,9 +35,10 @@ internal sealed class TranslationConversions
     /// <returns>The indexed format, or <see langword="null"/> when the translation is rejected.</returns>
     public string? GetOrConvert<TState>(string translation, Func<string, TState, string?> convert, TState state)
     {
-        for (var index = 0; index < SlotCount; index++)
+        var current = Volatile.Read(ref this.slots);
+        for (var index = 0; index < current.Length; index++)
         {
-            var conversion = Volatile.Read(ref this.slots[index]);
+            var conversion = Volatile.Read(ref current[index]);
             if (conversion != null && ReferenceEquals(conversion.Translation, translation))
             {
                 return conversion.Format;
@@ -43,9 +46,24 @@ internal sealed class TranslationConversions
         }
 
         var format = convert(translation, state);
-        var slot = (Interlocked.Increment(ref this.next) - 1) & (SlotCount - 1);
-        Volatile.Write(ref this.slots[slot], new Conversion(translation, format));
+        this.Keep(new Conversion(translation, format));
         return format;
+    }
+
+    private void Keep(Conversion conversion)
+    {
+        lock (this.gate)
+        {
+            var current = this.slots;
+            if (this.next == current.Length)
+            {
+                Array.Resize(ref current, Math.Max(InitialCount, current.Length * 2));
+            }
+
+            Volatile.Write(ref current[this.next], conversion);
+            Volatile.Write(ref this.slots, current);
+            this.next = (this.next + 1) % MaximumCount;
+        }
     }
 
     /// <summary>

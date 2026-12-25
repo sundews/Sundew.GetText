@@ -139,6 +139,26 @@ public class StatsCommandTest
     }
 
     [Test]
+    [Arguments("{name,12:N0}", true)]
+    [Arguments("{name:.2f}", false)]
+    [Arguments("{name,x}", false)]
+    public async Task Run_When_CheckFindsAWrongFormat_Then_TheExitCodeIs1(string placeholder, bool isRight)
+    {
+        using var folder = Create(PotHeader + PotEntries, PoHeader + PoEntries.Replace("#, fuzzy, python-brace-format\n#| msgid \"Hi {name}\"", "#, python-brace-format", System.StringComparison.Ordinal).Replace("Hej {name}", "Hej " + placeholder, System.StringComparison.Ordinal));
+        using var gettext = new FakeGettext(FakeGettext.Compile(0, new byte[] { 1 }, "3 translated messages.\n"));
+
+        var result = await SgxRun.WithFakeAsync(folder.Path, gettext, "stats", "--check", "--gettext", gettext.Folder, "Catalogs/App.pot");
+        var json = await SgxRun.WithFakeAsync(folder.Path, gettext, "stats", "--check", "--json", "--gettext", gettext.Folder, "Catalogs/App.pot");
+
+        result.ExitCode.Should().Be(isRight ? ExitCodes.Success : ExitCodes.Findings, result.All);
+        result.Output.Contains("in step, msgfmt -c passed, formats FAILED", System.StringComparison.Ordinal).Should().Be(!isRight);
+        result.Error.Contains(folder.GetPath("Catalogs/da.po") + "(15): error sgx: the ", System.StringComparison.Ordinal).Should().Be(!isRight);
+        json.ExitCode.Should().Be(result.ExitCode);
+        using var document = JsonDocument.Parse(json.Output);
+        document.RootElement.EnumerateArray().Single().GetProperty("checkPassed").GetBoolean().Should().Be(isRight);
+    }
+
+    [Test]
     public async Task Run_When_CheckPasses_Then_TheExitCodeIs0()
     {
         using var folder = Create(PotHeader + PotEntries, PoHeader + PoEntries);

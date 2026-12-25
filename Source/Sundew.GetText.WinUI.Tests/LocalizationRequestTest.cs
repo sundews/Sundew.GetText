@@ -13,6 +13,7 @@ using System.Diagnostics;
 using System.Globalization;
 using AwesomeAssertions;
 using Sundew.GetText.Internal;
+using Sundew.GetText.Tests.Infrastructure;
 using TUnit.Core;
 
 /// <summary>
@@ -38,6 +39,23 @@ public class LocalizationRequestTest
 
         request.Translate(Manager, Input(new object?[] { 1, 1 }), entry).Should().Be("1 of 1 file");
         request.Translate(Manager, Input(new object?[] { 1, 3 }), entry).Should().Be("1 of 3 files");
+    }
+
+    [Test]
+    public void Translate_When_TheTranslationWritesAFormat_Then_ItWins()
+    {
+        var catalog = new DictionaryCatalogSource()
+            .Add("da", "{Total} pages", "{Total:N3} sider")
+            .Add("da", "{0:N1} pages", "{0,8} sider")
+            .Add("da", "{Count} file", "{Count} fil", "{Count:N2} filer")
+            .Add("da", "{0:N0} file", "{0} fil", "{0:Q} filer");
+        var manager = new LocalizationManager(CultureInfo.GetCultureInfo("da"), new Dictionary<string, ICatalogSource> { ["Probe"] = catalog });
+        var total = Input(new object?[] { 7 });
+
+        new LocalizationRequest("Probe", null, "{Total:N1} pages", null, null).Translate(manager, total, new ArgumentNameEntry(new[] { "Total" }, null)).Should().Be("7,000 sider");
+        new LocalizationRequest("Probe", null, "{0:N1} pages", null, null).Translate(manager, total, null).Should().Be("     7,0 sider");
+        new LocalizationRequest("Probe", null, "{Count:N0} file", "{Count:N0} files", null).Translate(manager, WithCount(1200), new ArgumentNameEntry(Array.Empty<string>(), "Count")).Should().Be("1.200,00 filer");
+        new LocalizationRequest("Probe", null, "{0:N0} file", "{0:N0} files", null).Translate(manager, WithCount(1200), null).Should().Be("1.200 filer");
     }
 
     [Test]

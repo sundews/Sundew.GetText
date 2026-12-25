@@ -68,6 +68,21 @@ public class XamlExtractorTest
     }
 
     [Test]
+    [MethodDataSource(nameof(Platforms))]
+    public void Extract_When_ATextHasFormats_Then_TheOnesTheMsgidDoesNotShowAreKept(string platform)
+    {
+        var result = Extract(platform, """
+              <StackPanel>
+                <TextBlock Text="{sgt:Localize 'Price: {Price,12:N2} each, {Total}', Argument0={Binding Price}, Argument1={Binding Total}}" />
+                <TextBlock Text="{sgt:Localize 'Balance: {0:N2}', Argument0={Binding Balance}}" />
+                <TextBlock Text="{sgt:Plural Text='One file ({Size:N1} MB)', PluralText='{}{Count:N0} files ({Size:N2} MB)', Count=Count}" />
+              </StackPanel>
+            """);
+
+        result.Texts.Select(x => string.Join(" ", x.Formats.Select(y => y.Key + y.Value))).Should().Equal("Price:N2 Total", string.Empty, "Count:N0 Size:N2");
+    }
+
+    [Test]
     [Arguments("http://sundew.dev/gettext", true)]
     [Arguments("https://sundew.dev/gettext", false)]
     [Arguments("http://sundew.dev/gettext/", false)]

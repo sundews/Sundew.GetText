@@ -51,6 +51,7 @@ public class TextChecksTest
     [Arguments("""<TextBlock Text="{sgt:Plural 'One file', 'Many files'}" />""", "SGT3011", 5, 12)]
     [Arguments("""<TextBlock Text="{sgt:Localize '{}{Total:N2} or {Total:N0}', {Binding Total}}" />""", "SGT3014", 5, 12)]
     [Arguments("""<TextBlock Text="{sgt:Localize '{}{Total:.2f}', {Binding Total}}" />""", "SGT3015", 5, 12)]
+    [Arguments("""<TextBlock Text="{sgt:Localize '{}{Total:,d}', {Binding Total}}" />""", "SGT3015", 5, 12)]
     [Arguments("""<TextBlock Text="{Binding Text, Source={sgt:Localize Open}}" />""", "SGT3302", 5, 12)]
     [Arguments("""<TextBlock Text="{CompiledBinding Path=Text, Source={sgt:Plural One, Many, Count=2}}" />""", "SGT3302", 5, 12)]
     [Arguments("""<TextBlock Text="{Binding Source={sgt:Localize 'Signed in as {0}', {Binding UserName}}}" />""", "SGT3016", 5, 12)]

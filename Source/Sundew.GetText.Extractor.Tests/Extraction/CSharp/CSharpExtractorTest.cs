@@ -113,6 +113,31 @@ public class CSharpExtractorTest
     }
 
     [Test]
+    [Arguments("L($\"{n,10:N1} MB, {name}\");", "n:N1 name")]
+    [Arguments("L($\"{user.Name:C}\");", "user.Name:C")]
+    [Arguments("L($\"{n / 2:N2} MB\");", "0:N2")]
+    [Arguments("L($\"{n,10} MB\");", "n")]
+    [Arguments("L($\"Done\");", "")]
+    [Arguments("L(\"Open {x:N2}\");", "")]
+    [Arguments("LC(\"Menu\", $\"{n:N1} MB\");", "n:N1")]
+    [Arguments("LN($\"{count:N0} file, {n:N1} MB\", $\"{count:N0} files, {n:N1} MB\", count);", "count:N0 n:N1")]
+    [Arguments("LN(\"One file\", $\"{count:N0} files\", count);", "count:N0")]
+    [Arguments("LN($\"One file, {n:N1} MB\", \"Many files\", count);", "n:N1")]
+    [Arguments("LN(\"One file\", \"{count:N0} files\", count);", "")]
+    [Arguments("manager.Format(Texts.Domain, $\"{n:N1} MB\");", "n:N1")]
+    [Arguments("manager.Format(Texts.Domain, \"Menu\", \"Total: {0:N2}\", 1);", "")]
+    [Arguments("manager.GetFormattedString(Texts.Domain, null, \"{Price,8:N2} each\", new object?[] { value });", "Price:N2")]
+    [Arguments("manager.GetFormattedString(Texts.Domain, null, \"Total: {0,8:N2}\", new object?[] { value });", "")]
+    [Arguments("manager.GetFormattedString(Texts.Domain, null, \"{Price:N2} each\", []);", "")]
+    [Arguments("manager.GetFormattedPluralString(Texts.Domain, null, \"{Count} file\", \"{Count:N0} files\", count, new object?[] { count });", "Count:N0")]
+    public void Extract_When_TheMsgidDoesNotShowTheFormats_Then_TheyAreKeptWithoutTheWidths(string statement, string expected)
+    {
+        var result = ExtractionHarness.ExtractCSharp(Prologue + statement + Epilogue);
+
+        string.Join(" ", result.Texts.Single().Formats.Select(x => x.Key + x.Value)).Should().Be(expected);
+    }
+
+    [Test]
     [Arguments("LC(context: \"Menu\", \"Open\");", "~|Menu|Open|~")]
     [Arguments("LN(text: \"One\", \"Many\", count);", "~|~|One|Many")]
     [Arguments("LN(\"One\", pluralText: \"Many\", count);", "~|~|One|Many")]

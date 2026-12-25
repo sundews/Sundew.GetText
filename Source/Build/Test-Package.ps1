@@ -14,7 +14,8 @@
     Small libraries prove the edges of the build target: a folder name outside the ANSI code page, a .po outside the project, an error
     msgfmt writes over two lines, a committed .mo that a .po also compiles (SGT2005), and the errors SGT2003, SGT2006, SGT2007 and SGT2008,
     and SGT2009 for a .po that does not exist, is a folder or cannot be read, which fails at once instead of leaving msgfmt waiting. Those that
-    also apply to SundewGetTextPoCatalogs=Embed are checked in both modes. Another proves that the analyzer gets the project's SundewGetTextAlias
+    also apply to SundewGetTextPoCatalogs=Embed are checked in both modes. A .po whose translations write their own formats builds without
+    diagnostics and shows them, a wrong name in it is still SGT2004, and a format for Python is SGT2010 at its line. Another proves that the analyzer gets the project's SundewGetTextAlias
     items: a declared wrapper method needs no #pragma, and its calls are checked. Two applications share a library whose package declares the
     wrapper with Generate="true": each gets a wrapper of its own and shows its own translation, and a call of the library's wrapper instead is
     reported (SGT0012).
@@ -493,6 +494,43 @@ $items
     $result = Build-Edges 'TwoLines'
     $twoLines = @([regex]::Matches($result.Text, 'TwoLines\.po\((\d+)\): error SGT2004: ([^\r\n\[]+)') | ForEach-Object { $_.Groups[1].Value + ': ' + $_.Groups[2].Value.Trim() } | Sort-Object -Unique)
     Assert ($result.ExitCode -ne 0 -and $twoLines.Count -eq 1 -and $twoLines[0] -match '^9: .*nplurals = 3.*only 2 plural forms \(see also line 2\)$') "an error msgfmt writes over two lines is one SGT2004 at the entry ($($twoLines -join ' | '))"
+
+    # A translation with its own format and width: the check passes, the .mo has them and they are shown. A format for Python and a width that is
+    # not a number are warning SGT2010 at their lines when the .po is compiled. Where the project makes it an error, the next build reports it
+    # again; -warnaserror on the command line fails the build too, but MSBuild does not tell the task, so the .mo is written.
+    $folder = New-Edges 'Formats' "  </ItemGroup>`n  <PropertyGroup>`n    <OutputType>Exe</OutputType>`n  </PropertyGroup>`n  <ItemGroup>"
+    [IO.File]::WriteAllText((Join-Path $folder 'Program.cs'), "using System;`nusing System.Globalization;`nusing Sundew.GetText;`nLocalizationManager.Default.Culture = CultureInfo.GetCultureInfo(`"da`");`nvar price = 1234.6;`nvar n = 2;`nConsole.WriteLine(L(`$`"{price:N2} each`") + `"|`" + LN(`$`"{n} file, {price:N2} kB`", `$`"{n} files, {price:N2} kB`", n));`n", $utf8)
+    $formatsPo = Join-Path $folder 'Locales/da/Formats.po'
+    $formatsMo = Join-Path $folder "obj/$Configuration/net10.0/SundewGetText/Locales/da/Formats.mo"
+    $formats = "#. Format: {price:N2}`n#, python-brace-format`nmsgid `"{price} each`"`nmsgstr `"{price,8:N0} stk`"`n`n#, python-brace-format`nmsgid `"{n} file, {price} kB`"`nmsgid_plural `"{n} files, {price} kB`"`nmsgstr[0] `"{n} fil, {price} kB`"`nmsgstr[1] `"{n:N1} filer, {price:0.000} kB`"`n"
+    New-Po $formatsPo $formats
+    $result = Build-Edges 'Formats' @('-warnaserror')
+    Assert ($result.ExitCode -eq 0 -and (Get-Errors $result.Text) -eq '') "a .po whose translations write their own formats builds without diagnostics ($(Get-Errors $result.Text))"
+    Assert ([Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes($formatsMo)).Contains('{price,8:N0} stk')) 'its .mo has the formats'
+    $output = @(dotnet (Join-Path $folder "bin/$Configuration/net10.0/Formats.dll")) -join ''
+    Assert ($LASTEXITCODE -eq 0 -and $output -eq '   1.235 stk|2,0 filer, 1234,600 kB') "and they are shown ($output)"
+    $written = (Get-Item $formatsMo).LastWriteTimeUtc
+    $result = Build-Edges 'Formats' @('-warnaserror')
+    Assert ($result.ExitCode -eq 0 -and -not ($result.Text -match 'Sundew\.GetText: msgfmt -c') -and (Get-Item $formatsMo).LastWriteTimeUtc -eq $written) 'an unchanged build with such a .po runs no msgfmt'
+
+    New-Po $formatsPo ($formats.Replace('{price,8:N0}', '{pris,8:N0}'))
+    $result = Build-Edges 'Formats'
+    Assert ($result.ExitCode -ne 0 -and (Get-Errors $result.Text) -eq 'SGT2004' -and $result.Text -match "Formats\.po\(10\): error SGT2004: msgfmt -c: [^\r\n]*'price'") "a wrong name beside a format is still error SGT2004 at its line ($([regex]::Match($result.Text, 'Formats\.po\(\d+\): error SGT2004: [^\r\n]+').Value))"
+
+    New-Po $formatsPo ($formats.Replace('{price,8:N0}', '{price:.2f}').Replace('{price:0.000}', '{price,x}'))
+    $result = Build-Edges 'Formats' @('-warnaserror')
+    Assert ($result.ExitCode -ne 0 -and (Get-Errors $result.Text) -eq 'SGT2010' -and $result.Text.Contains('error SGT2010')) "with -warnaserror a format for Python fails the build with SGT2010 ($(Get-Errors $result.Text))"
+    Remove-Item $formatsMo -ErrorAction SilentlyContinue
+    foreach ($property in 'WarningsAsErrors=SGT2010', 'WarningsAsErrors=SGT2010', 'MSBuildTreatWarningsAsErrors=true', 'MSBuildTreatWarningsAsErrors=true') {
+        $result = Build-Edges 'Formats' @("-p:$property")
+        Assert ($result.ExitCode -ne 0 -and (Get-Errors $result.Text) -eq 'SGT2010' -and $result.Text.Contains('error SGT2010') -and -not (Test-Path $formatsMo)) "with $property in the project a build, and the next one, reports error SGT2010 and leaves no .mo ($(Get-Errors $result.Text))"
+    }
+
+    $result = Build-Edges 'Formats' @('-p:TreatWarningsAsErrors=true')
+    Assert ($result.ExitCode -eq 0 -and (Get-Errors $result.Text) -eq 'SGT2010' -and (Test-Path $formatsMo) -and $result.Text -match "Formats\.po\(10\): warning SGT2010: the format '\.2f' of \{price\}" -and $result.Text -match "Formats\.po\(16\): warning SGT2010: the width 'x' of \{price\}") "with TreatWarningsAsErrors alone a format for Python and a width that is not a number are warning SGT2010 at their lines ($([regex]::Match($result.Text, 'warning SGT2010: [^\r\n]+').Value))"
+    Remove-Item $formatsMo
+    $result = Build-Edges 'Formats' @('-warnaserror', '-p:NoWarn=SGT2010')
+    Assert ($result.ExitCode -eq 0 -and (Get-Errors $result.Text) -eq '' -and (Test-Path $formatsMo)) "NoWarn hides SGT2010 ($(Get-Errors $result.Text))"
 
     $folder = New-Edges 'Shadow' "    <SundewGetTextCatalog Include=`"Locales\**\*.mo`" />"
     New-Po (Join-Path $folder 'Locales/da/Shadow.po') $open

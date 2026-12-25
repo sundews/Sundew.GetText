@@ -37,6 +37,8 @@
     <Compile Include="..\Sundew.GetText\Internal\NamedLayout.cs" Link="Shared\Core\NamedLayout.cs" />
     <!-- The run time's reader of Plural-Forms, so sgx reads the plural formulas that the run time and gettext accept. -->
     <Compile Include="..\Sundew.GetText\Plural\Formulas\PluralFormsHeader.cs;..\Sundew.GetText\Plural\Formulas\PluralFormulaParser.cs;..\Sundew.GetText\Plural\Formulas\PluralNode.cs;..\Sundew.GetText\Plural\Formulas\PluralOperator.cs" Link="Shared\Core\%(Filename)%(Extension)" />
+    <!-- The .NET formats of the translations, which msgfmt -c does not know; the build task handles them with the same code. -->
+    <Compile Include="..\Shared\Gettext\*.cs" LinkBase="Shared\Gettext" />
     <!-- An interpolated string read from syntax into the parts the compiler passes to LocalizeFormat; the generator's, written for sgx. -->
     <Compile Include="..\Sundew.GetText.Generator\Analysis\SyntaxParts.cs" Link="Shared\Generator\SyntaxParts.cs" />
     <!-- The user's own wrapper methods (SundewGetTextAlias) and how their bodies use the parameters, so sgx and the analyzer read them alike. -->

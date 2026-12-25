@@ -15,7 +15,7 @@ using Microsoft.Build.Framework;
 /// <summary>
 /// The MSBuild engine of a task under test: keeps what the task logs.
 /// </summary>
-public sealed class TestBuildEngine : IBuildEngine
+public sealed class TestBuildEngine : IBuildEngine8
 {
     /// <summary>
     /// Gets the errors.
@@ -31,6 +31,17 @@ public sealed class TestBuildEngine : IBuildEngine
     /// Gets the messages.
     /// </summary>
     public List<BuildMessageEventArgs> Messages { get; } = new();
+
+    /// <summary>
+    /// Gets the codes of the warnings the build treats as errors.
+    /// </summary>
+    public List<string> WarningsAsErrors { get; } = new();
+
+    /// <inheritdoc />
+    public bool AllowFailureWithoutError { get; set; }
+
+    /// <inheritdoc />
+    public bool IsRunningMultipleNodes => false;
 
     /// <inheritdoc />
     public bool ContinueOnError => false;
@@ -48,6 +59,68 @@ public sealed class TestBuildEngine : IBuildEngine
     public bool BuildProjectFile(string projectFileName, string[] targetNames, IDictionary globalProperties, IDictionary targetOutputs)
     {
         throw new NotSupportedException();
+    }
+
+    /// <inheritdoc />
+    public bool BuildProjectFile(string projectFileName, string[] targetNames, IDictionary globalProperties, IDictionary targetOutputs, string toolsVersion)
+    {
+        throw new NotSupportedException();
+    }
+
+    /// <inheritdoc />
+    public bool BuildProjectFilesInParallel(string[] projectFileNames, string[] targetNames, IDictionary[] globalProperties, IDictionary[] targetOutputsPerProject, string[] toolsVersion, bool useResultsCache, bool unloadProjectsOnCompletion)
+    {
+        throw new NotSupportedException();
+    }
+
+    /// <inheritdoc />
+    public BuildEngineResult BuildProjectFilesInParallel(string[] projectFileNames, string[] targetNames, IDictionary[] globalProperties, IList<string>[] removeGlobalProperties, string[] toolsVersion, bool returnTargetOutputs)
+    {
+        throw new NotSupportedException();
+    }
+
+    /// <inheritdoc />
+    public IReadOnlyDictionary<string, string> GetGlobalProperties()
+    {
+        return new Dictionary<string, string>();
+    }
+
+    /// <inheritdoc />
+    public object? GetRegisteredTaskObject(object key, RegisteredTaskObjectLifetime lifetime)
+    {
+        return null;
+    }
+
+    /// <inheritdoc />
+    public void RegisterTaskObject(object key, object obj, RegisteredTaskObjectLifetime lifetime, bool allowEarlyCollection)
+    {
+    }
+
+    /// <inheritdoc />
+    public object? UnregisterTaskObject(object key, RegisteredTaskObjectLifetime lifetime)
+    {
+        return null;
+    }
+
+    /// <inheritdoc />
+    public void LogTelemetry(string eventName, IDictionary<string, string> properties)
+    {
+    }
+
+    /// <inheritdoc />
+    public void Reacquire()
+    {
+    }
+
+    /// <inheritdoc />
+    public void Yield()
+    {
+    }
+
+    /// <inheritdoc />
+    public bool ShouldTreatWarningAsError(string warningCode)
+    {
+        return this.WarningsAsErrors.Contains(warningCode);
     }
 
     /// <inheritdoc />

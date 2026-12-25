@@ -17,6 +17,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Sundew.GetText.Internal;
+using Sundew.GetText.Shared;
 #if SUNDEW_GETTEXT_WINUI_GENERATOR
 using Sundew.GetText.WinUI.Generator.Model;
 #else
@@ -29,8 +30,6 @@ using Sundew.GetText.Xaml.Generator.Model;
 /// </summary>
 internal static class FormatChecks
 {
-    private const string PythonTypes = "eEfFgG%";
-
     /// <summary>
     /// Checks a text.
     /// </summary>
@@ -80,59 +79,10 @@ internal static class FormatChecks
             }
 
             var format = hole.Value.Substring(colon + 1);
-            if (LooksLikePython(format) && reported.Add(hole.Key + ":" + format))
+            if (PythonFormat.LooksLikePython(format) && reported.Add(hole.Key + ":" + format))
             {
                 diagnostics.Add(DiagnosticInfo.At(Diagnostics.PythonFormat, filePath, text.Usage.Line, text.Usage.Column, hole.Key, format, text.Where));
             }
         }
-    }
-
-    /// <summary>
-    /// Determines whether a format looks like a Python format spec, which .NET prints literally: an alignment (<c>&lt;10</c>, <c>*^8</c>) or a
-    /// precision with a type (<c>.2f</c>, <c>,.1f</c>, <c>08.3e</c>, <c>.0%</c>). .NET has no such standard format, and its custom formats write
-    /// decimals as 0 or # placeholders, not as a count.
-    /// </summary>
-    /// <param name="format">The format, without the colon.</param>
-    /// <returns><see langword="true"/> when it looks like Python.</returns>
-    internal static bool LooksLikePython(string format)
-    {
-        if (format.Length == 0)
-        {
-            return false;
-        }
-
-        if (IsAlignment(format[0]) || (format.Length > 1 && IsAlignment(format[1])))
-        {
-            return true;
-        }
-
-        var position = 0;
-        if (format[position] is '+' or '-' or ' ')
-        {
-            position++;
-        }
-
-        while (position < format.Length && (char.IsDigit(format[position]) || format[position] is '#' or ',' or '_'))
-        {
-            position++;
-        }
-
-        if (position >= format.Length || format[position] != '.')
-        {
-            return false;
-        }
-
-        var digitsStart = ++position;
-        while (position < format.Length && char.IsDigit(format[position]))
-        {
-            position++;
-        }
-
-        return position > digitsStart && position == format.Length - 1 && PythonTypes.IndexOf(format[position]) >= 0;
-    }
-
-    private static bool IsAlignment(char character)
-    {
-        return character is '<' or '>' or '^';
     }
 }

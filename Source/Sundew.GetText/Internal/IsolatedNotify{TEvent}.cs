@@ -77,9 +77,18 @@ internal sealed class IsolatedNotify<TEvent> : INotify<TEvent>
             return default;
         }
 
-        // Not awaited: DelegateEvent blocks the raising thread until a returned task completes, which deadlocks a UI thread whose subscriber
-        // continues on it. The rest of the subscriber runs on its own, and an exception it throws later is traced: the raise is over by then.
-        _ = this.ObserveAsync(task);
+        // The task is never returned: DelegateEvent.Raise blocks the raising thread until it completes, which deadlocks a UI thread whose
+        // subscriber continues on it, and RaiseAsync starts the subscribers after it later and on another thread.
+        if (errors is AwaitingErrorCollector awaiting)
+        {
+            awaiting.Add(task);
+        }
+        else
+        {
+            // The rest of the subscriber runs on its own, and an exception it throws later is traced: the raise is over by then.
+            _ = this.ObserveAsync(task);
+        }
+
         return default;
     }
 

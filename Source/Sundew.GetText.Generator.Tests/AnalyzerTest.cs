@@ -14,6 +14,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using AwesomeAssertions;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Sundew.GetText.Generator.Tests.Infrastructure;
 using TUnit.Core;
 
@@ -192,6 +193,126 @@ public class AnalyzerTest
     public async Task Analyze_When_Called_Then_ExpectedDiagnostics(string body, string expected)
     {
         var diagnostics = await AnalyzeAsync(Template.Replace("BODY", body));
+
+        diagnostics.Select(x => x.Id).Should().Equal(expected.Length == 0 ? [] : expected.Split(','));
+    }
+
+    [Test]
+    public async Task Analyze_When_APluralHasAPlaceholderWithoutAValue_Then_ItIsAnErrorAndTheOtherRulesKeepTheirSeverity()
+    {
+        var diagnostics = await AnalyzeAsync(Template.Replace("BODY", "LN(\"{0} file\", \"{0} of {1} files\", n); LN(\"{x} file\", $\"{n} files\", n); L(name); L($\"{i + 1} files\"); return LN($\"{name} file\", $\"{n} files\", n);"));
+
+        diagnostics.Select(x => x.Id + ":" + x.Severity + ":" + x.DefaultSeverity).Should().Equal(
+            "SGT0003:Error:Error",
+            "SGT0003:Error:Error",
+            "SGT0001:Warning:Warning",
+            "SGT0008:Warning:Warning",
+            "SGT0005:Warning:Warning");
+        diagnostics[0].GetMessage(CultureInfo.InvariantCulture).Should().Be("'pluralText' \"{0} of {1} files\" is always formatted with 1 argument(s): placeholder {1} has no argument");
+    }
+
+    [Test]
+    [Arguments("{0} files")]
+    [Arguments("{0,5} files")]
+    [Arguments("{0, -5 :N0} files")]
+    [Arguments("{0 } files")]
+    [Arguments("{0:0;-0;none} files")]
+    [Arguments("{0:N0}{0} {{0}} {{1}} {{x}} files")]
+    [Arguments("{{{0}}} files")]
+    [Arguments("{{{{1}}}} files")]
+    [Arguments("{{1}} files")]
+    [Arguments("many files")]
+    [Arguments("")]
+    [Arguments("{1} files")]
+    [Arguments("{{{1}}} files")]
+    [Arguments("{0} of {1:N0} files")]
+    [Arguments("{n} files")]
+    [Arguments("{} files")]
+    [Arguments("{ 0} files")]
+    [Arguments("{0 files")]
+    [Arguments("0} files")]
+    [Arguments("{0}} files")]
+    [Arguments("{0,x} files")]
+    [Arguments("{-1} files")]
+    public async Task Analyze_When_APluralIsConstant_Then_Sgt0003IsReportedExactlyWhenTheRuntimeCannotFormatIt(string text)
+    {
+        var literal = SymbolDisplay.FormatLiteral(text, true);
+        var canBeFormatted = true;
+        try
+        {
+            _ = string.Format(CultureInfo.InvariantCulture, text, 2L);
+        }
+        catch (FormatException)
+        {
+            canBeFormatted = false;
+        }
+
+        var inCall = await AnalyzeAsync(Template.Replace("BODY", "return LN(\"One file\", " + literal + ", n);"));
+        var inConstants = await AnalyzeAsync(Template.Replace("BODY", "const string One = " + literal + "; const string Many = \"\" + One; return LNC(\"Disk\", One, Many, n);"));
+
+        var shown = new LocalizationManager(CultureInfo.InvariantCulture).Plural("Domain", "One file", text, 2).Text;
+        shown.Should().Be(canBeFormatted ? string.Format(CultureInfo.InvariantCulture, text, 2L) : text);
+        inCall.Select(x => x.Id).Should().Equal(canBeFormatted ? [] : ["SGT0003"]);
+        inConstants.Select(x => x.Id).Should().Equal(canBeFormatted ? [] : ["SGT0003", "SGT0003"]);
+    }
+
+    [Test]
+    [Arguments("return LN($\"one {{x}} file\", $\"many {{x}} files\", n);", "SGT0010,SGT0010")]
+    [Arguments("return LN($\"one {{x}} file\", $\"{n} files\", n);", "SGT0010")]
+    [Arguments("return LN($\"{{1}} file\", $\"{{1}} of {n} files\", n);", "SGT0010")]
+    [Arguments("return LN($\"{n} {{x}} file\", $\"{n} {{x}} files\", n);", "")]
+    [Arguments("const string One = $\"one {{x}} file\"; return LN(One, $\"{n} files\", n);", "")]
+    [Arguments("const string One = \"{x} file\"; return LN(One, $\"{n} files\", n);", "SGT0003")]
+    [Arguments("LocalizeFormat many = $\"{name} has {n} files\"; return LN(\"{name} has one file\", many, n);", "SGT0001")]
+    [Arguments("var many = \"{0} files\"; return LN(\"{name} has one file\", many, n);", "SGT0003,SGT0001")]
+    [Arguments("return LN(\"{n,5:N0} file\", $\"{n,5:N0} files\", n);", "")]
+    [Arguments("return LN(\"{0:N0} file\", $\"{n:N0} files\", n);", "")]
+    [Arguments("return LN(\"{items.Count} file\", $\"{items.Count} files\", items.Count);", "")]
+    [Arguments("dynamic d = 5; return LN(\"{0} file {n}\", $\"{d} files {n}\", n);", "")]
+    [Arguments("return string.Format(LN(\"{0} of {1} file\", \"{0} of {1} files\", n), n, i);", "")]
+    [Arguments("return string.Format(CultureInfo.InvariantCulture, LN(\"{0} of {1} file\", \"{0} of {1} files\", n).Text, n, i);", "")]
+    [Arguments("return string.Format(LN(\"{0} of {1} file\", \"{0} of {1} files\", n).ToString(), n, i);", "")]
+    [Arguments("var format = LN(\"{0} of {1} file\", \"{0} of {1} files\", n); return string.Format(format, n, i);", "")]
+    [Arguments("string format = LN(\"{0} of {1} file\", \"{0} of {1} files\", n).Text; return string.Format(format, n, i);", "")]
+    [Arguments("return LN(\"{name} has one file\", \"{name} has files\", n).Text.Replace(\"{name}\", name);", "")]
+    [Arguments("var format = LN(\"{0} of {1} file\", \"{0} of {1} files\", n); return string.Format(\"{0}: {1}\", name, format);", "SGT0003,SGT0003")]
+    [Arguments("return string.Concat(LN(\"{0} of {1} file\", \"{0} of {1} files\", n).Text, name);", "SGT0003,SGT0003")]
+    [Arguments("string format; format = LN(\"{0} of {1} file\", \"{0} of {1} files\", n); return string.Format(format, n, i);", "")]
+    [Arguments("string? format = null; if (flag) { format = LN(\"{0} of {1} file\", \"{0} of {1} files\", n).Text; } return string.Format(format ?? name, n, i);", "")]
+    [Arguments("string? format = null; format ??= LN(\"{0} of {1} file\", \"{0} of {1} files\", n); return string.Format(format, n, i);", "")]
+    [Arguments("string format; return string.Format(format = LN(\"{0} of {1} file\", \"{0} of {1} files\", n), n, i);", "")]
+    [Arguments("var format = \"- \"; format += LN(\"{0} of {1} file\", \"{0} of {1} files\", n); return string.Format(format, n, i);", "")]
+    [Arguments("var first = LN(\"{0} of {1} file\", \"{0} of {1} files\", n); var second = first.Text; var third = second; return string.Format(third, n, i);", "")]
+    [Arguments("name = LN(\"{0} of {1} file\", \"{0} of {1} files\", n); return string.Format(name, n, i);", "")]
+    [Arguments("return string.Format(i switch { 1 => LN(\"{0} of {1} file\", \"{0} of {1} files\", n).Text, _ => name }, n, i);", "")]
+    [Arguments("return string.Format(flag ? LN(\"{0} of {1} file\", \"{0} of {1} files\", n).Text : name, n, i);", "")]
+    [Arguments("return string.Format(LN(\"{0} of {1} file\", \"{0} of {1} files\", n).Text.Trim().ToUpperInvariant(), n, i);", "")]
+    [Arguments("return string.Format(\"- \" + LN(\"{0} of {1} file\", \"{0} of {1} files\", n).Text, n, i);", "")]
+    [Arguments("return string.Format($\"- {LN(\"{0} of {1} file\", \"{0} of {1} files\", n)}\", n, i);", "")]
+    [Arguments("return string.Format(string.Concat(\"- \", LN(\"{0} of {1} file\", \"{0} of {1} files\", n).Text), n, i);", "")]
+    [Arguments("return LN(\"{0} of {1} file\", \"{0} of {1} files\", n)?.Text?.Trim()?.Replace(\"{1}\", name)!;", "")]
+    [Arguments("string Fill(string template, params object[] args) => string.Format(template, args); return Fill(LN(\"{0} of {1} file\", \"{0} of {1} files\", n), n, i);", "")]
+    [Arguments("void Write(string template, params object[] args) => Console.WriteLine(template, args); Write(LN(\"{0} of {1} file\", \"{0} of {1} files\", n), n, i); return n;", "")]
+    [Arguments("return System.Text.RegularExpressions.Regex.Replace(LN(\"{0} of {1} file\", \"{0} of {1} files\", n), @\"\\{1\\}\", name);", "")]
+    [Arguments("return new System.Text.RegularExpressions.Regex(@\"\\{1\\}\").Replace(LN(\"{0} of {1} file\", \"{0} of {1} files\", n), name);", "")]
+    [Arguments("return new System.Text.StringBuilder(LN(\"{0} of {1} file\", \"{0} of {1} files\", n)).Replace(\"{1}\", name).ToString();", "")]
+    [Arguments("var builder = new System.Text.StringBuilder(LN(\"{0} of {1} file\", \"{0} of {1} files\", n)); builder.Replace(\"{1}\", name); return builder.ToString();", "")]
+    [Arguments("var builder = new System.Text.StringBuilder(); builder.Append(\"- \").Append(LN(\"{0} of {1} file\", \"{0} of {1} files\", n).Text); builder.Replace(\"{1}\", name); return builder.ToString();", "")]
+    [Arguments("string format; format = LN(\"{0} of {1} file\", \"{0} of {1} files\", n); return format;", "SGT0003,SGT0003")]
+    [Arguments("string format; format = LN(\"{0} of {1} file\", \"{0} of {1} files\", n); format = format.Trim(); return format;", "SGT0003,SGT0003")]
+    [Arguments("string format = LN(\"{0} of {1} file\", \"{0} of {1} files\", n); format = \"{0}\"; return format + name;", "SGT0003,SGT0003")]
+    [Arguments("return LN(\"{0} of {1} file\", \"{0} of {1} files\", n).Text switch { \"\" => string.Format(\"{0}\", n), _ => name };", "SGT0003,SGT0003")]
+    [Arguments("return string.Format(LN(\"{0} of {1} file\", \"{0} of {1} files\", n).Text.Length > 9 ? \"{0}\" : \"{0}!\", n);", "SGT0003,SGT0003")]
+    [Arguments("return string.Format(\"{0}\", string.IsNullOrEmpty(LN(\"{0} of {1} file\", \"{0} of {1} files\", n).Text));", "SGT0003,SGT0003")]
+    [Arguments("return LN(\"{0} of {1} file\", \"{0} of {1} files\", n).Text.Trim() + name.Replace(\"a\", \"b\");", "SGT0003,SGT0003")]
+    [Arguments("return \"- \" + LN(\"{0} of {1} file\", \"{0} of {1} files\", n).Text;", "SGT0003,SGT0003")]
+    [Arguments("return $\"- {LN(\"{0} of {1} file\", \"{0} of {1} files\", n)}\";", "SGT0003,SGT0003")]
+    [Arguments("string Show(string text, int width) => text.PadLeft(width); return Show(LN(\"{0} of {1} file\", \"{0} of {1} files\", n), 9);", "SGT0003,SGT0003")]
+    [Arguments("return System.Text.RegularExpressions.Regex.Replace(name, \"a\", LN(\"{0} of {1} file\", \"{0} of {1} files\", n).Text);", "SGT0003,SGT0003")]
+    [Arguments("var builder = new System.Text.StringBuilder(); builder.Append(LN(\"{0} of {1} file\", \"{0} of {1} files\", n).Text); builder.Append(name); return builder.ToString();", "SGT0003,SGT0003")]
+    public async Task Analyze_When_APluralMayBeRightAsItIs_Then_Sgt0003IsNotReported(string body, string expected)
+    {
+        var diagnostics = await AnalyzeAsync(Template.Replace("using System.Linq;", "using System.Linq;\n    using System.Globalization;").Replace("BODY", body));
 
         diagnostics.Select(x => x.Id).Should().Equal(expected.Length == 0 ? [] : expected.Split(','));
     }

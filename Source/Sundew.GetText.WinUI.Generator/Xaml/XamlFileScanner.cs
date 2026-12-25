@@ -363,6 +363,14 @@ internal static class XamlFileScanner
             }
         }
 
+        // WinUI takes no positional values, but the binding may be meant as the text, or as the second text of a plural.
+        var isPlural = XamlNamespaces.ResolvePrefixed(scope, syntax.Type).Name.StartsWith("Plural", StringComparison.Ordinal);
+        var boundText = syntax.Positional.Take(isPlural ? 2 : 1).FirstOrDefault(x => MarkupExtensionSyntax.IsMarkupExtension(x) && IsBinding(XamlNamespaces.ResolvePrefixed(scope, MarkupExtensionSyntax.GetTypeToken(x))));
+        if (boundText != null)
+        {
+            bound.Add("=" + MarkupExtensionSyntax.GetTypeToken(boundText));
+        }
+
         string? Get(string key)
         {
             // WinUI's parser drops a leading {} escape inside a quoted value too ('{}{Done} files' arrives as {Done} files; tester N15).
@@ -372,7 +380,7 @@ internal static class XamlFileScanner
 
         var rawText = syntax.Get("Text") ?? (syntax.Positional.Count > 0 ? syntax.Positional[0] : null);
         var text = syntax.Get("Text") != null ? Get("Text") : Literal(rawText);
-        return new ExtensionValues(text, Get("PluralText"), EmptyToNull(Get("Context")), EmptyToNull(Get("Domain")), EmptyToNull(Get("Count")), ToArray(bound), EmptyToNull(Get("NullText")), rawText != null && text is null, syntax.Get("Converter") != null, syntax.Get("ConverterParameter") != null);
+        return new ExtensionValues(text, Get("PluralText"), EmptyToNull(Get("Context")), EmptyToNull(Get("Domain")), EmptyToNull(Get("Count")), ToArray(bound), EmptyToNull(Get("NullText")), rawText != null && text is null, syntax.Get("Converter") != null, syntax.Get("ConverterParameter") != null, syntax.Get("Value") != null);
     }
 
     private static ExtensionValues GetElementValues(XElement element)
@@ -397,7 +405,7 @@ internal static class XamlFileScanner
         }
 
         var text = Get("Text");
-        return new ExtensionValues(text, Get("PluralText"), EmptyToNull(Get("Context")), EmptyToNull(Get("Domain")), EmptyToNull(Get("Count")), ToArray(bound), EmptyToNull(Get("NullText")), element.Attribute("Text") != null && text is null, HasMember(element, "Converter"), HasMember(element, "ConverterParameter"));
+        return new ExtensionValues(text, Get("PluralText"), EmptyToNull(Get("Context")), EmptyToNull(Get("Domain")), EmptyToNull(Get("Count")), ToArray(bound), EmptyToNull(Get("NullText")), element.Attribute("Text") != null && text is null, HasMember(element, "Converter"), HasMember(element, "ConverterParameter"), HasMember(element, "Value"));
     }
 
     private static bool HasMember(XElement element, string name)

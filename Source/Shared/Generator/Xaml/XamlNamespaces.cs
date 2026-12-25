@@ -27,7 +27,7 @@ internal static class XamlNamespaces
     public const string Xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
 
     /// <summary>The XML namespace of Sundew.GetText (XmlnsDefinition).</summary>
-    public const string SundewGetText = "https://github.com/sundews/Sundew.GetText";
+    public const string SundewGetText = "http://sundew.dev/gettext";
 
     /// <summary>The CLR namespace of the markup extensions.</summary>
     public const string SundewGetTextClrNamespace = "Sundew.GetText";

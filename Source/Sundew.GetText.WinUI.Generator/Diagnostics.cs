@@ -93,7 +93,7 @@ internal static class Diagnostics
     public static readonly DiagnosticDescriptor InvalidMarkup = new DiagnosticDescriptor(
         "SGT3008",
         "Markup extension could not be parsed",
-        "{{{0}}} on '{1}' could not be parsed: {2}",
+        "{0} could not be read: {1}",
         Category,
         DiagnosticSeverity.Error,
         isEnabledByDefault: true);
@@ -102,7 +102,7 @@ internal static class Diagnostics
     public static readonly DiagnosticDescriptor BindingInExtension = new DiagnosticDescriptor(
         "SGT3009",
         "Binding inside the extension",
-        "{{{0}}} on {{{1}}}.{2} compiles but fails at startup; put bound values on sgt:Localizations.Value, ArgumentN or Count",
+        "{{{0}}} on {{{1}}}{2} {3}",
         Category,
         DiagnosticSeverity.Error,
         isEnabledByDefault: true,

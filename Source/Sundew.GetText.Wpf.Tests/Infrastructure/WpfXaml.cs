@@ -16,7 +16,7 @@ using System.Windows.Threading;
 /// </summary>
 public static class WpfXaml
 {
-    public const string Sgt = "https://github.com/sundews/Sundew.GetText";
+    public const string Sgt = "http://sundew.dev/gettext";
 
     /// <summary>
     /// Parses XAML with the presentation namespace as default and the x, sgt and local prefixes.

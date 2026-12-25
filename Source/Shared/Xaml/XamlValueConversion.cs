@@ -43,8 +43,10 @@ internal abstract class XamlValueConversion : IEquatable<XamlValueConversion>
     /// </summary>
     /// <param name="value">The value.</param>
     /// <param name="culture">The culture of the language.</param>
+    /// <param name="error">The error the converter returned, or <see langword="null"/>. Only Avalonia has converters that return one (a
+    /// BindingNotification); on WPF and WinUI a converter throws.</param>
     /// <returns>The converted value; the platform's "no value" results (UnsetValue, DoNothing) are <see langword="null"/>.</returns>
-    public abstract object? Convert(object? value, CultureInfo culture);
+    public abstract object? Convert(object? value, CultureInfo culture, out Exception? error);
 
     /// <summary>
     /// Determines whether another conversion has the same converter (by reference) and an equal parameter.

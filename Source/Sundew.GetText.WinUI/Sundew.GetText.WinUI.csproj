@@ -31,6 +31,7 @@
     <Compile Include="..\Shared\Xaml\ArgumentAssembler.cs" Link="Internal\ArgumentAssembler.cs" />
     <Compile Include="..\Shared\Xaml\ArgumentInput.cs" Link="Internal\ArgumentInput.cs" />
     <Compile Include="..\Shared\Xaml\ArgumentNameEntry.cs" Link="Internal\ArgumentNameEntry.cs" />
+    <Compile Include="..\Shared\Xaml\ConverterErrors.cs" Link="Internal\ConverterErrors.cs" />
     <Compile Include="..\Shared\Xaml\CountConverter.cs" Link="Internal\CountConverter.cs" />
     <Compile Include="..\Shared\Xaml\LiveTextCollector.cs" Link="Internal\LiveTextCollector.cs" />
     <Compile Include="..\Shared\Xaml\LiveTextFollower.cs" Link="Internal\LiveTextFollower.cs" />

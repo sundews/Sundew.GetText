@@ -1,6 +1,6 @@
 ﻿<Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:sgt="https://github.com/sundews/Sundew.GetText"
+             xmlns:sgt="http://sundew.dev/gettext"
              xmlns:converters="using:Sundew.GetText.Avalonia.Development.Tester.Converters"
              x:Class="Sundew.GetText.Avalonia.Development.Tester.App"
              RequestedThemeVariant="Light">

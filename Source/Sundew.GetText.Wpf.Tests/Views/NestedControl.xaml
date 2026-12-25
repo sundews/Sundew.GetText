@@ -1,7 +1,7 @@
 ﻿<UserControl x:Class="Sundew.GetText.Wpf.Tests.Views.NestedControl"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:sgt="https://github.com/sundews/Sundew.GetText">
+             xmlns:sgt="http://sundew.dev/gettext">
     <StackPanel>
         <TextBlock Text="{sgt:Localize 'In {0}', {sgt:Plural '{}{0} file', '{}{0} files', Count={Binding FileCount}, Domain=WpfNest}, Domain=WpfNest}" />
         <TextBlock Text="{sgt:Localize 'In {0}', Argument0={sgt:Plural '{}{0} file', '{}{0} files', Count={Binding FileCount}, Domain=WpfNest}, Domain=WpfNest}" />
@@ -9,7 +9,7 @@
         <TextBlock>
             <TextBlock.Text>
                 <sgt:Localize Text="In {0}" Domain="WpfNest">
-                    <sgt:Plural Text="{}{FileCount} file" PluralText="{}{FileCount} files" Domain="WpfNest">
+                    <sgt:Plural Text="{}{FileCount} file" PluralText="{}{FileCount} files" Count="FileCount" Domain="WpfNest">
                         <Binding Path="FileCount" />
                     </sgt:Plural>
                 </sgt:Localize>

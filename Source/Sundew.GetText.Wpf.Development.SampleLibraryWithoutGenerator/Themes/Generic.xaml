@@ -1,6 +1,6 @@
 ﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:sgt="https://github.com/sundews/Sundew.GetText"
+                    xmlns:sgt="http://sundew.dev/gettext"
                     xmlns:raw="clr-namespace:Sundew.GetText.Wpf.Development.SampleLibraryWithoutGenerator">
     <!-- D5: {sgt:Localize} in a ControlTemplate of Generic.xaml (no pack URI): the domain comes from the XAML writer's assembly. -->
     <Style TargetType="raw:RawCard">

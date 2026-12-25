@@ -285,12 +285,17 @@ internal sealed class ProjectFile
     private static IEnumerable<ProjectAlias> ReadAliases(XElement item, string path)
     {
         var include = (string?)item.Attribute("Include") ?? string.Empty;
-        var kind = ((string?)item.Attribute("As") ?? item.Elements().LastOrDefault(x => x.Name.LocalName == "As")?.Value)?.Trim();
+        string? GetMetadata(string name)
+        {
+            var value = ((string?)item.Attribute(name) ?? item.Elements().LastOrDefault(x => x.Name.LocalName == name)?.Value)?.Trim();
+            return string.IsNullOrEmpty(value) ? null : value;
+        }
+
         var line = ((IXmlLineInfo)item).HasLineInfo() ? ((IXmlLineInfo)item).LineNumber : 1;
         var column = ((IXmlLineInfo)item).HasLineInfo() ? Math.Max(1, ((IXmlLineInfo)item).LinePosition - 1) : 1; // the '<', as MSBuild reports items
         foreach (var name in include.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
-            yield return new ProjectAlias(name, string.IsNullOrEmpty(kind) ? null : kind, path, line, column);
+            yield return new ProjectAlias(name, GetMetadata("As"), GetMetadata("Generate"), path, line, column);
         }
     }
 
@@ -370,28 +375,31 @@ internal sealed class ProjectFile
 
     private List<ProjectAlias> GetAliases(ProjectEvaluation evaluation, List<ProjectAlias> xmlAliases)
     {
-        // An item of the .csproj keeps its line: the n-th evaluated item with a name is the n-th written one. An item of another file, such as
-        // Directory.Build.props, is reported in that file, at its start.
+        // An item of the .csproj keeps its line: the n-th evaluated item with an Include and an As is the n-th written one, or with the Include
+        // alone when its As is written with a property. An item of another file, such as Directory.Build.props, is reported in that file, at its
+        // start.
         var aliases = new List<ProjectAlias>();
         var used = new HashSet<ProjectAlias>(ReferenceEqualityComparer.Instance);
         foreach (var item in evaluation.GetItems("SundewGetTextAlias"))
         {
-            var name = item.Identity.Trim();
+            var include = item.Identity.Trim();
             var kind = item.GetMetadata("As");
+            var generate = item.GetMetadata("Generate");
             var definingFile = item.GetMetadata("DefiningProjectFullPath") ?? this.Path;
             if (!this.IsDefinedHere(definingFile))
             {
-                aliases.Add(new ProjectAlias(name, kind, definingFile, 1, 1));
+                aliases.Add(new ProjectAlias(include, kind, generate, definingFile, 1, 1));
                 continue;
             }
 
-            var written = xmlAliases.FirstOrDefault(x => x.Name == name && !used.Contains(x));
+            var candidates = xmlAliases.Where(x => x.Include == include && !used.Contains(x)).ToList();
+            var written = candidates.FirstOrDefault(x => x.As == kind) ?? candidates.FirstOrDefault();
             if (written != null)
             {
                 used.Add(written);
             }
 
-            aliases.Add(new ProjectAlias(name, kind, this.Path, written?.Line ?? 1, written?.Column ?? 1));
+            aliases.Add(new ProjectAlias(include, kind, generate, this.Path, written?.Line ?? 1, written?.Column ?? 1));
         }
 
         return aliases;

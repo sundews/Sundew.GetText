@@ -1,7 +1,7 @@
 ﻿<Window x:Class="Sundew.GetText.Wpf.Development.Tester.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:sgt="https://github.com/sundews/Sundew.GetText"
+        xmlns:sgt="http://sundew.dev/gettext"
         xmlns:core="clr-namespace:Sundew.GetText;assembly=Sundew.GetText"
         xmlns:views="clr-namespace:Sundew.GetText.Wpf.Development.Tester.Views"
         Title="{sgt:Localize 'Tester window'}"

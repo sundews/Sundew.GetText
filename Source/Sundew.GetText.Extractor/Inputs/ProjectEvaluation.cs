@@ -136,15 +136,15 @@ internal sealed class ProjectEvaluation
     }
 
     /// <summary>
-    /// Gets the items of a type: those of the first target framework, then those only the others have, each once by identity and defining
-    /// file.
+    /// Gets the items of a type: those of the first target framework, then those only the others have, each once by identity, defining file
+    /// <c>As</c> and <c>Generate</c>, which tell aliases with the same <c>Include</c> apart.
     /// </summary>
     /// <param name="itemType">The item type.</param>
     /// <returns>The items.</returns>
     public IReadOnlyList<EvaluatedItem> GetItems(string itemType)
     {
         var result = new List<EvaluatedItem>();
-        var seen = new HashSet<(string Identity, string? DefiningFile)>();
+        var seen = new HashSet<(string Identity, string? DefiningFile, string? As, string? Generate)>();
         for (var index = 0; index < this.items.Count; index++)
         {
             if (!this.items[index].TryGetValue(itemType, out var list))
@@ -154,7 +154,7 @@ internal sealed class ProjectEvaluation
 
             foreach (var item in list)
             {
-                var key = (item.Identity, item.GetMetadata("DefiningProjectFullPath"));
+                var key = (item.Identity, item.GetMetadata("DefiningProjectFullPath"), item.GetMetadata("As"), item.GetMetadata("Generate"));
                 if (index == 0)
                 {
                     seen.Add(key);

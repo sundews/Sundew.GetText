@@ -8,8 +8,11 @@
 namespace Sundew.GetText.Internal;
 
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Sundew.Base.Notifications;
@@ -20,12 +23,14 @@ using Sundew.Base.Notifications;
 /// delivered on the captured <see cref="SynchronizationContext"/>.
 /// </summary>
 /// <remarks>
-/// Reading <see cref="Value"/> is always correct: it recomputes when the language, the registered catalogs or the owner's inputs changed
-/// since the snapshot. Notifications only tell listeners to read again. The lock is this instance, which is never exposed.
+/// Reading <see cref="Value"/> is always correct: it recomputes when the language, the registered catalogs, the owner's inputs or the text
+/// of a live text among them changed since the snapshot. Notifications only tell listeners to read again. The lock is this instance, which
+/// is never exposed. No live text is read while it is held: two threads that read texts which are arguments of each other would deadlock.
 /// </remarks>
 internal sealed class LiveValue
 {
     private const int MaximumAttempts = 4;
+    private static readonly ConditionalWeakTable<LiveValue, object> TracedCircles = new ConditionalWeakTable<LiveValue, object>();
     private static readonly PropertyChangedEventArgs TextChangedEventArgs = new PropertyChangedEventArgs(nameof(ILocalized.Text));
     private readonly ILiveValueOwner owner;
     private readonly LocalizationManager manager;
@@ -36,7 +41,7 @@ internal sealed class LiveValue
     private PropertyChangedEventHandler? propertyChanged;
     private IObserver<string>[] observers = Array.Empty<IObserver<string>>();
     private Subscription? subscription;
-    private Func<LocalizationInvalidated, Subscription, CancellationToken, ValueTask>? handler;
+    private LiveArgumentLinks? links;
 
     public LiveValue(ILiveValueOwner owner, LocalizationManager manager)
     {
@@ -58,9 +63,9 @@ internal sealed class LiveValue
         get
         {
             var current = Volatile.Read(ref this.snapshot);
-            if (current != null && current.IsCurrent(this.manager.State.Version, CatalogRegistry.Version, Volatile.Read(ref this.contentVersion)))
+            if (current != null && this.IsCurrent(current))
             {
-                return current.Value;
+                return current.HasLiveArguments ? this.ComputeWithLiveArguments() : current.Value;
             }
 
             return this.ComputeCurrent();
@@ -82,12 +87,38 @@ internal sealed class LiveValue
     }
 
     /// <summary>
-    /// Gets the subscriptions in a lazily created field, so that an owner that is never subscribed does not allocate them (a measured
+    /// Gets a value indicating whether there is a listener of any kind.
+    /// </summary>
+    public bool IsListening
+    {
+        get
+        {
+            lock (this)
+            {
+                return this.propertyChanged != null || this.observers.Length > 0;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether there is an observer.
+    /// </summary>
+    public bool HasObservers => Volatile.Read(ref this.observers).Length > 0;
+
+    /// <summary>
+    /// Gets the event that tells the live translations with this one as an argument that one of its inputs changed.
+    /// </summary>
+    public DelegateEvent<LiveArgumentChange> InputChanged => GetOrCreate(ref this.links).Changed;
+
+    /// <summary>
+    /// Gets the object in a lazily created field, so that an owner that is never subscribed does not allocate its subscriptions (a measured
     /// one-shot cost). Used by the owners' hand-written <see cref="INotificationOwner.TargetSubscriptions"/>.
     /// </summary>
-    /// <param name="field">The owner's field.</param>
-    /// <returns>The subscriptions.</returns>
-    public static Subscriptions GetOrCreate(ref Subscriptions? field)
+    /// <typeparam name="T">The type of the object.</typeparam>
+    /// <param name="field">The field.</param>
+    /// <returns>The object.</returns>
+    public static T GetOrCreate<T>(ref T? field)
+        where T : class, new()
     {
         var existing = Volatile.Read(ref field);
         if (existing != null)
@@ -95,7 +126,7 @@ internal sealed class LiveValue
             return existing;
         }
 
-        var created = new Subscriptions();
+        var created = new T();
         return Interlocked.CompareExchange(ref field, created, null) ?? created;
     }
 
@@ -110,11 +141,14 @@ internal sealed class LiveValue
             return;
         }
 
+        LiveArgumentFollower? follower;
         lock (this)
         {
             this.propertyChanged = (PropertyChangedEventHandler)Delegate.Combine(this.propertyChanged, value);
-            this.UpdateSubscription();
+            follower = this.UpdateSubscription();
         }
+
+        follower?.OnListenerAdded();
     }
 
     /// <summary>
@@ -128,11 +162,14 @@ internal sealed class LiveValue
             return;
         }
 
+        LiveArgumentFollower? follower;
         lock (this)
         {
             this.propertyChanged = (PropertyChangedEventHandler?)Delegate.Remove(this.propertyChanged, value);
-            this.UpdateSubscription();
+            follower = this.UpdateSubscription();
         }
+
+        follower?.OnListenerRemoved();
     }
 
     /// <summary>
@@ -147,51 +184,203 @@ internal sealed class LiveValue
             throw new ArgumentNullException(nameof(observer));
         }
 
+        LiveArgumentFollower? follower;
         lock (this)
         {
             var updated = new IObserver<string>[this.observers.Length + 1];
             this.observers.CopyTo(updated, 0);
             updated[updated.Length - 1] = observer;
             Volatile.Write(ref this.observers, updated);
-            this.UpdateSubscription();
+            follower = this.UpdateSubscription();
         }
 
+        follower?.OnListenerAdded();
         var token = new ObserverToken(this, observer);
         observer.OnNext(this.Value);
         return token;
     }
 
     /// <summary>
+    /// Adds the live texts among the owner's arguments to a list.
+    /// </summary>
+    /// <param name="liveArguments">The list.</param>
+    public void CollectLiveArguments(List<ILocalized> liveArguments)
+    {
+        lock (this)
+        {
+            foreach (var argument in this.owner.FormatArguments)
+            {
+                if (LiveArgument.IsLive(argument))
+                {
+                    liveArguments.Add((ILocalized)argument!);
+                }
+            }
+        }
+    }
+
+    /// <summary>
     /// Marks the owner's inputs as changed. Called under <see cref="SyncRoot"/>.
     /// </summary>
-    public void InvalidateContent()
+    /// <param name="isLiveTextReplaced">Whether an argument that is, or was, a live text was set.</param>
+    public void InvalidateContent(bool isLiveTextReplaced)
     {
         Volatile.Write(ref this.contentVersion, this.contentVersion + 1);
+        if (isLiveTextReplaced && this.subscription != null)
+        {
+            this.GetFollower();
+        }
     }
 
     /// <summary>
     /// Raises <see cref="INotifyPropertyChanged.PropertyChanged"/> for a changed input and for the value, and pushes the value to the
-    /// observers, on the calling thread. Used by the owner's setters.
+    /// observers, on the calling thread; then the live translations with this one as an argument do the same, also when a listener of this one
+    /// throws. Used by the owner's setters.
     /// </summary>
     /// <param name="inputChangedEventArgs">The event arguments for the changed input, or <see langword="null"/> when only the value is announced.</param>
-    public void NotifyInputChanged(PropertyChangedEventArgs? inputChangedEventArgs)
+    /// <param name="isLiveTextReplaced">Whether an argument that is, or was, a live text was set.</param>
+    public void NotifyInputChanged(PropertyChangedEventArgs? inputChangedEventArgs, bool isLiveTextReplaced)
     {
-        var value = this.Value;
+        var links = Volatile.Read(ref this.links);
+        if (links is null)
+        {
+            this.Notify(this.Value, inputChangedEventArgs);
+            return;
+        }
+
+        LiveReading.Current.Restart();
+        Exception? thrown = null;
+        try
+        {
+            var follower = links.Follower;
+            if (follower is null)
+            {
+                this.Notify(this.Value, inputChangedEventArgs);
+            }
+            else
+            {
+                if (isLiveTextReplaced)
+                {
+                    follower.OnArgumentsReplaced();
+                }
+
+                var value = follower.BeginAnnouncement(out var number);
+                this.Notify(value, inputChangedEventArgs);
+                follower.PushIfSuperseded(number, value, null);
+            }
+        }
+        catch (Exception exception)
+        {
+            thrown = exception;
+        }
+
+        links.RaiseChanged(isLiveTextReplaced, thrown);
+    }
+
+    /// <summary>
+    /// Notifies every listener of the value. With a collector, the exceptions of the listeners are collected so that one failing listener does
+    /// not stop the others; without one they surface like any exception in a binding update.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <param name="errors">Collects the exceptions, or <see langword="null"/>.</param>
+    public void Notify(string value, ErrorCollector? errors)
+    {
         var handlers = Volatile.Read(ref this.propertyChanged);
         if (handlers != null)
         {
-            if (inputChangedEventArgs != null)
+            if (errors is null)
             {
-                handlers(this.owner, inputChangedEventArgs);
+                handlers(this.owner, TextChangedEventArgs);
             }
-
-            handlers(this.owner, TextChangedEventArgs);
+            else
+            {
+                try
+                {
+                    handlers(this.owner, TextChangedEventArgs);
+                }
+                catch (Exception exception)
+                {
+                    errors.Add(exception);
+                }
+            }
         }
 
+        this.Push(value, errors);
+    }
+
+    /// <summary>
+    /// Pushes the value to the observers only, with the exceptions as in <see cref="Notify(string, ErrorCollector?)"/>.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <param name="errors">Collects the exceptions, or <see langword="null"/>.</param>
+    public void Push(string value, ErrorCollector? errors)
+    {
         foreach (var observer in Volatile.Read(ref this.observers))
         {
-            observer.OnNext(value);
+            if (errors is null)
+            {
+                observer.OnNext(value);
+                continue;
+            }
+
+            try
+            {
+                observer.OnNext(value);
+            }
+            catch (Exception exception)
+            {
+                errors.Add(exception);
+            }
         }
+    }
+
+    /// <summary>
+    /// Determines whether a change can be delivered inline: when no context was captured, on the context itself, or on the thread the context
+    /// was captured on under a context of the same type, since WPF installs a new context instance for each dispatcher operation.
+    /// </summary>
+    /// <param name="context">The context to post to otherwise.</param>
+    /// <returns><see langword="true"/> if it can be delivered inline; otherwise, <see langword="false"/>.</returns>
+    public bool IsOnContext([NotNullWhen(false)] out SynchronizationContext? context)
+    {
+        context = this.synchronizationContext;
+        if (context is null)
+        {
+            return true;
+        }
+
+        var current = SynchronizationContext.Current;
+        if (ReferenceEquals(current, context))
+        {
+            return true;
+        }
+
+        return current != null && Environment.CurrentManagedThreadId == this.synchronizationContextThreadId && current.GetType() == context.GetType();
+    }
+
+    /// <summary>
+    /// Collects an exception that a listener threw while a localization change was delivered, or traces it when the change has no collector.
+    /// </summary>
+    /// <param name="invalidated">The change.</param>
+    /// <param name="exception">The exception.</param>
+    public static void Report(LocalizationInvalidated invalidated, Exception exception)
+    {
+        if (invalidated.Errors != null)
+        {
+            invalidated.Errors.Add(exception);
+        }
+        else
+        {
+            Trace.TraceError($"Sundew.GetText: a listener threw while a localization change was delivered: {exception}");
+        }
+    }
+
+    private void Notify(string value, PropertyChangedEventArgs? inputChangedEventArgs)
+    {
+        if (inputChangedEventArgs != null)
+        {
+            Volatile.Read(ref this.propertyChanged)?.Invoke(this.owner, inputChangedEventArgs);
+        }
+
+        this.Notify(value, (ErrorCollector?)null);
     }
 
     private void CaptureSynchronizationContext()
@@ -213,7 +402,7 @@ internal sealed class LiveValue
     {
         for (var attempt = 1; ; attempt++)
         {
-            string value;
+            string? value;
             CatalogRegistry.DeferLoadFailed();
             try
             {
@@ -227,6 +416,11 @@ internal sealed class LiveValue
                 CatalogRegistry.EndDeferLoadFailed();
             }
 
+            if (value is null)
+            {
+                return this.ComputeWithLiveArguments();
+            }
+
             // A bounded number of attempts: changes made by other threads deliver their own notification, so they need no loop.
             var current = Volatile.Read(ref this.snapshot);
             if (current is null || attempt == MaximumAttempts)
@@ -234,29 +428,139 @@ internal sealed class LiveValue
                 return value;
             }
 
-            if (current.IsCurrent(this.manager.State.Version, CatalogRegistry.Version, Volatile.Read(ref this.contentVersion)))
+            if (this.IsCurrent(current))
             {
                 return current.Value;
             }
         }
     }
 
-    private string Recompute()
+    /// <summary>
+    /// Computes the value unless it is current. Called under the lock.
+    /// </summary>
+    /// <returns>The value, or <see langword="null"/> when an argument is a live text, which is not read under the lock.</returns>
+    private string? Recompute()
     {
         var state = this.manager.State;
         var catalogVersion = CatalogRegistry.Version;
         var current = this.snapshot;
+
+        // The arguments are those of the snapshot unless an input was set, so a language change does not look at them again.
+        if (current != null && current.ContentVersion == this.contentVersion ? current.HasLiveArguments : LiveArgument.IsAnyLive(this.owner.FormatArguments))
+        {
+            return null;
+        }
+
         if (current != null && current.IsCurrent(state.Version, catalogVersion, this.contentVersion))
         {
             return current.Value;
         }
 
-        var value = this.owner.Compute(state);
+        var value = this.owner.Compute(state, null);
         Volatile.Write(ref this.snapshot, new Snapshot(value, state.Version, catalogVersion, this.contentVersion));
         return value;
     }
 
-    private void UpdateSubscription()
+    private bool IsCurrent(Snapshot snapshot)
+    {
+        return snapshot.IsCurrent(this.manager.State.Version, CatalogRegistry.Version, Volatile.Read(ref this.contentVersion));
+    }
+
+    /// <summary>
+    /// Gets the value of an owner with live texts among its arguments: the snapshot when they all have the text it was computed with, or
+    /// else a new one. As in <see cref="ComputeCurrent"/>, a change made meanwhile makes it start again.
+    /// </summary>
+    private string ComputeWithLiveArguments()
+    {
+        var reading = LiveReading.Current;
+        for (var attempt = 1; ; attempt++)
+        {
+            LiveArgumentSnapshot current;
+            CatalogRegistry.DeferLoadFailed();
+            try
+            {
+                if (!reading.TryEnter(this))
+                {
+                    this.TraceCircle();
+                    return this.owner.Id;
+                }
+
+                bool isComplete;
+                bool isInCircle;
+                var pass = reading.Pass;
+                try
+                {
+                    current = this.ReadWithLiveArguments(reading);
+                }
+                finally
+                {
+                    isComplete = reading.Exit(out isInCircle);
+                }
+
+                if (isComplete)
+                {
+                    // Not when an argument was changed by reading another one: those read before it may be the changed ones.
+                    current.Pass = isInCircle || reading.Pass != pass ? 0 : pass;
+                    if (!ReferenceEquals(Volatile.Read(ref this.snapshot), current))
+                    {
+                        Volatile.Write(ref this.snapshot, current);
+                    }
+                }
+            }
+            finally
+            {
+                CatalogRegistry.EndDeferLoadFailed();
+            }
+
+            if (attempt == MaximumAttempts || this.IsCurrent(current))
+            {
+                return current.Value;
+            }
+
+            reading.Restart();
+        }
+    }
+
+    private LiveArgumentSnapshot ReadWithLiveArguments(LiveReading reading)
+    {
+        if (Volatile.Read(ref this.snapshot) is LiveArgumentSnapshot existing && this.IsCurrent(existing)
+            && (existing.Pass == reading.Pass || LiveArgument.AreCurrent(existing.LiveArguments)))
+        {
+            return existing;
+        }
+
+        var state = this.manager.State;
+        var catalogVersion = CatalogRegistry.Version;
+        object?[] arguments;
+        int contentVersion;
+        lock (this)
+        {
+            arguments = this.owner.FormatArguments.ToArray();
+            contentVersion = this.contentVersion;
+        }
+
+        var liveArguments = LiveArgument.Read(arguments);
+        lock (this)
+        {
+            // An input set since then makes the content version of the snapshot an old one, so it is computed again.
+            return new LiveArgumentSnapshot(this.owner.Compute(state, arguments), state.Version, catalogVersion, contentVersion, liveArguments);
+        }
+    }
+
+    private void TraceCircle()
+    {
+        if (!TracedCircles.TryGetValue(this, out _))
+        {
+            TracedCircles.AddOrUpdate(this, TracedCircles);
+            Trace.TraceWarning($"Sundew.GetText: the live text \"{this.owner.Id}\" is an argument of itself, directly or through other live texts, or is nested too deeply, so its msgid is shown there.");
+        }
+    }
+
+    /// <summary>
+    /// Subscribes to the manager while something listens. Called under the lock.
+    /// </summary>
+    /// <returns>The follower of the live texts among the arguments, to tell about the listener after the lock is released, or <see langword="null"/> when there is none.</returns>
+    private LiveArgumentFollower? UpdateSubscription()
     {
         var listening = this.propertyChanged != null || this.observers.Length > 0;
         if (listening && this.subscription is null)
@@ -267,18 +571,33 @@ internal sealed class LiveValue
                 this.CaptureSynchronizationContext();
             }
 
-            this.handler ??= this.OnLocalizationInvalidated;
-            this.subscription = this.manager.LiveValues.Subscribe(this.handler, this.owner);
+            this.subscription = this.manager.LiveValues.Subscribe(this.OnLocalizationInvalidated, this.owner);
+            if (LiveArgument.IsAnyLive(this.owner.FormatArguments))
+            {
+                return this.GetFollower();
+            }
         }
         else if (!listening && this.subscription != null)
         {
             this.subscription.Unsubscribe();
             this.subscription = null;
         }
+
+        return Volatile.Read(ref this.links)?.Follower;
+    }
+
+    /// <summary>
+    /// Gets the follower of the live texts among the arguments. Called under the lock.
+    /// </summary>
+    private LiveArgumentFollower GetFollower()
+    {
+        var links = GetOrCreate(ref this.links);
+        return links.Follower ??= new LiveArgumentFollower(this, this.owner, this.manager);
     }
 
     private void RemoveObserver(IObserver<string> observer)
     {
+        LiveArgumentFollower? follower;
         lock (this)
         {
             var index = Array.IndexOf(this.observers, observer);
@@ -291,8 +610,10 @@ internal sealed class LiveValue
             Array.Copy(this.observers, 0, updated, 0, index);
             Array.Copy(this.observers, index + 1, updated, index, updated.Length - index);
             Volatile.Write(ref this.observers, updated);
-            this.UpdateSubscription();
+            follower = this.UpdateSubscription();
         }
+
+        follower?.OnListenerRemoved();
     }
 
     private ValueTask OnLocalizationInvalidated(LocalizationInvalidated invalidated, Subscription subscription, CancellationToken cancellationToken)
@@ -300,8 +621,7 @@ internal sealed class LiveValue
         // The handler never lets an exception out, because the event stops at the first handler that throws and every live value must be refreshed.
         try
         {
-            var context = this.synchronizationContext;
-            if (context is null || this.IsOnContext(context))
+            if (this.IsOnContext(out var context))
             {
                 this.Refresh(invalidated.Errors);
             }
@@ -312,91 +632,50 @@ internal sealed class LiveValue
         }
         catch (Exception exception)
         {
-            if (invalidated.Errors != null)
-            {
-                invalidated.Errors.Add(exception);
-            }
-            else
-            {
-                Trace.TraceError($"Sundew.GetText: a listener threw while a localization change was delivered: {exception}");
-            }
+            Report(invalidated, exception);
         }
 
         return default;
     }
 
     /// <summary>
-    /// Determines whether a change can be delivered inline: on the context itself, or on the thread the context was captured on under a
-    /// context of the same type, since WPF installs a new context instance for each dispatcher operation.
-    /// </summary>
-    private bool IsOnContext(SynchronizationContext context)
-    {
-        var current = SynchronizationContext.Current;
-        if (ReferenceEquals(current, context))
-        {
-            return true;
-        }
-
-        return current != null && Environment.CurrentManagedThreadId == this.synchronizationContextThreadId && current.GetType() == context.GetType();
-    }
-
-    /// <summary>
-    /// Recomputes the value and notifies every listener. With a collector, the exceptions of the listeners are collected so that one
-    /// failing listener does not stop the others; without one (a posted refresh) they surface like any exception in a binding update.
+    /// Recomputes the value and notifies every listener, with the exceptions as in <see cref="Notify(string, ErrorCollector?)"/>.
     /// </summary>
     private void Refresh(ErrorCollector? errors)
     {
-        var value = this.Value;
-        var handlers = Volatile.Read(ref this.propertyChanged);
-        if (handlers != null)
+        var follower = Volatile.Read(ref this.links)?.Follower;
+        if (follower is null)
         {
-            if (errors is null)
-            {
-                handlers(this.owner, TextChangedEventArgs);
-            }
-            else
-            {
-                try
-                {
-                    handlers(this.owner, TextChangedEventArgs);
-                }
-                catch (Exception exception)
-                {
-                    errors.Add(exception);
-                }
-            }
+            this.Notify(this.Value, errors);
         }
-
-        foreach (var observer in Volatile.Read(ref this.observers))
+        else
         {
-            if (errors is null)
-            {
-                observer.OnNext(value);
-                continue;
-            }
-
-            try
-            {
-                observer.OnNext(value);
-            }
-            catch (Exception exception)
-            {
-                errors.Add(exception);
-            }
+            follower.AnnounceLocalization(true, errors);
         }
     }
 
-    private sealed class Snapshot
+    private class Snapshot
     {
         public Snapshot(string value, int languageVersion, int catalogVersion, int contentVersion)
+            : this(value, languageVersion, catalogVersion, contentVersion, false)
+        {
+        }
+
+        protected Snapshot(string value, int languageVersion, int catalogVersion, int contentVersion, bool hasLiveArguments)
         {
             this.Value = value;
             this.LanguageVersion = languageVersion;
             this.CatalogVersion = catalogVersion;
             this.ContentVersion = contentVersion;
+            this.HasLiveArguments = hasLiveArguments;
         }
 
         public string Value { get; }
+
+        /// <summary>
+        /// Gets a value indicating whether an argument is a live text, so that the versions do not tell whether the value is current.
+        /// </summary>
+        public bool HasLiveArguments { get; }
 
         public int LanguageVersion { get; }
 
@@ -407,6 +686,28 @@ internal sealed class LiveValue
         public bool IsCurrent(int languageVersion, int catalogVersion, int contentVersion)
         {
             return this.LanguageVersion == languageVersion && this.CatalogVersion == catalogVersion && this.ContentVersion == contentVersion;
+        }
+    }
+
+    private sealed class LiveArgumentSnapshot : Snapshot
+    {
+        private long pass;
+
+        public LiveArgumentSnapshot(string value, int languageVersion, int catalogVersion, int contentVersion, LiveArgument[] liveArguments)
+            : base(value, languageVersion, catalogVersion, contentVersion, true)
+        {
+            this.LiveArguments = liveArguments;
+        }
+
+        public LiveArgument[] LiveArguments { get; }
+
+        /// <summary>
+        /// Gets or sets the <see cref="LiveReading.Pass"/> in which the live texts were last compared, or 0 when they are always compared.
+        /// </summary>
+        public long Pass
+        {
+            get => Volatile.Read(ref this.pass);
+            set => Volatile.Write(ref this.pass, value);
         }
     }
 

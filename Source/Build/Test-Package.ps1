@@ -14,7 +14,10 @@
     Small libraries prove the edges of the build target: a folder name outside the ANSI code page, a .po outside the project, an error
     msgfmt writes over two lines, a committed .mo that a .po also compiles (SGT2005), and the errors SGT2003, SGT2006, SGT2007 and SGT2008,
     and SGT2009 for a .po that does not exist, is a folder or cannot be read, which fails at once instead of leaving msgfmt waiting. Those that
-    also apply to SundewGetTextPoCatalogs=Embed are checked in both modes.
+    also apply to SundewGetTextPoCatalogs=Embed are checked in both modes. Another proves that the analyzer gets the project's SundewGetTextAlias
+    items: a declared wrapper method needs no #pragma, and its calls are checked. Two applications share a library whose package declares the
+    wrapper with Generate="true": each gets a wrapper of its own and shows its own translation, and a call of the library's wrapper instead is
+    reported (SGT0012).
     The modes: by default Debug and Release builds embed the .mo files and need gettext. A Directory.Build.props.user as the README shows it
     makes the Debug build embed the .po files and where they lie, without gettext; a continuous integration build leaves the paths out, and
     deleting the file brings the .mo files back, each without a clean.
@@ -202,6 +205,7 @@ try {
     <clear />
     <packageSource key="e2e">
       <package pattern="Sundew.GetText" />
+      <package pattern="Edges.*" />
     </packageSource>
     <packageSource key="nuget.org">
       <package pattern="*" />
@@ -548,7 +552,84 @@ $items
     $result = Build-Edges 'Locked'
     Assert ($result.ExitCode -eq 0 -and (Get-Errors $result.Text) -eq '' -and (Test-Path $lockedMo)) "once the .po can be read again, the next build compiles it ($(Get-Errors $result.Text))"
 
-    # 4d. The modes of the .po catalogs, in Debug and in Release: the default, a Directory.Build.props.user as the README shows it, and a
+    # 4d. The project's own wrapper methods: the build targets give the SundewGetTextAlias items to the analyzer, so a wrapper needs no #pragma
+    # and its calls are checked. An unchanged build does not compile again, and a changed alias does. Aliases that cannot be used, with
+    # characters that end a value in the compiler's options, do not hide the others and are not reported here (sgx does). An alias may have its
+    # shape first, and several items with one Include all count.
+    $folder = New-Edges 'Aliases' "    <SundewGetTextAlias Include=`"Bad(x)#`" As=`"L;LC`" />`n    <SundewGetTextAlias Include=`"NoAs`" />`n    <SundewGetTextAlias Include=`"Tr`" As=`"L`" />`n    <SundewGetTextAlias Include=`"TrN`"><As>`n      LN`n    </As></SundewGetTextAlias>`n    <SundewGetTextAlias Include=`"L`" As=`"Translate`" />`n    <SundewGetTextAlias Include=`"L`" As=`"Say`" />`n    <SundewGetTextAlias Include=`"LC`" As=`"TrC`" />"
+    $strings = "using Sundew.GetText;`npublic static class Strings`n{`n    public static LocalizedText Tr(LocalizeFormat text) => L(text);`n    public static LocalizedPlural TrN(string one, string many, long n) => LN(one, many, n);`n    public static LocalizedText Translate(string text) => L(text);`n    public static LocalizedText Say(string text) => L(text);`n    public static LocalizedText TrC(string context, string text) => LC(context, text);`n    public static object Run(string name, long n) => new object[] { Tr(`$`"Hello {name}`"), TrN(`"One file`", `"{0} files`", n) };`n"
+    $stringsFile = Join-Path $folder 'Strings.cs'
+    [IO.File]::WriteAllText($stringsFile, $strings + "}`n", $utf8)
+    $result = Build-Edges 'Aliases'
+    Assert ($result.ExitCode -eq 0 -and (Get-Errors $result.Text) -eq '') "the wrappers of a project are accepted without a #pragma ($(Get-Errors $result.Text))"
+    $aliasesDll = Join-Path $folder "obj/$Configuration/net10.0/Aliases.dll"
+    $written = (Get-Item $aliasesDll).LastWriteTimeUtc
+    $result = Build-Edges 'Aliases'
+    Assert ($result.ExitCode -eq 0 -and (Get-Item $aliasesDll).LastWriteTimeUtc -eq $written) 'an unchanged build with aliases does not compile again'
+    [IO.File]::WriteAllText($stringsFile, $strings + "    public static object Wrong(string name) => new object[] { Tr(L(name).Text + name), Say(name) };`n    public static object WrongPlural(long n) => TrN(`"One file`", `"{0} of {1} files`", n);`n}`n", $utf8)
+    # The projects here treat warnings as errors, which would hide the severity.
+    $result = Build-Edges 'Aliases' @('-p:TreatWarningsAsErrors=false')
+    Assert ((Get-Errors $result.Text) -eq 'SGT0001,SGT0003' -and $result.Text.Contains("'text' of 'Tr'") -and $result.Text.Contains("'text' of 'Say'")) "the calls of the wrappers are checked ($(Get-Errors $result.Text))"
+    Assert ($result.ExitCode -ne 0 -and $result.Text.Contains('error SGT0003') -and $result.Text.Contains('warning SGT0001')) 'a plural with a placeholder without a value fails the build, and the other rules warn'
+    [IO.File]::WriteAllText($stringsFile, $strings + "}`n", $utf8)
+    $aliasesProject = Join-Path $folder 'Aliases.csproj'
+    [IO.File]::WriteAllText($aliasesProject, [IO.File]::ReadAllText($aliasesProject).Replace('Include="Tr" As="L"', 'Include="Other" As="L"'), $utf8)
+    $result = Build-Edges 'Aliases'
+    Assert ((Get-Errors $result.Text) -eq 'SGT0001' -and $result.Text -match 'Strings\.cs\(4,\d+\): (?:error|warning) SGT0001') "without its alias the wrapper is reported again ($(Get-Errors $result.Text))"
+
+    # 4e. Two applications share a library with a wrapper of its own, Strings.Tr. The library's package declares the alias with Generate in its
+    # build file, so the applications write nothing: each gets a Tr that uses its own catalog. One of them has an alias in Directory.Build.props
+    # as well. Escaped to ASCII, so the output does not depend on the console code page.
+    $folder = New-Edges 'Wrappers' "    <None Include=`"Edges.Wrappers.props`" Pack=`"true`" PackagePath=`"build`" />`n  </ItemGroup>`n  <PropertyGroup>`n    <PackageId>Edges.Wrappers</PackageId>`n    <Version>`$(SundewGetTextVersion)</Version>`n  </PropertyGroup>`n  <ItemGroup>`n    <SundewGetTextAlias Include=`"Tr`" As=`"L`" />"
+    [IO.File]::WriteAllText((Join-Path $folder 'Edges.Wrappers.props'), "<Project>`n  <ItemGroup>`n    <SundewGetTextAlias Include=`"Tr;TrX`" As=`"L`" Generate=`"true`" />`n  </ItemGroup>`n</Project>`n", $utf8)
+    [IO.File]::WriteAllText((Join-Path $folder 'Strings.cs'), "namespace Wrappers;`nusing Sundew.GetText;`npublic static class Strings`n{`n    public static LocalizedText Tr(string text) => L(text);`n    public static LocalizedText Own() => Tr(`"Library text`");`n}`n", $utf8)
+    New-Po (Join-Path $folder 'Locales/da/Wrappers.po') "msgid `"Library text`"`nmsgstr `"Fra biblioteket`"`n"
+    Invoke-Native 'pack Edges/Wrappers' {
+        dotnet pack (Join-Path $folder 'Wrappers.csproj') -c $Configuration -nodeReuse:false --disable-build-servers @properties -o $feed
+    }
+
+    $use = "using System;`nusing System.Globalization;`nusing Sundew.GetText;`n"
+    $run = "LocalizationManager.Default.Culture = CultureInfo.GetCultureInfo(`"da`");`nvar name = `"Ann`";`nvar n = 3;`nConsole.WriteLine(string.Join(`"|`", Tr(`"Open`"), Tr(`$`"Hello {name}`"), TrX(`"Open`"), TrN(`$`"{n} file`", `$`"{n} files`", n), Wrappers.Strings.Own()));`n"
+    foreach ($app in @(@('Orders', 'Vis ordre'), @('Stock', 'Vis lager'))) {
+        $name, $translation = $app
+        $wrapperN = '<SundewGetTextAlias Include="LN" As="TrN" Generate="True" />'
+        $folder = New-Edges $name "    <PackageReference Include=`"Edges.Wrappers`" Version=`"`$(SundewGetTextVersion)`" />`n    $(if ($name -eq 'Orders') { $wrapperN })`n  </ItemGroup>`n  <PropertyGroup>`n    <OutputType>Exe</OutputType>`n  </PropertyGroup>`n  <ItemGroup>"
+        if ($name -eq 'Stock') {
+            [IO.File]::WriteAllText((Join-Path $folder 'Directory.Build.props'), "<Project>`n  <Import Project=`"`$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '`$(MSBuildThisFileDirectory)../'))`" />`n  <ItemGroup>`n    $wrapperN`n  </ItemGroup>`n</Project>`n", $utf8)
+        }
+
+        [IO.File]::WriteAllText((Join-Path $folder 'Program.cs'), $use + $run, $utf8)
+        New-Po (Join-Path $folder "Locales/da/$name.po") "msgid `"Open`"`nmsgstr `"$translation`"`n`nmsgid `"Hello {name}`"`nmsgstr `"Hej {name}`"`n`nmsgid `"{n} file`"`nmsgid_plural `"{n} files`"`nmsgstr[0] `"{n} fil`"`nmsgstr[1] `"{n} filer`"`n"
+        $result = Build-Edges $name
+        Assert ($result.ExitCode -eq 0 -and (Get-Errors $result.Text) -eq '') "Edges/$name builds with the wrappers that the library's package has generated ($(Get-Errors $result.Text))"
+        $output = @(dotnet (Join-Path $folder "bin/$Configuration/net10.0/$name.dll")) -join ''
+        Assert ($LASTEXITCODE -eq 0 -and $output -eq "$translation|Hej Ann|$translation|3 filer|Fra biblioteket") "the generated wrappers of $name use its own catalog ($output)"
+        $wrapperDll = Join-Path $folder "obj/$Configuration/net10.0/$name.dll"
+        $written = (Get-Item $wrapperDll).LastWriteTimeUtc
+        $result = Build-Edges $name
+        Assert ($result.ExitCode -eq 0 -and (Get-Item $wrapperDll).LastWriteTimeUtc -eq $written) "an unchanged build of $name with generated wrappers does not compile again"
+    }
+
+    # The library's own wrapper, called for a text of the application, looks in the library's catalog: SGT0012, once and alone. Without a
+    # wrapper of its own the application is told to generate one.
+    $program = Join-Path $folder 'Program.cs'
+    [IO.File]::WriteAllText($program, $use + $run + "Console.WriteLine(Wrappers.Strings.Tr(`"Open`"));`n", $utf8)
+    $result = Build-Edges 'Stock' @('-p:TreatWarningsAsErrors=false')
+    Assert ($result.ExitCode -eq 0 -and (Get-Errors $result.Text) -eq 'SGT0012' -and $result.Text -match "Program\.cs\(8,19\): warning SGT0012: 'Tr' is a method of 'Wrappers'.*call 'Texts\.Tr' of this project") "a call of the library's wrapper is reported ($(Get-Errors $result.Text))"
+    $stockProject = Join-Path $folder 'Stock.csproj'
+    $stockText = [IO.File]::ReadAllText($stockProject)
+    [IO.File]::WriteAllText($stockProject, $stockText.Replace('</Project>', "  <ItemGroup>`n    <SundewGetTextAlias Remove=`"Tr;TrX`" />`n    <SundewGetTextAlias Include=`"Tr`" As=`"L`" />`n  </ItemGroup>`n</Project>"), $utf8)
+    [IO.File]::WriteAllText($program, $use + "using static Wrappers.Strings;`nConsole.WriteLine(Tr(`"Open`"));`n", $utf8)
+    $result = Build-Edges 'Stock' @('-p:TreatWarningsAsErrors=false')
+    Assert ($result.ExitCode -eq 0 -and (Get-Errors $result.Text) -eq 'SGT0012' -and $result.Text.Contains('<SundewGetTextAlias Include="Tr" As="L" Generate="true" />')) "without a wrapper of its own, the project is told to generate one ($(Get-Errors $result.Text))"
+
+    # An item that gives no method is reported by the build, not by the compiler in generated code.
+    [IO.File]::WriteAllText($stockProject, $stockText.Replace('</Project>', "  <ItemGroup>`n    <SundewGetTextAlias Include=`"class#`" As=`"L`" Generate=`"true`" />`n    <SundewGetTextAlias Include=`"class`" As=`"L`" Generate=`"true`" />`n    <SundewGetTextAlias Include=`"L`" As=`"A;B`" Generate=`"yes`" />`n  </ItemGroup>`n</Project>"), $utf8)
+    [IO.File]::WriteAllText($program, $use + $run, $utf8)
+    $result = Build-Edges 'Stock' @('-p:TreatWarningsAsErrors=false')
+    Assert ($result.ExitCode -eq 0 -and (Get-Errors $result.Text) -eq 'SGT1005' -and $result.Text.Contains("the alias 'class?' is not a method name") -and $result.Text.Contains("the alias 'class' is a keyword of C#") -and $result.Text.Contains("the alias 'L' has Generate 'yes'")) "an alias that cannot be generated is reported ($(Get-Errors $result.Text))"
+
+    # 4f. The modes of the .po catalogs, in Debug and in Release: the default, a Directory.Build.props.user as the README shows it, and a
     # continuous integration build. No build is cleaned, so each switch also proves that nothing of the other mode stays behind.
     $appProject = Join-Path $work 'App/App.csproj'
     $userFile = Join-Path $work 'Directory.Build.props.user'

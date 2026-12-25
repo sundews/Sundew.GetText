@@ -51,7 +51,8 @@ public sealed partial class LocalizedText : ILocalized, INotificationOwner, ILiv
     }
 
     /// <summary>
-    /// Occurs when <see cref="Text"/> changes, which it does on every culture change of its manager and when the catalogs of a domain it uses change.
+    /// Occurs when <see cref="Text"/> changes, which it does on every culture change of its manager, when the catalogs of a domain it uses change
+    /// and when an argument that is a live translation itself changes.
     /// </summary>
     /// <remarks>The translation subscribes to its manager while this event or an observer has a listener.</remarks>
     public event PropertyChangedEventHandler? PropertyChanged
@@ -107,6 +108,10 @@ public sealed partial class LocalizedText : ILocalized, INotificationOwner, ILiv
     /// </summary>
     Subscriptions INotificationOwner.TargetSubscriptions => LiveValue.GetOrCreate(ref this.targetSubscriptions);
 
+    LiveValue ILiveValueOwner.LiveValue => this.liveValue;
+
+    ReadOnlySpan<object?> ILiveValueOwner.FormatArguments => this.arguments.AsSpan(0, this.shape?.ArgumentCount ?? 0);
+
     /// <summary>
     /// Converts the translation to its current <see cref="Text"/>.
     /// </summary>
@@ -132,10 +137,10 @@ public sealed partial class LocalizedText : ILocalized, INotificationOwner, ILiv
         return this.Text;
     }
 
-    string ILiveValueOwner.Compute(LanguageState state)
+    string ILiveValueOwner.Compute(LanguageState state, object?[]? shownArguments)
     {
         return this.shape is null
             ? this.Manager.Translate(state, this.Domain, this.Context, this.Id)
-            : this.Manager.TranslateShaped(state, this.Domain, this.Context, this.shape, this.arguments);
+            : this.Manager.TranslateShaped(state, this.Domain, this.Context, this.shape, shownArguments ?? this.arguments);
     }
 }

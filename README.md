@@ -69,7 +69,7 @@ changes.
    <Window x:Class="MyApp.MainWindow"
            xmlns="https://github.com/avaloniaui"
            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-           xmlns:sgt="https://github.com/sundews/Sundew.GetText"
+           xmlns:sgt="http://sundew.dev/gettext"
            xmlns:local="using:MyApp"
            x:DataType="local:MainViewModel">
      <StackPanel>
@@ -141,7 +141,7 @@ public enum Status
 | String, once | `manager.GetString(Texts.Domain, "Open")` | `string` | No | For logs and exceptions. Also `GetParticularString`, `GetPluralString` and `GetParticularPluralString`. For another domain, name the argument, `GetString(domain: "Other", "Open")`, or use a constant: with a string literal first, `sgx` reads the call as a catalog's `GetString(text, args)` and extracts the domain name as the text. |
 | Enum string, once | `manager.GetEnumString(status)` | `string` | No | As `EnumText`. |
 | Text known at run time | `manager.GetFormattedString(Texts.Domain, null, pattern, new[] { user })` | `string` | No | For a text that `sgx` cannot see, such as one from a file. The second argument is the context. Also `GetFormattedPluralString`. `manager.Format(Texts.Domain, pattern)` is the live form; set its arguments by index. |
-| Your own method | `Tr("Open")` | as the method | as the method | A wrapper such as `static LocalizedText Tr(string text) => L(text);`, declared for `sgx`: see [Your own wrapper methods](#your-own-wrapper-methods). A wrapper that returns `string` does not follow a language change. |
+| Your own method | `Tr("Open")` | as the method | as the method | Another name for `L`, `LC`, `LN` or `LNC` is generated with `<SundewGetTextAlias Include="Tr" As="L" Generate="true" />`; a wrapper you write yourself is declared in the same way: see [Your own wrapper methods](#your-own-wrapper-methods). A wrapper that returns `string` does not follow a language change. |
 | GetText.NET API | `catalog.GetString("Open")` | `string` | No | See [The Catalog API](#the-catalog-api). |
 
 The types that follow a language change have the current translation in `Text` and raise `PropertyChanged` for it. A view binds to
@@ -150,17 +150,32 @@ does not follow a language change. In the same way, the implicit conversion to `
 `string open = L("Open");` stays as it is. `{sgt:Localize}` also shows a live text and follows it, see
 [Translations in XAML](#translations-in-xaml).
 
-In code, a live text used as an argument of another text, as in `L($"Status: {signedIn}")`, is formatted with the text it has when the
-outer text is formatted: when the outer text is first read and after each language change. Setting `signedIn[0]` later does not change
-the outer text. In XAML it is followed.
+A live text used as an argument of another live text is followed, in code as in XAML:
+```csharp
+var files = LN("{0} file", "{0} files", 1);
+var status = L($"Found {files}");
+files.Count = 3;
+```
+`status.Text` is now `Found 3 files`, and `status` raised `PropertyChanged` for it, on the thread that set `Count`. This works for every
+kind of live text and through several levels. A language change is announced once by each text. A change of an argument that leaves the text
+as it is raises nothing, except for the first change after a listener was added. After `format[0] = other` the text follows
+`other` and no longer the argument it had before. A text keeps its arguments alive, but an argument does not keep the text alive. A
+class of your own that implements `ILocalized` is followed as well: raise `PropertyChanged` for `Text` when its text changes. The methods
+that return a `string` use the text the argument has at that moment.
 
-In C#, `Text` is the translation and `Id` is the source text, the msgid; a `LocalizedPlural` also has the plural msgid in `PluralId`.
+A `LocalizedText`, `LocalizedFormat` and `LocalizedPlural` have the source text, the msgid, in `Id`, and the last also has the plural msgid in
+`PluralId`.
 `LocalizableText` and `[Localized]` have `Id` too.
 
 `sgx` extracts only constant texts and interpolated strings written in the call. The analyzer warns about a text in a variable
 given to `L`, `LC`, `LN`, `LNC` or `Localizable` (SGT0001), about one of these passed as a delegate (SGT0002) and about a static field that
-holds a live translation (SGT0006; use `Localizable`). For the methods of the manager and of a catalog, only `sgx extract -v` reports a
-text in a variable (SGX0013).
+holds a live translation (SGT0006; use `Localizable`). A plural with a placeholder that has no value, such as `{1}` in
+`LN("{0} of {1} file", "{0} of {1} files", total)`, is an error (SGT0003), because users would see the raw `{1}`. It is not reported when the
+same method fills in the other values, as in `string.Format(LN("{0} of {1} file", "{0} of {1} files", total), total, name)`, also through a
+variable. The analyzer does not see it when the text is stored in a field or returned and formatted elsewhere, or given to a method of your own
+without `params` values: write `#pragma warning disable SGT0003` before such a call. For the methods of the
+manager and of a catalog, only `sgx extract -v` reports a text in a variable (SGX0013). Methods of your own that pass a text on are checked in the same way when they are declared, see
+[Your own wrapper methods](#your-own-wrapper-methods).
 
 Another domain is that of another project, such as a referenced library (its catalogs are registered at startup, see
 [Catalogs of referenced assemblies](#catalogs-of-referenced-assemblies)), or one registered with `LocalizationManager.RegisterCatalogs`.
@@ -170,8 +185,9 @@ domain is among its inputs, or with `--foreign-domains`; otherwise it reports SG
 ### Languages, events and catalog sources
 `LocalizationManager.Default` starts in `CultureInfo.CurrentUICulture`. A culture without a catalog falls back to its parent, such as
 `fr-CA` to `fr`, and a text without a translation shows its msgid. When `SynchronizeUICulture` is `true`, a culture change also sets
-`CultureInfo.CurrentUICulture` of the setting thread and `CultureInfo.DefaultThreadCurrentUICulture`. It is `false` by default, and it
-never sets `CultureInfo.CurrentCulture`. Arguments with a format, such as `{0:N2}` or `{Price:C}`, are formatted with the culture of the
+`CultureInfo.CurrentUICulture` of the setting thread and `CultureInfo.DefaultThreadCurrentUICulture`. In an `async` method the first of the
+two lasts only until the method returns to its caller, see [Wait for a language change](#wait-for-a-language-change). It is `false` by default,
+and it never sets `CultureInfo.CurrentCulture`. Arguments with a format, such as `{0:N2}` or `{Price:C}`, are formatted with the culture of the
 language, the manager's `Culture`, in code and in XAML. The [Catalog API](#the-catalog-api) formats with the catalog's culture.
 
 A manager raises `PropertyChanged` for `Culture`, `AvailableCultures` and `CatalogMode`, so a binding to
@@ -179,7 +195,8 @@ A manager raises `PropertyChanged` for `Culture`, `AvailableCultures` and `Catal
 its subscribers alive: code that subscribes with `+=` unsubscribes again.
 The events `LanguageChanged` and `LocalizationInvalidated` of a manager do not keep their subscribers alive. They are `INotify<T>` events
 of Sundew.Base.Notifications: a subscriber gives an owner, an `INotificationOwner`, and the event does not keep the owner alive. The
-handler returns a `ValueTask`; `default` is a completed one.
+handler returns a `ValueTask`; `default` is a completed one. Setting `Culture` does not wait for a handler that continues after an `await`;
+`SetCultureAsync` does, see [Wait for a language change](#wait-for-a-language-change).
 `LocalizationInvalidated` is also raised when catalogs are registered late; `LanguageChanged` only when the culture changes.
 While the application [follows its `.po` files](#edit-translations-while-the-app-runs), `LocalizationInvalidated`, `CatalogLoadFailed` and
 `PropertyChanged` are also raised on a thread of the thread pool.
@@ -320,10 +337,85 @@ or `en`, has a general currency sign, and `en` writes dates as in the USA. So a 
 But when a library with catalogs has `<NeutralLanguage>en</NeutralLanguage>`, the list has `en` instead of `en-US`;
 `GetAvailableCultures(Texts.Domain)`, the list of the application's own domain, still has `en-US`.
 
+### Wait for a language change
+`SetCultureAsync` changes the language like setting `Culture`, and returns a task that completes when the `async` handlers of
+`LocalizationInvalidated` and `LanguageChanged` are done, such as one that loads the help pages in the new language. A menu command can
+await it and then save the setting. Add this method to the view model of [Language menu](#language-menu), with `using System;`,
+`using System.IO;` and `using System.Threading.Tasks;`:
+```csharp
+public async Task SwitchLanguageAsync(string name)
+{
+    try
+    {
+        var culture = CultureInfo.GetCultureInfo(name);
+        await this.manager.SetCultureAsync(culture);
+        if (culture.Equals(this.manager.Culture))
+        {
+            File.WriteAllText("language.txt", name);
+        }
+    }
+    catch (Exception exception)
+    {
+        // Avalonia ignores the task of a command, so an exception that is not caught here is lost.
+        Console.Error.WriteLine(exception);
+    }
+}
+```
+The user may choose another language while the handlers still run, and the command of the first choice may then end last. So the command
+saves its language only when it is still the current one.
+
+Avalonia binds a command to a method:
+```xml
+<Menu>
+  <MenuItem Header="Language">
+    <MenuItem Header="Dansk" Command="{Binding Menu.SwitchLanguageAsync}" CommandParameter="da" />
+    <MenuItem Header="English" Command="{Binding Menu.SwitchLanguageAsync}" CommandParameter="en" />
+  </MenuItem>
+</Menu>
+```
+* The texts change first. Then all handlers start, one after the other on the calling thread, and `PropertyChanged` is raised without waiting
+  for them. So the user interface switches at once. A handler that was started on the UI thread continues there after its `await`.
+* An exception of a handler, also one after an `await`, reaches the caller: a single one as it is, several as an `AggregateException`. The
+  language stays changed, and the other handlers still run. An `async` handler of `PropertyChanged` is not waited for and must catch its own
+  exceptions.
+* A cancellation token, `SetCultureAsync(culture, token)`, is passed to the handlers. When it is cancelled before the call, nothing changes.
+  Cancelled later, it does not set the language back.
+* Never call `.Wait()` or `.Result` on the task on the UI thread: a handler that continues on that thread then waits forever.
+* A two-way binding to `Culture`, such as that of the `ComboBox` above, uses the property and does not wait.
+* On another thread, the handlers start on that thread, and the task does not wait for the XAML, which is updated on the UI thread.
+* The task waits for the handlers of its own change only. When the language changes again meanwhile, a slow handler sees it by
+  comparing `changed.Culture` with `changed.Manager.Culture`.
+* With `SynchronizeUICulture`, an `async` method such as `SwitchLanguageAsync` changes `CultureInfo.CurrentUICulture` only for itself: .NET
+  gives its caller, and so the UI thread, the old one back. When other code on the UI thread needs it, change the language in a method that
+  is not `async` and let an `async` method await the task and save:
+  ```csharp
+  public Task SwitchLanguageAsync(string name)
+  {
+      var culture = CultureInfo.GetCultureInfo(name);
+      return this.SaveAsync(culture, this.manager.SetCultureAsync(culture));
+  }
+
+  private async Task SaveAsync(CultureInfo culture, Task change)
+  {
+      try
+      {
+          await change;
+          if (culture.Equals(this.manager.Culture))
+          {
+              File.WriteAllText("language.txt", culture.Name);
+          }
+      }
+      catch (Exception exception)
+      {
+          Console.Error.WriteLine(exception);
+      }
+  }
+  ```
+
 ### Translations in XAML
 Reference Sundew.GetText.Avalonia and declare the namespace:
 ```xml
-xmlns:sgt="https://github.com/sundews/Sundew.GetText"
+xmlns:sgt="http://sundew.dev/gettext"
 ```
 The bindings in the examples are compiled bindings, so the view sets `x:DataType` to its view model. The view model of the examples raises
 `PropertyChanged` and has these properties:
@@ -338,8 +430,10 @@ XAML uses the manager that is current when it is loaded, the same rule as `L` in
 a click after the scope has closed, uses `Default`, and a style setter or resource keeps the manager of the element that first used it.
 To switch the language of the whole app, set `LocalizationManager.Default.Culture`.
 All forms in the table follow a change of their manager's `Culture`, and of the bound arguments. The arguments are bound inside the
-extension. In XAML, `Text=` and `PluralText=` are the source texts, the msgids, not the translations. A quoted text that starts with a brace
-needs the escape `{}`, as in `'{}{0} files'`.
+extension. The `Text` of `{sgt:Localize}` and `{sgt:Plural}` is the source text, written in the XAML, while the `Text` of a live text, as in
+`{Binding Files.Text}`, is its current translation. A quoted text that starts with a brace needs the escape `{}`, as in `'{}{0} files'`. A
+binding cannot stand inside a text, as in `'Hello {Binding UserName}'` (SGT3008): write `'Hello {UserName}'` and give the binding as an
+argument.
 
 | Form | Example | Notes |
 | ----------- | ----------- | ----------- |
@@ -352,9 +446,10 @@ needs the escape `{}`, as in `'{}{0} files'`.
 | Enum | `Text="{sgt:Localize Value={Binding Status}}"` | The enum is declared with `[LocalizedEnum]` in C#. `Context=` replaces the enum's name as the context. |
 | Enum in a text | `Text="{sgt:Localize 'Status: {0}', Value={Binding Status}}"` | The Value is `{0}`. |
 | Text from a bound string | `Text="{sgt:Localize Value={Binding Caption}}"` | The string is looked up as the text. `sgx` cannot see it here, so mark it in C#: `public string Caption { get; } = Localizable("Open").Id;`. A bound `LocalizableText`, as in `public LocalizableText Caption { get; } = Localizable("Open");`, is looked up in the domain and context it was marked in. |
-| Live text | `Text="{sgt:Localize Value={Binding SignedIn}}"` | A `LocalizedFormat`, `LocalizedPlural` or other live text is shown as its text and followed (see below). |
+| Live text | `Text="{sgt:Localize Value={Binding SignedIn}}"` | For a live text made in C#, `{Binding SignedIn.Text}` is simpler (see below). A text that is known only at run time gets its arguments this way too: arguments beside a `Value` without a text are not shown (SGT3026). |
 | Text from a converter | `Text="{sgt:Localize Value={Binding Status}, Converter={StaticResource StatusToText}}"` | The converter maps the value to a text and translates nothing (see below). It runs again after a language change, with the new culture. `ConverterParameter=` is passed to it. With a text such as `'Status: {0}'` the result is `{0}`. Not on `sgt:Plural`. |
-| Plural | `Text="{sgt:Plural '{}{0} file', '{}{0} files', Count={Binding FileCount}}"` | `{0}` is the count. `Context=` works here too. |
+| Plural | `Text="{sgt:Plural '{}{0} file', '{}{0} files', Count={Binding FileCount}}"` | `{0}` is the count. `Context=` works here too. `Count` is required (SGT3011): a binding, a number or the name of an argument. |
+| Plural with a named count | `Text="{sgt:Plural '{}{FileCount} file', '{}{FileCount} files', Count={Binding FileCount}}"` | The count fills the placeholder with the name of its binding. |
 | Plural counted by a named argument | `Text="{sgt:Plural '{}{Done} of {Total} file', '{}{Done} of {Total} files', {Binding Done}, {Binding Total}, Count=Total}"` | `Count` is the name of one of the arguments. |
 | Plural without a count yet | `Text="{sgt:Plural '{}{0} file', '{}{0} files', Count={Binding FileCount}, NullText='No count yet'}"` | `NullText` is translated and shown while the count is null. Without it nothing is shown. |
 | Style setter | `<Setter Property="Text" Value="{sgt:Localize Ready}" />` | In a `<Style Selector="...">`. With bound arguments, the style sets `x:DataType`. |
@@ -395,12 +490,23 @@ The window declares it as a resource:
 ```
 A constant Value, such as `Value=Idle`, reaches the converter as a string.
 
+The `targetType` a converter gets is `object`, not the type of the property, because the result may be a text to translate. A converter
+that checks for `string` must accept `object` too. Return `null` for no text. `BindingOperations.DoNothing` and
+`AvaloniaProperty.UnsetValue` clear the text as well; they do not keep the old one. When a converter throws or returns a
+`BindingNotification` with an error, a trace warning names the converter and the text. It is written once for each type of error, not for
+every new value.
+
+A plural made in C#, such as `public LocalizedPlural Files { get; } = LN("{0} file", "{0} files", 1);`, already has its texts and its
+count. Show it, like any live text, with `{Binding Files.Text}`; `{sgt:Plural}` is for texts written in XAML. The other way is
+`{sgt:Localize Value={Binding Files}}`, which is useful when the property, such as one of type `object`, may also hold an enum or a string
+to look up, or when a `Converter` returns the live text.
+
 A live text that reaches `{sgt:Localize}` as the Value, as an argument or from the converter is shown as its current `Text` and never
 looked up.
 It is followed: when its text changes, the element changes too, also when it changes on another thread. The element keeps the live
 text alive, but the live text does not keep the element alive. When the Value changes or the converter returns another live text,
-the old one is no longer followed. The Source of a binding does not follow a live text. Binding to the live text's `Text` stays the
-simplest way to show it.
+the old one is no longer followed. The Source of a binding does not follow a live text.
+
 A converter in the Value binding itself, `Value={Binding Status, Converter=...}`, also works, but it does not run again after a
 language change.
 
@@ -440,9 +546,11 @@ The build checks the texts and arguments in XAML. The diagnostics about how a te
 | SGT3002 (error) | A named placeholder has no argument with its name, so it stays visible. |
 | SGT3003 (error) | An argument has a name that is in no text of the element, so it is not shown. An argument named by its binding that fills the placeholder with its number is fine. |
 | SGT3006 (warning) | An argument of a text with named placeholders has no name, so it fills only the placeholder with its number; name it with `sgt:Arg`. |
+| SGT3011 (error) | A plural has no `Count`, or its `Count` is neither the name of an argument nor a whole number. On WinUI, `Count=` takes only a name, and `sgt:Localizations.Value` must not take the place of the count. If the check is off, a plural without a `Count` shows its text untranslated, and nothing or its `NullText` on WinUI. |
 | SGT3023 (warning, not on WinUI) | The property cannot be bound, so the text is translated once and does not follow a language change. |
 | SGT3024 (warning) | A numbered placeholder in a text with named ones is not at its own number, so the text is shown as written. |
 | SGT3025 (warning) | A numbered placeholder has no argument with its number, so it shows nothing, or shares its argument with a named placeholder, so both show the same value. |
+| SGT3026 (warning, not on WinUI) | A `{sgt:Localize}` has arguments but no text, so they are not shown. |
 
 ### Extracting strings
 `sgx` (Sundew.GetText.Extractor) reads the C# and XAML files of solutions, projects or folders (the current folder by default) and
@@ -506,28 +614,104 @@ see [How sgx reads projects](#how-sgx-reads-projects).
 | SGX0020 (warning) | A XAML `NullText` has braces, which it shows as written: a `NullText` is never formatted. |
 
 #### Your own wrapper methods
-A method that wraps the shorthand, such as `static LocalizedText Tr(string text) => L(text);`, is extracted when it is declared as an alias:
+The simplest way to call the shorthand by another name is to have the method generated:
+```xml
+<ItemGroup>
+  <SundewGetTextAlias Include="Tr" As="L" Generate="true" />
+  <SundewGetTextAlias Include="TrN" As="LN" Generate="true" />
+</ItemGroup>
+```
+```csharp
+this.Title = Tr("Open");
+this.Greeting = Tr($"Hello {name}");
+this.Files = TrN($"{count} file", $"{count} files", count);
+```
+`Tr` is a method of the generated `Texts` class beside `L`, with the same overloads and the same behavior, and like `L` it needs no class name.
+`As` is `L`, `LC`, `LN` or `LNC`; `Include="L" As="Tr"` means the same, and `Include="Tr;Translate"` gives two names. The method is in scope in every file,
+so choose a name that is free there: `T` is hidden in a generic type or method with a type parameter `T`, and gettext's `_` cannot be generated,
+because every discard (`_ = x`) would become an error. `sgx` and the analyzer treat its calls as calls of `L`. In XAML, `{sgt:Localize}` stays the way to translate. The items may also be in `Directory.Build.props`. When no method can
+be generated, the build says why (SGT1005).
+
+##### Wrappers you write yourself
+Write the method yourself when it does more than `L` does or has other parameters. It is extracted and checked when it is declared as an alias
+in the project, without `Generate`:
 ```xml
 <ItemGroup>
   <SundewGetTextAlias Include="Tr" As="L" />
 </ItemGroup>
 ```
-or with `sgx extract --alias Tr=L`; the item wins for the same name. `As` is the shape of the shorthand the wrapper passes its texts to:
-`L` (text), `LC` (context, text), `LN` (text, plural, count) or `LNC` (context, text, plural, count). `sgx` reads the wrapper's body to see
+```csharp
+public static LocalizedText Tr(string text) => L(text);
+```
+For `sgx` alone, `sgx extract --alias Tr=L` declares it too; the item wins for the same name. The other order, `Include="L" As="Tr"` or
+`--alias L=Tr`, means the same. `As` is the shape of the shorthand the wrapper passes its texts to: `L` (text), `LC` (context, text), `LN`
+(text, plural, count) or `LNC` (context, text, plural, count). `sgx` reads the wrapper's body to see
 which of its parameters are the context, the text and the plural, so the parameters may be in any order or named, the wrapper may be an
-extension method or have overloads, and a call `x.Tr("Open")` or `Strings.Tr("Open")` is read like `Tr("Open")`; a call with another
-receiver is still read by its name, with an info (SGX0022). In the wrapper, where the text is a parameter, the analyzer reports
-SGT0001; disable it there with `#pragma warning disable SGT0001`. A wrapper that fixes a part itself, such as
+extension method or have overloads, also ones that call each other, and a call `x.Tr("Open")` or `Strings.Tr("Open")` is read like `Tr("Open")`; a call with another
+receiver is still read by its name, with an info (SGX0022). When the body has several calls, the first one that passes only parameters on to
+the shape of `As` counts, so `context is null ? L(text) : LC(context, text)` is an `LC`. A wrapper that fixes a part itself, such as
 `TrMenu(string text) => LC("Menu", text)`, cannot be an alias: call `LC` where the text is. An alias call is extracted into the domain of
-the project it is in, so declare a wrapper in the project whose catalogs hold its texts; a call to a wrapper declared in a referenced
-project is looked up in that project's domain at run time.
+the project it is in, see [Wrappers in a shared library](#wrappers-in-a-shared-library).
+
+The analyzer reads the body in the same way. In a declared wrapper it does not report the parameters that carry the context, the text and the
+plural (SGT0001), and it checks the wrapper's calls like those of the shorthand: `Tr(name)` is reported, and a placeholder without a value in
+a plural is an error (SGT0003), unless the wrapper may fill it in itself, such as with `string.Format`. The parameters may be a `string` or,
+for a text with named holes, a `LocalizeFormat`:
+```csharp
+public static LocalizedText Tr(LocalizeFormat text) => L(text);
+
+public static LocalizedPlural TrN(LocalizeFormat text, LocalizeFormat plural, long count, [CallerArgumentExpression(nameof(count))] string? countText = null)
+    => LN(text, plural, count, countText);
+```
+A `LocalizedPlural` whose `Count` is set later replaces the hole written like the count. Take the text of the count as `TrN` does, so that it
+is that of the caller, and declare `TrN` with `As="LN"`.
+
+The analyzer knows which method a call binds, so an unrelated method with the wrapper's name is not checked. A call through an interface or
+an abstract method is checked when all its implementations in the project that pass a text on use the parameters alike. An implementation that
+passes none on, such as a fake for tests, does not matter. For a wrapper declared in another project or package, whose body is not seen and
+which SGT0012 does not report, it checks the texts of a call (that they are constant, and the names of their holes) by the names or the order of the parameters, but not the
+plural against its count. SGT0001 stays in a body that does not pass its parameters on unchanged (`L(text.Trim())`), passes them to a local
+function under other names, fixes a part, or has another shape than its `As`. A lambda or a member of an `extension` block cannot be an alias.
+
+##### Wrappers in a shared library
+A wrapper uses the catalog of the project it is compiled in. So `public static LocalizedText Tr(string text) => L(text);` in a library looks the
+texts of an application up in the library's catalog, while `sgx` puts them into the application's: they stay untranslated. Give each project a
+wrapper of its own instead, with `Generate="true"` in every project that calls `Tr`, or once in a `Directory.Build.props`. A library that comes as
+a package can do it for its applications in its `build/<package id>.props`, so they write nothing:
+```xml
+<!-- build/MyCompany.Ui.props in the package MyCompany.Ui -->
+<Project>
+  <ItemGroup>
+    <SundewGetTextAlias Include="Tr" As="L" Generate="true" />
+  </ItemGroup>
+</Project>
+```
+The application needs a reference of its own to Sundew.GetText, and can leave the wrapper out with `<SundewGetTextAlias Remove="Tr" />` in its
+project file. When the library also has a public `Tr` and the application imports its class with `using static`, the call `Tr("Open")` is
+ambiguous (CS0121): remove that import. A `using static` inside a namespace wins over the generated `Tr` instead, and SGT0012 reports the call.
+The generated method has only the overloads of `L`. When the library's `Tr` takes more, such as arguments for `string.Format`, write a wrapper
+of your own for those calls; SGT0012 says so. It is no extension method either: `"Open".Tr()` becomes `Tr("Open")`.
+
+SGT0012 warns about a call of a declared alias that binds to the wrapper of another project. The analyzer does not see the method's body, so it
+reports only a method that nothing suggests another catalog for: a static one that takes texts, numbers, a culture or a manager and returns the
+translation, in an assembly with catalogs of its own. A method that returns `string` is not reported when the project has a wrapper of that name
+that it wrote itself, outside `Texts`, as the method may then be another one. SGT0012 is not reported for the library's own `Texts`, for a method
+that shows a translated text, such as `Show(L("Save"))`, for a wrapper that is given its domain (a parameter, a type argument, an object or a
+settable `Domain`), nor when the project registers catalogs for the library's domain itself with `LocalizationManager.RegisterCatalogs`. The
+analyzer does not see a registration in another project. In that case, or when the text is one of the library's, write `manager.Text("MyCompany.Ui", "Open")`, or switch the warning off with `#pragma warning disable SGT0012` or
+`<NoWarn>$(NoWarn);SGT0012</NoWarn>`.
+
+Without a declared alias neither `sgx` nor the analyzer knows that `Tr` translates: the text is in no `.pot`, it shows untranslated, and nothing
+is reported.
 
 | Diagnostic | Meaning |
 | ----------- | ----------- |
-| SGX0008 (warning) | An alias call cannot say what it looks up: the wrapper fixes a part, has another shape than its `As`, its overloads pass their texts differently, or the call gives no text. Nothing is extracted. |
+| SGT0012 (warning) | A call of an alias binds to the wrapper of another project, which looks the text up in that project's catalog. Generate the wrapper in this project, call this project's own, or write one that takes the arguments of the call; the message says which. |
+| SGT1005 (warning) | No method is generated for a `SundewGetTextAlias` with `Generate`: `Generate` is neither `true` nor `false`, the item names no shape or no method name, the name is a C# keyword, `_` or `nameof`, or is taken in `Texts` (another overload in your own part of the partial class is fine), or `SundewGetTextTexts` is `false`. |
+| SGX0008 (warning) | An alias call cannot say what it looks up: the wrapper fixes a part, has another shape than its `As`, its overloads pass their texts differently, or the call gives no text. Or a `{sgt:Localize}` or `{sgt:Plural}` in XAML cannot be read, such as one whose text is a binding, or has neither a text nor a `Value`. Nothing is extracted. |
 | SGX0013 (info) | A text is given by a name that is no constant, such as a wrapper's parameter: declare the wrapper as an alias (the message says how). |
-| SGX0021 (warning) | A `SundewGetTextAlias` cannot be used (no or a wrong `As`, a name `sgx` already extracts) or is given again with another `As`. |
-| SGX0022 (info) | An alias call read by its name alone: the alias has no declaration in the project, the call fits none, or its receiver is not the declaring type. |
+| SGX0021 (warning) | A `SundewGetTextAlias` cannot be used (no `As`, two shapes or none, a name `sgx` already extracts) or the same wrapper is given again with another shape, or its `Generate` is neither `true` nor `false`. The analyzer ignores an item that cannot be used without a message. |
+| SGX0022 (info) | An alias call read by its name alone: the alias has no declaration in the project and is not generated, the call fits none, or its receiver is not the declaring type. |
 
 #### How sgx reads projects
 `sgx` asks MSBuild for the values of each project (`dotnet msbuild -getProperty`, .NET 8 SDK or later, run in the project's folder so
@@ -538,7 +722,8 @@ the names come from the first. A reference under a `TargetFramework` condition i
 `Directory.Build.props` does. A project of a solution is asked with the solution's properties, such as `SolutionDir`, as the solution
 builds it. A `Directory.Build.rsp` is not read. With `--project`, only the selected projects and the projects they reference are asked.
 When MSBuild cannot evaluate a project that `sgx` would extract, `sgx` reads its `.csproj` alone and says so (SGX0023).
-`--no-evaluate` reads every `.csproj` alone, which is faster, but then only what the `.csproj` itself writes is seen.
+With `--no-msbuild`, `sgx` reads only the project file, which is faster but less exact: names and aliases set in `Directory.Build.props` or
+imported files are missed, without a warning.
 
 A diagnostic is left out, as the compiler would leave it out, by `#pragma warning disable SGX0001` in the file or by
 `<NoWarn>$(NoWarn);SGX0001</NoWarn>` in the project. When `sgx` reads the `.csproj` alone, a `NoWarn` in `Directory.Build.props` is
@@ -720,16 +905,21 @@ Reference Sundew.GetText.Wpf instead of Sundew.GetText.Avalonia. The markup exte
   validation error when the chosen language comes back. When `Culture` changes to one that is not in the list, a menu bound to the manager
   itself keeps showing the previous language.
 * A converter implements `System.Windows.Data.IValueConverter`, whose method is
-  `object Convert(object value, Type targetType, object parameter, CultureInfo culture)`.
+  `object Convert(object value, Type targetType, object parameter, CultureInfo culture)`. `Binding.DoNothing` and
+  `DependencyProperty.UnsetValue` clear the text. A converter has no error to return here, so the trace warning is for one that throws.
 * A text follows a language change only on a dependency property, in a style setter, as the `Source` of a binding and as an argument of
   another translation. It is also translated once in the `Value` of a trigger or a `Condition` (SGT3023).
 * In a binding with a translation as its `Source`, a written `Path` is `Path=Text`.
+* A quoted text that lacks the escape `{}`, such as `'{0} files'`, fails with an error of the XAML compiler, MC3074 (the tag '0' does not
+  exist).
 * A translation that is an argument of another one works as on Avalonia. But a `{sgt:Localize}` with arguments or a `Value`, or a
   `{sgt:Plural}`, cannot be a child of a `MultiBinding` or `PriorityBinding` that you write, because WPF takes only a `Binding` there:
   loading the view throws a `NotSupportedException`. Write the whole text as one `{sgt:Localize}`, with the inner one as an argument.
 * For the same reason a `MultiBinding` or `PriorityBinding` cannot be an argument. A `{DynamicResource}` cannot be one either: use
   `{StaticResource}`. A `{TemplateBinding}` works as a positional argument, also inside a positional `{sgt:Arg W, {TemplateBinding Tag}}`,
-  but not as `Argument0=` or `Value=`.
+  but not as `Argument0=`, `Value=`, `Count=` or a child (SGT3203, an error). So in a `ControlTemplate`, give a plural its count as an argument
+  and name it: `{sgt:Plural '{}{FileCount} file', '{}{FileCount} files', {TemplateBinding FileCount}, Count=FileCount}`. A `Value` takes
+  `{Binding Status, RelativeSource={RelativeSource TemplatedParent}}`, which works in the other places too.
 * XAML that the generator never sees, such as XAML loaded with `XamlReader`, is translated in the application's domain, which the generated
   code of the application sets. An application without that code calls `LocalizeExtension.SetApplicationDomain(Texts.Domain)` at startup.
 * WPF supports neither trimming nor NativeAOT.
@@ -773,9 +963,9 @@ The forms are those of [Translations in XAML](#translations-in-xaml), whose note
 | Enum | `Text="{sgt:Localize}" sgt:Localizations.Value="{x:Bind ViewModel.Status, Mode=OneWay}"` | |
 | Enum in a text | `Text="{sgt:Localize Text='Status: {0}'}" sgt:Localizations.Value="{x:Bind ViewModel.Status, Mode=OneWay}"` | |
 | Text from a bound string | `Text="{sgt:Localize}" sgt:Localizations.Value="{x:Bind ViewModel.Caption, Mode=OneWay}"` | |
-| Live text | `Text="{sgt:Localize}" sgt:Localizations.Value="{x:Bind ViewModel.SignedIn, Mode=OneWay}"` | |
+| Live text | `Text="{sgt:Localize}" sgt:Localizations.Value="{x:Bind ViewModel.SignedIn, Mode=OneWay}"` | Simpler: `Text="{x:Bind ViewModel.SignedIn.Text, Mode=OneWay}"`. |
 | Text from a converter | `Text="{sgt:Localize Converter={StaticResource StatusToText}}" sgt:Localizations.Value="{x:Bind ViewModel.Status, Mode=OneWay}"` | |
-| Plural | `Text="{sgt:Plural Text='\{0} file', PluralText='\{0} files'}" sgt:Localizations.Count="{x:Bind ViewModel.FileCount, Mode=OneWay}"` | |
+| Plural | `Text="{sgt:Plural Text='\{0} file', PluralText='\{0} files'}" sgt:Localizations.Count="{x:Bind ViewModel.FileCount, Mode=OneWay}"` | A number is written as `sgt:Localizations.Count="2"`: `Count=` takes only the name of an argument. |
 | Plural counted by a named argument | `Text="{sgt:Plural Text='\{Done} of {Total} file', PluralText='\{Done} of {Total} files', Count=Total}" sgt:Localizations.Argument0="{x:Bind ViewModel.Done, Mode=OneWay}" sgt:Localizations.Argument1="{x:Bind ViewModel.Total, Mode=OneWay}"` | |
 | Plural without a count yet | `Text="{sgt:Plural Text='\{0} file', PluralText='\{0} files', NullText='No count yet'}" sgt:Localizations.Count="{x:Bind ViewModel.FileCount, Mode=OneWay}"` | |
 | Style setter | `<Setter Property="Text" Value="{sgt:Localize Text=Ready}" />` | Named arguments in a setter need `sgt:Localizations.Arguments` on the styled elements (SGT3107). |
@@ -799,7 +989,7 @@ The forms are those of [Translations in XAML](#translations-in-xaml), whose note
 
 ### WinUI threads
 A binding to `LocalizationManager.Default.Culture` follows only changes made on the UI thread, so set `Culture` there: on another thread the
-language changes too, but the setter then throws the exception of the bound control.
+language changes too, but the setter then throws the exception of the bound control, and the task of `SetCultureAsync` fails with it.
 
 ### WinUI language menu
 Use a view model: a menu bound to the manager itself does not follow a change made on another thread, and with `{x:Bind}` it sets

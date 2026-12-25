@@ -1,6 +1,6 @@
 ﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:sgt="https://github.com/sundews/Sundew.GetText"
+             xmlns:sgt="http://sundew.dev/gettext"
              xmlns:local="using:Sundew.GetText.Avalonia.Tests.Infrastructure"
              x:Class="Sundew.GetText.Avalonia.Tests.Views.TemplatesView"
              x:DataType="local:ViewModel">
@@ -12,6 +12,16 @@
             <TextBlock Name="PART_Title" Text="{sgt:Localize Open}" />
             <TextBlock Name="PART_Tag" Text="{sgt:Localize '{}{Tag} files', {TemplateBinding Tag}}" />
             <TextBlock Name="PART_Constant" Text="{sgt:Localize '{}{0} files', 3}" />
+          </StackPanel>
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+    <ControlTheme x:Key="CountTheme" TargetType="local:Card">
+      <Setter Property="Template">
+        <ControlTemplate>
+          <StackPanel>
+            <TextBlock Name="PART_Count" Text="{sgt:Plural '{}{FileCount} file', '{}{FileCount} files', Count={TemplateBinding FileCount}}" />
+            <TextBlock Name="PART_CountByName" Text="{sgt:Plural '{}{FileCount} file', '{}{FileCount} files', {TemplateBinding FileCount}, Count=FileCount}" />
           </StackPanel>
         </ControlTemplate>
       </Setter>
@@ -51,5 +61,6 @@
     </ItemsControl>
     <local:Card Name="PlainCard" Theme="{StaticResource CardTheme}" Tag="4" />
     <local:Card Name="HotCard" Theme="{StaticResource CardTheme}" Tag="4" Classes="hot" />
+    <local:Card Name="CountCard" Theme="{StaticResource CountTheme}" FileCount="1" />
   </StackPanel>
 </UserControl>

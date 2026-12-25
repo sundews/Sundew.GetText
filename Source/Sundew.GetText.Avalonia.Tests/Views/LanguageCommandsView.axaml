@@ -1,0 +1,18 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sgt="http://sundew.dev/gettext"
+             xmlns:local="using:Sundew.GetText.Avalonia.Tests.Infrastructure"
+             x:Class="Sundew.GetText.Avalonia.Tests.Views.LanguageCommandsView"
+             x:DataType="local:LanguageCommands">
+  <!-- A language menu whose items run a command that awaits LocalizationManager.SetCultureAsync. -->
+  <StackPanel>
+    <Menu>
+      <MenuItem Header="Language">
+        <MenuItem Name="Danish" Header="Dansk" Command="{Binding Menu.SwitchLanguageAsync}" CommandParameter="da" />
+        <MenuItem Name="German" Header="Deutsch" Command="{Binding Menu.SwitchLanguageAsync}" CommandParameter="de" />
+        <MenuItem Name="GermanUICulture" Header="Deutsch (UI culture)" Command="{Binding Menu.SwitchUICultureAsync}" CommandParameter="de" />
+      </MenuItem>
+    </Menu>
+    <TextBlock Name="Open" Text="{sgt:Localize Open, Domain=AvCommands}" />
+  </StackPanel>
+</UserControl>

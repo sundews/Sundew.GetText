@@ -21,7 +21,7 @@ using System.Diagnostics;
 /// <param name="Domain">The Domain set in XAML, or <see langword="null"/>.</param>
 /// <param name="AssemblyDomain">The domain of a library's generated extension, or <see langword="null"/>.</param>
 /// <param name="Value">The Value, or <see langword="null"/>.</param>
-/// <param name="Count">The Count of a plural, or <see langword="null"/>.</param>
+/// <param name="Count">The Count of a plural, or <see langword="null"/>; <see cref="HasCount"/> tells whether it is set.</param>
 /// <param name="Positional">The positional arguments, in constructor order.</param>
 /// <param name="Properties">The ArgumentN, by N; <see langword="null"/> where not set.</param>
 /// <param name="Content">The content arguments.</param>
@@ -50,6 +50,12 @@ internal sealed record ExtensionUsage(
     /// Gets a value indicating whether a ConverterParameter is set, which is ignored without a Converter.
     /// </summary>
     public bool HasConverterParameter { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the Count of a plural is set, also to a constant null, which is a count that is not known yet. A plural
+    /// without one is a mistake (SGT3011).
+    /// </summary>
+    public bool HasCount { get; init; }
 
     /// <summary>
     /// Traces a Converter that is never called, because there is no Value (SGT3020), and a ConverterParameter that is ignored, because there

@@ -52,7 +52,8 @@ public sealed partial class LocalizedFormat : ILocalized, INotificationOwner, IL
     }
 
     /// <summary>
-    /// Occurs when <see cref="Text"/> changes: on every culture change of its manager, when the catalogs of a domain it uses change and when an argument is set.
+    /// Occurs when <see cref="Text"/> changes: on every culture change of its manager, when the catalogs of a domain it uses change and
+    /// when an argument is set or is a live translation that changes.
     /// </summary>
     /// <remarks>The translation subscribes to its manager while this event or an observer has a listener.</remarks>
     public event PropertyChangedEventHandler? PropertyChanged
@@ -94,6 +95,10 @@ public sealed partial class LocalizedFormat : ILocalized, INotificationOwner, IL
     /// </summary>
     Subscriptions INotificationOwner.TargetSubscriptions => LiveValue.GetOrCreate(ref this.targetSubscriptions);
 
+    LiveValue ILiveValueOwner.LiveValue => this.liveValue;
+
+    ReadOnlySpan<object?> ILiveValueOwner.FormatArguments => this.arguments;
+
     /// <summary>
     /// Gets or sets an argument. Setting it reformats <see cref="Text"/> and raises <see cref="PropertyChanged"/> for it on the calling thread.
     /// </summary>
@@ -121,13 +126,15 @@ public sealed partial class LocalizedFormat : ILocalized, INotificationOwner, IL
         set
         {
             this.CheckIndex(index);
+            bool isLiveTextReplaced;
             lock (this.liveValue.SyncRoot)
             {
+                isLiveTextReplaced = LiveArgument.IsLive(value) || LiveArgument.IsLive(this.arguments[index]);
                 this.arguments[index] = value;
-                this.liveValue.InvalidateContent();
+                this.liveValue.InvalidateContent(isLiveTextReplaced);
             }
 
-            this.liveValue.NotifyInputChanged(null);
+            this.liveValue.NotifyInputChanged(null, isLiveTextReplaced);
         }
     }
 
@@ -156,15 +163,16 @@ public sealed partial class LocalizedFormat : ILocalized, INotificationOwner, IL
         return this.Text;
     }
 
-    string ILiveValueOwner.Compute(LanguageState state)
+    string ILiveValueOwner.Compute(LanguageState state, object?[]? shownArguments)
     {
+        var arguments = shownArguments ?? this.arguments;
         if (this.shape != null)
         {
-            return this.Manager.TranslateShaped(state, this.Domain, this.Context, this.shape, this.arguments);
+            return this.Manager.TranslateShaped(state, this.Domain, this.Context, this.shape, arguments);
         }
 
         var translation = this.Manager.Translate(state, this.Domain, this.Context, this.Id);
-        return this.arguments.Length == 0 ? translation : this.Manager.FormatTranslation(state, translation, this.Id, this.arguments);
+        return arguments.Length == 0 ? translation : this.Manager.FormatTranslation(state, translation, this.Id, arguments);
     }
 
     private void CheckIndex(int index)

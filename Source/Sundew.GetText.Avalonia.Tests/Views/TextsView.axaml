@@ -1,6 +1,6 @@
 ﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:sgt="https://github.com/sundews/Sundew.GetText"
+             xmlns:sgt="http://sundew.dev/gettext"
              xmlns:core="using:Sundew.GetText"
              xmlns:local="using:Sundew.GetText.Avalonia.Tests.Infrastructure"
              x:Class="Sundew.GetText.Avalonia.Tests.Views.TextsView"
@@ -52,7 +52,7 @@
     <TextBlock Name="ValueText" Text="{sgt:Localize Value={Binding UserName}}" />
     <TextBlock Name="Files" Text="{sgt:Plural '{}{0} file', '{}{0} files', Count={Binding FileCount}}" />
     <TextBlock Name="CountTotal" Text="{sgt:Plural '{}{Done} of {Total} file', '{}{Done} of {Total} files', {Binding Done}, {Binding Total}, Count=Total}" />
-    <TextBlock Name="OnlyArgument" Text="{sgt:Plural '{}{FileCount} file', '{}{FileCount} files', {Binding FileCount}}" />
+    <TextBlock Name="NamedCount" Text="{sgt:Plural '{}{FileCount} file', '{}{FileCount} files', Count={Binding FileCount}}" />
     <TextBlock Name="ConstantCount" Text="{sgt:Plural '{}{0} file', '{}{0} files', Count=2}" />
     <TextBlock Name="PluralContext" Text="{sgt:Plural '{}{0} file', '{}{0} files', Count={Binding FileCount}, Context=Disk}" />
     <TextBlock Name="Nested" Text="{sgt:Localize '{}{0}: {1}', {sgt:Localize Open}, {Binding UserName}}" />

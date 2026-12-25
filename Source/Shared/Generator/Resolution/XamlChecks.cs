@@ -13,11 +13,12 @@ using System.Globalization;
 using System.Linq;
 using Sundew.GetText.Internal;
 using Sundew.GetText.Xaml.Generator.Model;
+using Sundew.GetText.Xaml.Generator.Xaml;
 
 /// <summary>
 /// Checks one {sgt:Localize} or {sgt:Plural} usage: its markup (SGT3008), its formats (SGT3014, SGT3015), its count (SGT3011), the names of
-/// its arguments against the names of its text (SGT3002 to SGT3006), its numbered holes (SGT3025), its Converter and
-/// ConverterParameter (SGT3019 to SGT3022), a target that is translated once (SGT3023) and, on WPF, values the extension cannot take (SGT3201, SGT3202).
+/// its arguments against the names of its text (SGT3002 to SGT3006), its numbered holes (SGT3025), arguments without a text (SGT3026), its Converter and
+/// ConverterParameter (SGT3019 to SGT3022), a target that is translated once (SGT3023) and, on WPF, values the extension cannot take (SGT3201 to SGT3203).
 /// </summary>
 /// <remarks>
 /// On WPF and Avalonia the arguments belong to the extension, so every check is about one usage. An argument's name is the one the run time
@@ -26,6 +27,8 @@ using Sundew.GetText.Xaml.Generator.Model;
 /// </remarks>
 internal static class XamlChecks
 {
+    private const string ContentProperty = "Arguments";
+
     private static readonly char[] Braces = { '{', '}' };
 
     /// <summary>
@@ -41,7 +44,7 @@ internal static class XamlChecks
     {
         if (usage.Error != null)
         {
-            diagnostics.Add(DiagnosticInfo.At(Diagnostics.InvalidMarkup, filePath, usage.Line, usage.Column, usage.Extension.Name, usage.Property, usage.Error));
+            diagnostics.Add(DiagnosticInfo.At(Diagnostics.InvalidMarkup, filePath, usage.Line, usage.Column, Describe(usage), usage.Error));
             return;
         }
 
@@ -62,14 +65,18 @@ internal static class XamlChecks
 
         foreach (var group in usage.Arguments.GroupBy(x => x.Index).Where(x => x.Count() > 1))
         {
-            diagnostics.Add(DiagnosticInfo.At(Diagnostics.InvalidMarkup, filePath, usage.Line, usage.Column, usage.Extension.Name, usage.Property, "argument " + group.Key + " is set twice (" + string.Join(" and ", group.Select(x => x.What)) + ")"));
+            diagnostics.Add(DiagnosticInfo.At(Diagnostics.InvalidMarkup, filePath, usage.Line, usage.Column, Describe(usage), "argument " + group.Key + " is set twice (" + string.Join(" and ", group.Select(x => x.What)) + ")"));
         }
 
         if (string.IsNullOrEmpty(usage.Text))
         {
             if (kind == ExtensionKind.Plural)
             {
-                diagnostics.Add(DiagnosticInfo.At(Diagnostics.InvalidMarkup, filePath, usage.Line, usage.Column, usage.Extension.Name, usage.Property, "a plural needs a text and a plural text"));
+                diagnostics.Add(DiagnosticInfo.At(Diagnostics.InvalidMarkup, filePath, usage.Line, usage.Column, Describe(usage), "a plural needs a text and a plural text"));
+            }
+            else if (usage.Arguments.Count != 0)
+            {
+                diagnostics.Add(DiagnosticInfo.At(Diagnostics.ArgumentsWithoutText, filePath, usage.Line, usage.Column, "{" + usage.Extension.Name + "}"));
             }
 
             return;
@@ -111,6 +118,11 @@ internal static class XamlChecks
 
         var reason = target.IsTriggerValue ? "the value of a trigger or a Condition" : dialect == XamlDialect.Wpf ? "not a dependency property" : "not an Avalonia property";
         diagnostics.Add(DiagnosticInfo.At(Diagnostics.TranslatedOnce, filePath, usage.Line, usage.Column, usage.Extension.Name, target.Name, reason));
+    }
+
+    private static string Describe(XamlUsage usage)
+    {
+        return "{" + usage.Extension.Name + "}" + (usage.Property.Length == 0 ? string.Empty : " on '" + usage.Property + "'");
     }
 
     private static void CheckConverter(string filePath, XamlUsage usage, ExtensionKind kind, XamlDialect dialect, List<DiagnosticInfo> diagnostics)
@@ -210,24 +222,44 @@ internal static class XamlChecks
 
     private static void CheckWpfValues(string filePath, XamlUsage usage, List<DiagnosticInfo> diagnostics)
     {
-        var extension = "{" + usage.Extension.Name + "}";
+        const string PositionalAdvice = ", or give it as a positional argument";
         foreach (var argument in usage.Arguments)
         {
-            if (argument.Source != XamlArgumentSource.Positional && argument.Value.Kind == XamlValueKind.Static)
+            // A positional argument is a parameter of type object, which takes any value.
+            if (argument.Source != XamlArgumentSource.Positional)
             {
-                var property = argument.Source == XamlArgumentSource.Property ? "Argument" + argument.Index.ToString(CultureInfo.InvariantCulture) : "Arguments";
-                diagnostics.Add(DiagnosticInfo.At(Diagnostics.StaticOnBindingProperty, filePath, argument.Line, argument.Column, property, argument.Value.Raw, extension));
+                var property = argument.Source == XamlArgumentSource.Property ? "Argument" + argument.Index.ToString(CultureInfo.InvariantCulture) : ContentProperty;
+                CheckWpfValue(filePath, usage, property, argument.Value, argument.Line, argument.Column, PositionalAdvice, diagnostics);
             }
         }
 
-        if (usage.Value?.Kind == XamlValueKind.Static)
+        if (usage.Value is { } value)
         {
-            diagnostics.Add(DiagnosticInfo.At(Diagnostics.StaticOnBindingProperty, filePath, usage.Line, usage.Column, "Value", usage.Value.Raw, extension));
+            CheckWpfValue(filePath, usage, "Value", value, usage.Line, usage.Column, string.Empty, diagnostics);
         }
 
-        if (usage.Count?.Kind == XamlValueKind.Static)
+        if (usage.Count is { } count)
         {
-            diagnostics.Add(DiagnosticInfo.At(Diagnostics.StaticOnBindingProperty, filePath, usage.Line, usage.Column, "Count", usage.Count.Raw, extension));
+            CheckWpfValue(filePath, usage, "Count", count, usage.Line, usage.Column, PositionalAdvice + " and set Count=" + (count.Name ?? "<argument name>"), diagnostics);
+        }
+    }
+
+    private static void CheckWpfValue(string filePath, XamlUsage usage, string property, XamlValue value, int line, int column, string templateBindingAdvice, List<DiagnosticInfo> diagnostics)
+    {
+        var extension = "{" + usage.Extension.Name + "}";
+        if (value.Kind == XamlValueKind.Static)
+        {
+            diagnostics.Add(DiagnosticInfo.At(Diagnostics.StaticOnBindingProperty, filePath, line, column, property, value.Raw, extension));
+        }
+        else if (value.Kind == XamlValueKind.TemplateBinding)
+        {
+            var path = XamlValueReader.GetTemplatedParentPath(value);
+            var isContent = property == ContentProperty;
+            var written = isContent ? "the content argument " + value.Raw : property + "=" + value.Raw;
+            var binding = isContent
+                ? "<Binding Path=\"" + path + "\" RelativeSource=\"{RelativeSource TemplatedParent}\"/>"
+                : property + "={Binding " + path + ", RelativeSource={RelativeSource TemplatedParent}}";
+            diagnostics.Add(DiagnosticInfo.At(Diagnostics.TemplateBindingOnBindingProperty, filePath, line, column, written, extension, binding, templateBindingAdvice));
         }
     }
 
@@ -299,11 +331,7 @@ internal static class XamlChecks
         var count = text.Usage.Count;
         if (count is null)
         {
-            if (text.Usage.Arguments.Count != 1)
-            {
-                diagnostics.Add(DiagnosticInfo.At(Diagnostics.PluralWithoutCount, filePath, text.Usage.Line, text.Usage.Column, text.Where, "has no count; set Count={Binding ...} or Count=<argument name>, or give it exactly one argument, which then is the count"));
-            }
-
+            diagnostics.Add(DiagnosticInfo.At(Diagnostics.PluralWithoutCount, filePath, text.Usage.Line, text.Usage.Column, text.Where, "has no count; set Count={Binding ...}, Count=<argument name> or a number such as Count=2"));
             return;
         }
 

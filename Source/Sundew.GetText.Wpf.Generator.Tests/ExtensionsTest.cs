@@ -21,7 +21,7 @@ public class ExtensionsTest
     private const string LibraryBody = """
             <StackPanel>
                 <TextBlock Text="{l:Localize Open}" />
-                <TextBlock Text="{l:Plural '{}{Count} file', '{}{Count} files', {Binding Count}}" />
+                <TextBlock Text="{l:Plural '{}{Count} file', '{}{Count} files', Count={Binding Count}}" />
             </StackPanel>
         """;
 

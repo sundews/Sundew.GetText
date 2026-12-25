@@ -16,6 +16,7 @@ using System.Globalization;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
+using System.Threading.Tasks;
 using Sundew.Base.Notifications;
 using Sundew.GetText.Internal;
 
@@ -206,6 +207,9 @@ public sealed class LocalizationManager : INotifyPropertyChanged
     /// <see cref="LanguageChanged"/> and <see cref="PropertyChanged"/> are then not raised for the older one. The subscribers of
     /// <see cref="LocalizationInvalidated"/> after that listener still get the older change, after the newer one.
     /// </para>
+    /// <para>
+    /// The setter does not wait for subscribers that continue asynchronously; <see cref="SetCultureAsync"/> does.
+    /// </para>
     /// </remarks>
     public CultureInfo Culture
     {
@@ -221,49 +225,12 @@ public sealed class LocalizationManager : INotifyPropertyChanged
                 throw new ArgumentNullException(nameof(value));
             }
 
-            int version;
-            lock (this.gate)
+            if (this.TryChangeCulture(value, out var version))
             {
-                var current = this.state;
-                if (ReferenceEquals(current.Culture, value))
-                {
-                    return;
-                }
-
-                version = current.Version + 1;
-                Volatile.Write(ref this.state, new LanguageState(value, version));
+                var errors = new ErrorCollector();
+                this.RaiseCultureChanged(value, version, errors, CancellationToken.None);
+                errors.ThrowIfAny();
             }
-
-            if (this.SynchronizeUICulture)
-            {
-                CultureInfo.CurrentUICulture = value;
-                CultureInfo.DefaultThreadCurrentUICulture = value;
-            }
-
-            var errors = new ErrorCollector();
-            this.RaiseLocalizationInvalidated(new LocalizationInvalidated(this, value, LocalizationInvalidationReason.CultureChanged, Array.Empty<string>(), errors), errors);
-
-            // A listener that changed the culture again has delivered the newer change completely; announcing this one afterwards would
-            // leave LanguageChanged subscribers with a culture that is no longer the manager's.
-            if (this.State.Version == version)
-            {
-                try
-                {
-                    // Each subscriber is wrapped by IsolatedNotify and adds its own exception to the errors, so every subscriber runs.
-                    this.languageChanged.Raise(new LanguageChanged(this, value, errors));
-                }
-                catch (Exception exception)
-                {
-                    errors.Add(exception);
-                }
-            }
-
-            if (this.State.Version == version)
-            {
-                this.RaisePropertyChanged(CultureChangedEventArgs, errors);
-            }
-
-            errors.ThrowIfAny();
         }
     }
 
@@ -334,8 +301,9 @@ public sealed class LocalizationManager : INotifyPropertyChanged
     /// texts, and to this event for work that depends on the language only.
     /// </para>
     /// <para>
-    /// A subscriber that throws does not stop the others; the <see cref="Culture"/> setter rethrows its exception afterwards. A subscriber
-    /// that does not complete synchronously is not awaited; an exception it throws after its first await is traced, not rethrown.
+    /// A subscriber that throws does not stop the others; the <see cref="Culture"/> setter rethrows its exception afterwards. The setter does
+    /// not await a subscriber that does not complete synchronously; an exception it throws after its first await is traced, not rethrown.
+    /// <see cref="SetCultureAsync"/> awaits such a subscriber, rethrows its exception and passes its cancellation token to the subscribers.
     /// </para>
     /// </remarks>
     [CLSCompliant(false)]
@@ -355,8 +323,9 @@ public sealed class LocalizationManager : INotifyPropertyChanged
     /// catalog change the exception is only traced, because registrations run in module initializers.
     /// </para>
     /// <para>
-    /// A subscriber that does not complete synchronously is not awaited, so one that continues on a UI thread cannot deadlock a change
-    /// made on it; an exception it throws after its first await is traced, not rethrown.
+    /// The setter does not await a subscriber that does not complete synchronously, so one that continues on a UI thread cannot deadlock a
+    /// change made on it; an exception it throws after its first await is traced, not rethrown. A catalog change does not await it either.
+    /// <see cref="SetCultureAsync"/> awaits such a subscriber, rethrows its exception and passes its cancellation token to the subscribers.
     /// </para>
     /// <para>
     /// A manager whose catalog overrides cover a domain is not invalidated when the shared registrations of that domain change.
@@ -369,6 +338,12 @@ public sealed class LocalizationManager : INotifyPropertyChanged
     /// Gets or sets a value indicating whether a culture change also sets <see cref="CultureInfo.CurrentUICulture"/> of the setting thread
     /// and <see cref="CultureInfo.DefaultThreadCurrentUICulture"/>.
     /// </summary>
+    /// <remarks>
+    /// An <c>async</c> method that changes the culture, by <see cref="Culture"/> or <see cref="SetCultureAsync"/>, changes
+    /// <see cref="CultureInfo.CurrentUICulture"/> only for itself: when it returns to its caller, .NET gives the caller its own back.
+    /// <see cref="CultureInfo.DefaultThreadCurrentUICulture"/> stays changed, but counts only on a thread that has no UI culture of its own. To change
+    /// the UI culture of the UI thread, change the culture in a method that is not <c>async</c>.
+    /// </remarks>
     public bool SynchronizeUICulture { get; set; }
 
     /// <summary>
@@ -418,6 +393,77 @@ public sealed class LocalizationManager : INotifyPropertyChanged
         }
 
         return CatalogRegistry.TryGetDomain(assemblyName, out domain);
+    }
+
+    /// <summary>
+    /// Changes the culture as setting <see cref="Culture"/> does, and returns a task that completes when the asynchronous subscribers of
+    /// <see cref="LocalizationInvalidated"/> and <see cref="LanguageChanged"/> are done too.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Before the method returns, the language has changed and everyone has been notified on the calling thread, in the order of the setter: the
+    /// live translations, <see cref="LocalizationInvalidated"/>, <see cref="LanguageChanged"/> and <see cref="PropertyChanged"/>. A subscriber runs up
+    /// to its first await that has to wait, then the next one starts. The task waits for the rest of all of them together and blocks no
+    /// thread. Each subscriber continues where its own await does: one that was started on the UI thread continues there.
+    /// </para>
+    /// <para>
+    /// The exceptions of all who are notified end up in the task: the exception itself when there is only one, otherwise an
+    /// <see cref="AggregateException"/> with all of them, also when several subscribers stop with an <see cref="OperationCanceledException"/>. For the
+    /// subscribers of <see cref="LocalizationInvalidated"/> and <see cref="LanguageChanged"/> this includes the exceptions thrown after an await. The
+    /// culture stays changed, and no subscriber is skipped.
+    /// </para>
+    /// <para>
+    /// The task does not wait for an <c>async</c> handler of <see cref="PropertyChanged"/>, the manager's or a live translation's. As with any .NET event,
+    /// such a handler must catch its own exceptions: one thrown after its first await is rethrown on its synchronization context or the thread
+    /// pool, where it can end the process.
+    /// </para>
+    /// <para>
+    /// When <paramref name="cancellationToken"/> is cancelled before the call, nothing changes and the task is cancelled. After that, the token only
+    /// reaches the subscribers: the culture is not set back, every subscriber is still started and the task still waits for them.
+    /// </para>
+    /// <para>
+    /// The task waits for the subscribers of its own change. A newer change, made while they still run, neither waits for them nor cancels them; a
+    /// subscriber that takes long can compare the culture of the event with <see cref="Culture"/>. For the culture the manager already has, the task is
+    /// completed and nothing is raised, also while subscribers of an earlier change still run.
+    /// As with the setter, a subscriber that changes the culture again supersedes this change: <see cref="LanguageChanged"/> and
+    /// <see cref="PropertyChanged"/> are then not raised for it. Let such a subscriber await its own call, so that this task waits for the newer
+    /// change too.
+    /// </para>
+    /// <para>
+    /// Await the task on a UI thread. Blocking that thread with <c>Wait()</c> or <c>Result</c> is a deadlock as soon as a subscriber continues on it.
+    /// When the method is called on another thread, the updates of live translations and XAML that are posted to the UI thread are not waited for.
+    /// </para>
+    /// <para>
+    /// With <see cref="SynchronizeUICulture"/>, an <c>async</c> method that calls this one has the new <see cref="CultureInfo.CurrentUICulture"/>, but its
+    /// caller does not: .NET gives the caller its own back. Code that needs it afterwards on the UI thread calls this method in a method that is
+    /// not <c>async</c> and passes the task on.
+    /// </para>
+    /// </remarks>
+    /// <param name="culture">The culture.</param>
+    /// <param name="cancellationToken">The token that is passed to the subscribers of <see cref="LocalizationInvalidated"/> and <see cref="LanguageChanged"/>.</param>
+    /// <returns>A task that completes when all subscribers are done.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="culture"/> is <see langword="null"/>; thrown by the call itself.</exception>
+    public Task SetCultureAsync(CultureInfo culture, CancellationToken cancellationToken = default)
+    {
+        if (culture is null)
+        {
+            throw new ArgumentNullException(nameof(culture));
+        }
+
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled(cancellationToken);
+        }
+
+        if (!this.TryChangeCulture(culture, out var version))
+        {
+            return Task.CompletedTask;
+        }
+
+        // This method is not async itself: CultureInfo.CurrentUICulture, set with SynchronizeUICulture, would never flow back to the caller.
+        var errors = new AwaitingErrorCollector();
+        this.RaiseCultureChanged(culture, version, errors, cancellationToken);
+        return errors.CompleteAsync();
     }
 
     /// <summary>
@@ -1004,7 +1050,7 @@ public sealed class LocalizationManager : INotifyPropertyChanged
         }
 
         var errors = new ErrorCollector();
-        this.RaiseLocalizationInvalidated(new LocalizationInvalidated(this, this.State.Culture, LocalizationInvalidationReason.CatalogsChanged, Array.AsReadOnly(new[] { domain }), errors), errors);
+        this.RaiseLocalizationInvalidated(new LocalizationInvalidated(this, this.State.Culture, LocalizationInvalidationReason.CatalogsChanged, Array.AsReadOnly(new[] { domain }), errors), errors, CancellationToken.None);
     }
 
     /// <summary>
@@ -1367,9 +1413,65 @@ public sealed class LocalizationManager : INotifyPropertyChanged
     }
 
     /// <summary>
+    /// Replaces the culture, unless the manager has it already, without telling anyone.
+    /// </summary>
+    private bool TryChangeCulture(CultureInfo culture, out int version)
+    {
+        lock (this.gate)
+        {
+            var current = this.state;
+            version = current.Version;
+            if (ReferenceEquals(current.Culture, culture))
+            {
+                return false;
+            }
+
+            version++;
+            Volatile.Write(ref this.state, new LanguageState(culture, version));
+        }
+
+        if (this.SynchronizeUICulture)
+        {
+            CultureInfo.CurrentUICulture = culture;
+            CultureInfo.DefaultThreadCurrentUICulture = culture;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Raises the events of a culture change on the calling thread. What the subscribers throw goes to the errors, which also decide whether
+    /// subscribers that continue asynchronously are awaited.
+    /// </summary>
+    private void RaiseCultureChanged(CultureInfo culture, int version, ErrorCollector errors, CancellationToken cancellationToken)
+    {
+        this.RaiseLocalizationInvalidated(new LocalizationInvalidated(this, culture, LocalizationInvalidationReason.CultureChanged, Array.Empty<string>(), errors), errors, cancellationToken);
+
+        // A listener that changed the culture again has delivered the newer change completely; announcing this one afterwards would
+        // leave LanguageChanged subscribers with a culture that is no longer the manager's.
+        if (this.State.Version == version)
+        {
+            try
+            {
+                // Each subscriber is wrapped by IsolatedNotify and adds its own exception to the errors, so every subscriber runs.
+                this.languageChanged.Raise(new LanguageChanged(this, culture, errors), default, cancellationToken);
+            }
+            catch (Exception exception)
+            {
+                errors.Add(exception);
+            }
+        }
+
+        if (this.State.Version == version)
+        {
+            this.RaisePropertyChanged(CultureChangedEventArgs, errors);
+        }
+    }
+
+    /// <summary>
     /// Raises <see cref="LocalizationInvalidated"/>: the live translations first, then the public subscribers, each isolated.
     /// </summary>
-    private void RaiseLocalizationInvalidated(LocalizationInvalidated invalidated, ErrorCollector errors)
+    private void RaiseLocalizationInvalidated(LocalizationInvalidated invalidated, ErrorCollector errors, CancellationToken cancellationToken)
     {
         try
         {
@@ -1382,7 +1484,7 @@ public sealed class LocalizationManager : INotifyPropertyChanged
 
         try
         {
-            this.localizationInvalidated.Raise(invalidated);
+            this.localizationInvalidated.Raise(invalidated, default, cancellationToken);
         }
         catch (Exception exception)
         {

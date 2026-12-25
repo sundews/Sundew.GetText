@@ -28,6 +28,7 @@ using Sundew.GetText.Generator.Naming;
 /// <param name="EmitCallerArgumentExpressionPolyfill">Whether CallerArgumentExpressionAttribute, which the plurals of Texts use, is emitted.</param>
 /// <param name="ReferencedCatalogs">The referenced assemblies whose module initializers this assembly's module initializer runs, so their catalogs are registered before their code runs; empty when SundewGetTextReferencedCatalogs is off.</param>
 /// <param name="DeclareEmbeddedAttribute">Whether Microsoft.CodeAnalysis.EmbeddedAttribute, which marks the polyfills, is declared with them; false when the compilation can already see one.</param>
+/// <param name="Aliases">The wrapper methods generated into Texts besides the shorthand.</param>
 /// <param name="Diagnostics">Diagnostics about the project.</param>
 internal sealed record ProjectModel(
     string Namespace,
@@ -40,6 +41,7 @@ internal sealed record ProjectModel(
     bool EmitCallerArgumentExpressionPolyfill,
     EquatableArray<ReferencedCatalog> ReferencedCatalogs,
     bool DeclareEmbeddedAttribute,
+    EquatableArray<GeneratedAlias> Aliases,
     EquatableArray<DiagnosticInfo> Diagnostics)
 {
     /// <summary>The metadata name of the localization manager, whose presence means the core is referenced.</summary>
@@ -101,9 +103,10 @@ internal sealed record ProjectModel(
         }
 
         var emitTexts = options.Texts && validDomain;
+        INamedTypeSymbol? texts = null;
         if (emitTexts)
         {
-            var texts = compilation.Assembly.GetTypeByMetadataName(@namespace.Length == 0 ? TextsName : @namespace.Replace("@", string.Empty) + "." + TextsName);
+            texts = compilation.Assembly.GetTypeByMetadataName(@namespace.Length == 0 ? TextsName : @namespace.Replace("@", string.Empty) + "." + TextsName);
             if (texts is not null && !IsPartialClass(texts, cancellationToken))
             {
                 emitTexts = false;
@@ -111,6 +114,8 @@ internal sealed record ProjectModel(
             }
         }
 
+        // Without Texts because of an error, that error says enough.
+        var aliases = emitTexts || !options.Texts ? GeneratedAliasReader.Read(options.GeneratedAliases, options.Texts, options.GlobalUsing, texts, diagnostics) : EquatableArray<GeneratedAlias>.Empty;
         var referencedCatalogs = options.ReferencedCatalogs ? ReferencedCatalogReader.Read(compilation, diagnostics, cancellationToken) : EquatableArray<ReferencedCatalog>.Empty;
         var emitModuleInitializerPolyfill = options.ModuleInitializerPolyfill == PolyfillMode.Always
             || (options.ModuleInitializerPolyfill == PolyfillMode.Auto && !IsTypeAccessible(compilation, GeneratorOptions.ModuleInitializerAttributeName) && !options.PolySharpWillGenerateModuleInitializer);
@@ -128,12 +133,13 @@ internal sealed record ProjectModel(
             emitCallerArgumentExpressionPolyfill,
             referencedCatalogs,
             (emitModuleInitializerPolyfill || emitCallerArgumentExpressionPolyfill) && !IsTypeAccessible(compilation, EmbeddedAttributeName),
+            aliases,
             new EquatableArray<DiagnosticInfo>(diagnostics.ToImmutable()));
     }
 
     private static ProjectModel Nothing(string @namespace, string domain, EquatableArray<DiagnosticInfo> diagnostics)
     {
-        return new ProjectModel(@namespace, domain, false, false, false, false, false, false, EquatableArray<ReferencedCatalog>.Empty, false, diagnostics);
+        return new ProjectModel(@namespace, domain, false, false, false, false, false, false, EquatableArray<ReferencedCatalog>.Empty, false, EquatableArray<GeneratedAlias>.Empty, diagnostics);
     }
 
     private static bool IsPartialClass(INamedTypeSymbol type, CancellationToken cancellationToken)

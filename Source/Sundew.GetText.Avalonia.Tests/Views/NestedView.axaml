@@ -1,6 +1,6 @@
 ﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:sgt="https://github.com/sundews/Sundew.GetText"
+             xmlns:sgt="http://sundew.dev/gettext"
              xmlns:local="using:Sundew.GetText.Avalonia.Tests.Infrastructure"
              x:Class="Sundew.GetText.Avalonia.Tests.Views.NestedView"
              x:DataType="local:ViewModel">
@@ -8,11 +8,11 @@
        and content. The Captions are plain .NET properties, which are translated once (SGT3023, suppressed in the project). -->
   <StackPanel>
     <StackPanel Name="Bound">
-      <TextBlock Text="{sgt:Localize 'In {0}', {sgt:Plural '{}{FileCount} file', '{}{FileCount} files', {Binding FileCount}, Domain=AvNest}, Domain=AvNest}" />
-      <TextBlock Text="{sgt:Localize 'In {0}', Argument0={sgt:Plural '{}{FileCount} file', '{}{FileCount} files', {Binding FileCount}, Domain=AvNest}, Domain=AvNest}" />
-      <TextBlock Text="{sgt:Localize 'In {What}', {sgt:Arg What, {sgt:Plural '{}{FileCount} file', '{}{FileCount} files', {Binding FileCount}, Domain=AvNest}}, Domain=AvNest}" />
-      <TextBlock Text="{sgt:Localize 'In {What}', Argument0={sgt:Arg Placeholder=What, Value={sgt:Plural '{}{FileCount} file', '{}{FileCount} files', {Binding FileCount}, Domain=AvNest}}, Domain=AvNest}" />
-      <TextBlock Text="{sgt:Localize 'In {0}', Value={sgt:Plural '{}{FileCount} file', '{}{FileCount} files', {Binding FileCount}, Domain=AvNest}, Domain=AvNest}" />
+      <TextBlock Text="{sgt:Localize 'In {0}', {sgt:Plural '{}{FileCount} file', '{}{FileCount} files', Count={Binding FileCount}, Domain=AvNest}, Domain=AvNest}" />
+      <TextBlock Text="{sgt:Localize 'In {0}', Argument0={sgt:Plural '{}{FileCount} file', '{}{FileCount} files', Count={Binding FileCount}, Domain=AvNest}, Domain=AvNest}" />
+      <TextBlock Text="{sgt:Localize 'In {What}', {sgt:Arg What, {sgt:Plural '{}{FileCount} file', '{}{FileCount} files', Count={Binding FileCount}, Domain=AvNest}}, Domain=AvNest}" />
+      <TextBlock Text="{sgt:Localize 'In {What}', Argument0={sgt:Arg Placeholder=What, Value={sgt:Plural '{}{FileCount} file', '{}{FileCount} files', Count={Binding FileCount}, Domain=AvNest}}, Domain=AvNest}" />
+      <TextBlock Text="{sgt:Localize 'In {0}', Value={sgt:Plural '{}{FileCount} file', '{}{FileCount} files', Count={Binding FileCount}, Domain=AvNest}, Domain=AvNest}" />
       <TextBlock Text="{sgt:Localize 'In {0}', {sgt:Plural '{}{0} file', '{}{0} files', Count={Binding FileCount}, Domain=AvNest}, Domain=AvNest}" />
       <TextBlock Text="{sgt:Localize 'In {0}', Argument0={sgt:Plural '{}{0} file', '{}{0} files', Count={Binding FileCount}, Domain=AvNest}, Domain=AvNest}" />
       <TextBlock Text="{sgt:Localize 'In {What}', {sgt:Arg What, {sgt:Plural '{}{0} file', '{}{0} files', Count={Binding FileCount}, Domain=AvNest}}, Domain=AvNest}" />
@@ -21,7 +21,7 @@
       <TextBlock>
         <TextBlock.Text>
           <sgt:Localize Text="In {0}" Domain="AvNest">
-            <sgt:Plural Text="{}{FileCount} file" PluralText="{}{FileCount} files" Domain="AvNest">
+            <sgt:Plural Text="{}{FileCount} file" PluralText="{}{FileCount} files" Count="FileCount" Domain="AvNest">
               <Binding Path="FileCount" />
             </sgt:Plural>
           </sgt:Localize>

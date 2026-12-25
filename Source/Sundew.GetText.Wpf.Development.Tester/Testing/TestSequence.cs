@@ -32,7 +32,7 @@ internal sealed class TestSequence
     private const string RawAssembly = "Sundew.GetText.Wpf.Development.SampleLibraryWithoutGenerator";
     private const string RawDomain = "Sundew.GetText.Wpf.Raw";
     private const int LeakCount = 50;
-    private const string Namespaces = " xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:sgt=\"https://github.com/sundews/Sundew.GetText\"";
+    private const string Namespaces = " xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:sgt=\"http://sundew.dev/gettext\"";
     private static readonly CultureInfo English = CultureInfo.GetCultureInfo("en-US");
     private static readonly CultureInfo Danish = CultureInfo.GetCultureInfo("da-DK");
     private static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");

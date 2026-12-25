@@ -292,6 +292,44 @@ public class ArgumentNamesTest
     }
 
     [Test]
+    [Arguments("""{sgt:Localize Text={x:Bind ViewModel.Caption}}""", "SGT3009", "{x:Bind} on {Localize}.Text compiles but fails at startup: Text is the source text and cannot be bound; bind sgt:Localizations.Value on the element instead")]
+    [Arguments("""{sgt:Localize Text={Binding Caption}}""", "SGT3009", "{Binding} on {Localize}.Text compiles but fails at startup: Text is the source text and cannot be bound; bind sgt:Localizations.Value on the element instead")]
+    [Arguments("""{sgt:Localize {Binding Caption}}""", "SGT3009", "{Binding} on {Localize} does not work: the text is the source text and cannot be bound; bind sgt:Localizations.Value on the element instead")]
+    [Arguments("""{sgt:Plural Text={x:Bind ViewModel.Files}, PluralText='Many files', Count=2}""", "SGT3009", "{x:Bind} on {Plural}.Text compiles but fails at startup: Text is the source text and cannot be bound; for a finished plural from C#, use {x:Bind ViewModel.Files.Text, Mode=OneWay} instead of {Plural}")]
+    [Arguments("""{sgt:Plural {Binding One}, {Binding Many}}""", "SGT3009", "{Binding} on {Plural} does not work: the text is the source text and cannot be bound; for a finished plural from C#, use {x:Bind ViewModel.Files.Text, Mode=OneWay} instead of {Plural}")]
+    [Arguments("""{sgt:Localize Text=Open, Context={x:Bind ViewModel.Kind}}""", "SGT3009", "{x:Bind} on {Localize}.Context compiles but fails at startup: Context takes a written text and cannot be bound")]
+    [Arguments("""{sgt:Localize Text=Open, Domain={Binding Kind}}""", "SGT3009", "{Binding} on {Localize}.Domain compiles but fails at startup: Domain takes a written text and cannot be bound")]
+    [Arguments("""{sgt:Plural Text='One file', PluralText='Many files', Count={x:Bind ViewModel.Done}}""", "SGT3011,SGT3009", "{x:Bind} on {Plural}.Count compiles but fails at startup; bind sgt:Localizations.Count on the element instead")]
+    [Arguments("""{sgt:Localize Text='Status: {0}', Value={x:Bind ViewModel.Done}}""", "SGT3009", "{x:Bind} on {Localize}.Value compiles but fails at startup; put bound values on sgt:Localizations.Value or ArgumentN")]
+    [Arguments("""{sgt:Plural Value={x:Bind ViewModel.Files}}""", "SGT3008", "{Plural} on 'Text' could not be read: a plural has no Value; set sgt:Localizations.Count on the element for the number, or, for a finished plural from C#, use {x:Bind ViewModel.Files.Text, Mode=OneWay} instead of {Plural}")]
+    [Arguments("""{sgt:Plural Text='One file', PluralText='Many files', Value=3}""", "SGT3008", "{Plural} on 'Text' could not be read: a plural has no Value; set sgt:Localizations.Count on the element for the number, or, for a finished plural from C#, use {x:Bind ViewModel.Files.Text, Mode=OneWay} instead of {Plural}")]
+    public void Run_When_AValueIsWrittenWhereATextOrCountBelongs_Then_TheMessageSaysWhatToWrite(string usage, string id, string message)
+    {
+        var result = WinUIGeneratorHarness.Run(new WinUITestProject().AddPage("Main", "<TextBlock Text=\"" + usage + "\" />"));
+
+        result.Ids.Should().BeEquivalentTo(id.Split(','), WinUIHarnessResult.Describe(result.GeneratorDiagnostics));
+        result.GeneratorDiagnostics.Single(x => x.Id == id.Split(',').Last()).GetMessage().Should().Be(message);
+    }
+
+    [Test]
+    public void Run_When_AnExtensionIsTheContentOfAnElement_Then_SGT3008NamesNoProperty()
+    {
+        var result = WinUIGeneratorHarness.Run(new WinUITestProject().AddPage("Main", """<Button><sgt:PluralExtension Text="One file" PluralText="Many files" Value="3" /></Button>"""));
+
+        result.GeneratorDiagnostics.Single(x => x.Id == "SGT3008").GetMessage().Should().StartWith("{PluralExtension} could not be read: a plural has no Value;");
+    }
+
+    [Test]
+    public void Run_When_AnElementGivesAPluralTextABinding_Then_SGT3009SaysWhatToWrite()
+    {
+        var project = new WinUITestProject().AddPage("Main", """<TextBlock><TextBlock.Text><sgt:PluralExtension Text="One file" PluralText="{Binding Files}" Count="Total" /></TextBlock.Text></TextBlock>""");
+
+        var result = WinUIGeneratorHarness.Run(project);
+
+        result.GeneratorDiagnostics.First(x => x.Id == "SGT3009").GetMessage().Should().Be("{Binding} on {PluralExtension}.PluralText compiles but fails at startup: PluralText is the source text and cannot be bound; for a finished plural from C#, use {x:Bind ViewModel.Files.Text, Mode=OneWay} instead of {Plural}");
+    }
+
+    [Test]
     public void Run_When_TwoFilesHaveTheSameUri_Then_SGT3012Warns()
     {
         var project = new WinUITestProject().AddPage("Main", """<TextBlock Text="{sgt:Localize Text='Open'}" />""");

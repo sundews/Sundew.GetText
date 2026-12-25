@@ -223,7 +223,13 @@ internal static class WinUIResolver
     {
         if (usage.ParseError != null)
         {
-            diagnostics.Add(DiagnosticInfo.At(Diagnostics.InvalidMarkup, filePath, usage.Line, usage.Column, usage.Extension.Name, usage.PropertyName, usage.ParseError));
+            diagnostics.Add(DiagnosticInfo.At(Diagnostics.InvalidMarkup, filePath, usage.Line, usage.Column, Describe(usage), usage.ParseError));
+            return false;
+        }
+
+        if (kind == ExtensionKind.Plural && usage.Values is { HasValue: true })
+        {
+            diagnostics.Add(DiagnosticInfo.At(Diagnostics.InvalidMarkup, filePath, usage.Line, usage.Column, Describe(usage), "a plural has no Value; set sgt:Localizations.Count on the element for the number, or, for a finished plural from C#, " + WrittenText.PluralFromCode));
             return false;
         }
 
@@ -232,7 +238,8 @@ internal static class WinUIResolver
             foreach (var bound in usage.Values.BoundProperties)
             {
                 var equals = bound.IndexOf('=');
-                diagnostics.Add(DiagnosticInfo.At(Diagnostics.BindingInExtension, filePath, usage.Line, usage.Column, bound.Substring(equals + 1), usage.Extension.Name, bound.Substring(0, equals)));
+                var property = bound.Substring(0, equals);
+                diagnostics.Add(DiagnosticInfo.At(Diagnostics.BindingInExtension, filePath, usage.Line, usage.Column, bound.Substring(equals + 1), usage.Extension.Name, property.Length == 0 ? string.Empty : "." + property, DescribeBinding(kind, property)));
             }
 
             CheckConverter(filePath, element, usage, kind, usage.Values, diagnostics);
@@ -275,6 +282,23 @@ internal static class WinUIResolver
 
         diagnostics.Add(DiagnosticInfo.At(Diagnostics.NestedExtension, filePath, usage.Line, usage.Column, usage.Extension.Name, usage.Outer?.Name ?? "?"));
         return false;
+    }
+
+    private static string DescribeBinding(ExtensionKind kind, string property)
+    {
+        var consequence = property.Length == 0 ? "does not work" : "compiles but fails at startup";
+        return property switch
+        {
+            "" or "Text" or "PluralText" => consequence + ": " + WrittenText.DescribeBound(kind == ExtensionKind.Plural, property),
+            "Context" or "Domain" or "NullText" => consequence + ": " + property + " takes a written text and cannot be bound",
+            "Count" => consequence + "; bind sgt:Localizations.Count on the element instead",
+            _ => consequence + "; put bound values on sgt:Localizations.Value or ArgumentN",
+        };
+    }
+
+    private static string Describe(ExtensionUsage usage)
+    {
+        return "{" + usage.Extension.Name + "}" + (usage.PropertyName.Length == 0 ? string.Empty : " on '" + usage.PropertyName + "'");
     }
 
     private static void CheckConverter(string filePath, XamlElementScan element, ExtensionUsage usage, ExtensionKind kind, ExtensionValues values, List<DiagnosticInfo> diagnostics)
@@ -345,7 +369,7 @@ internal static class WinUIResolver
     {
         // The Source of a binding is translated without an element (XamlProvider.ProvideBindingSource), so the element's count, arguments and
         // Value never reach it: a plural shows nothing or its NullText, a numbered hole shows empty, a named hole as written (tester P11).
-        if (usage.Values is not { } values || values.BoundProperties.Any(x => x.StartsWith("Text=", StringComparison.Ordinal)))
+        if (usage.Values is not { } values || values.BoundProperties.Any(x => x.StartsWith("Text=", StringComparison.Ordinal) || x.StartsWith("=", StringComparison.Ordinal)))
         {
             // A binding in the extension is SGT3009 already.
             return;

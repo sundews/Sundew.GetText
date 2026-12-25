@@ -78,6 +78,9 @@ public static class Program
         CheckLocalizationInvalidated();
         CheckNamedMsgIds();
         CheckCatalogProperties();
+        CheckLiveArguments();
+        CheckSetCultureAsync();
+        CheckGeneratedWrappers();
 
         Console.WriteLine(failures == 0 ? "ALL PASSED" : $"{failures} CHECK(S) FAILED");
         return failures == 0 ? 0 : 1;
@@ -134,6 +137,64 @@ public static class Program
         {
             Directory.Delete(folder, true);
         }
+    }
+
+    /// <summary>
+    /// 18. A live text that is an argument of another one is followed: a text of the library, of another manager and of the application.
+    /// </summary>
+    private static void CheckLiveArguments()
+    {
+        var manager = new LocalizationManager(GetCulture("da"));
+        var other = new LocalizationManager(GetCulture("da"));
+        var files = manager.Plural(Texts.Domain, "{0} file", "{0} files", 1);
+        var open = other.Text(Texts.Domain, "Open");
+        var custom = new CustomText(manager) { Text = "a" };
+        var inner = manager.Text(Texts.Domain, $"{files} {open} {custom}");
+        var outer = manager.Text(Texts.Domain, $"[{inner}]");
+        var notified = new List<string>();
+        outer.PropertyChanged += (_, _) => notified.Add(outer.Text);
+        files.Count = 2;
+        custom.Text = "b";
+        manager.Culture = GetCulture("fr");
+        other.Culture = GetCulture("fr");
+        Check("18 a live text follows its live arguments", () => string.Join("|", notified), "[2 filer Åbn a]|[2 filer Åbn b]|[2 fichiers Åbn b]|[2 fichiers Ouvrir b]");
+    }
+
+    /// <summary>
+    /// 19. SetCultureAsync waits for the asynchronous subscribers, gives them the token and passes on what they throw.
+    /// </summary>
+    private static void CheckSetCultureAsync()
+    {
+        var manager = new LocalizationManager(GetCulture("da"));
+        var owner = new Owner();
+        using var gate = new ManualResetEventSlim();
+        using var cancellation = new CancellationTokenSource();
+        var order = new List<string>();
+        manager.LocalizationInvalidated.Subscribe(
+            async (_, _, token) =>
+            {
+                order.Add("Invalidated " + (token == cancellation.Token));
+                await Task.Run(() => gate.Wait(Timeout), CancellationToken.None);
+                order.Add("Invalidated done");
+            },
+            owner);
+        manager.LanguageChanged.Subscribe(
+            async (changed, _, _) =>
+            {
+                order.Add("LanguageChanged " + changed.Culture.Name);
+                await Task.Yield();
+                throw new InvalidOperationException("late");
+            },
+            owner);
+        manager.PropertyChanged += (_, _) => order.Add("PropertyChanged");
+
+        var task = manager.SetCultureAsync(GetCulture("fr"), cancellation.Token);
+        Check("19 the subscribers have started and are waited for", () => string.Join("|", order) + " " + task.IsCompleted, "Invalidated True|LanguageChanged fr|PropertyChanged False");
+        gate.Set();
+        var thrown = Task.WhenAny(task).Wait(Timeout) ? task.Exception?.InnerException?.Message : "timeout";
+        Check("19 the task fails with the exception after an await", () => thrown, "late");
+        Check("19 the slow subscriber was done before", () => order[^1], "Invalidated done");
+        GC.KeepAlive(owner);
     }
 
     private static string GetNames(IReadOnlyList<CultureInfo> cultures)
@@ -455,6 +516,30 @@ public static class Program
         Check("15 a live named text follows a switch", () => copied.Text, "2 of 7 files copied");
     }
 
+    /// <summary>
+    /// 20. The wrapper methods that SundewGetTextAlias generates beside L, LC, LN and LNC look up in the app's domain and are live.
+    /// </summary>
+    private static void CheckGeneratedWrappers()
+    {
+        var manager = new LocalizationManager(GetCulture("da"));
+        using (manager.Use())
+        {
+            var user = "Bo";
+            var total = 2;
+            var open = Tr("Open");
+            var files = TrN($"{total} file", $"{total} files", total);
+            Check("20 a generated wrapper translates in the app's domain", () => open.Text, "Åbn");
+            Check("20 a generated wrapper takes an interpolated text", () => Tr($"Signed in as {user}").Text, "Logget ind som Bo");
+            Check("20 a generated wrapper translates a text of the library in the library's domain", () => Tr(FileDialog.OpenCaption).Text, "Åbn fil");
+            Check("20 a generated wrapper takes a context", () => TrC("Menu", "Open").Text, "Åbn (menu)");
+            Check("20 a generated wrapper takes a plural in a context", () => TrNC("Disk", "{0} file", "{0} files", 1).Text, "1 fil på disken");
+            files.Count = 1;
+            Check("20 the hole written like the count of a generated wrapper follows Count", () => files.Text, "1 fil");
+            manager.Culture = GetCulture("fr");
+            Check("20 the text of a generated wrapper follows a language change", () => open.Text, "Ouvrir");
+        }
+    }
+
     private static Catalog LoadKoi8Catalog()
     {
         using var stream = typeof(Program).Assembly.GetManifestResourceStream(Koi8Resource)!;
@@ -543,6 +628,39 @@ public static class Program
     private sealed class Owner : INotificationOwner
     {
         public Subscriptions TargetSubscriptions { get; } = new();
+    }
+
+    /// <summary>
+    /// A live text of the application's own.
+    /// </summary>
+    private sealed class CustomText : ILocalized
+    {
+        private string text = string.Empty;
+
+        public CustomText(LocalizationManager manager)
+        {
+            this.Manager = manager;
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        public LocalizationManager Manager { get; }
+
+        public string Text
+        {
+            get
+            {
+                return this.text;
+            }
+
+            set
+            {
+                this.text = value;
+                this.PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(this.Text)));
+            }
+        }
+
+        public IDisposable Subscribe(IObserver<string> observer) => throw new NotSupportedException();
     }
 
     /// <summary>

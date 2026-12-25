@@ -155,7 +155,7 @@ public class CompileCommandTest
 
         using var gettext = new FakeGettext(FakeGettext.Compile(0, Mo, string.Empty));
 
-        var result = await SgxRun.WithFakeAsync(folder.Path, gettext, "compile", "--no-evaluate", "--gettext", gettext.Folder, "-o", "out", "App/App.csproj", "Lib/Lib.csproj");
+        var result = await SgxRun.WithFakeAsync(folder.Path, gettext, "compile", "--no-msbuild", "--gettext", gettext.Folder, "-o", "out", "App/App.csproj", "Lib/Lib.csproj");
 
         result.ExitCode.Should().Be(ExitCodes.Success, result.All);
         Directory.GetFiles(folder.GetPath("out"), "*", SearchOption.AllDirectories).Should().BeEquivalentTo(

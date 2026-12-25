@@ -21,9 +21,9 @@ using Sundew.GetText.Generator.Analysis;
 using Sundew.GetText.Internal;
 
 /// <summary>
-/// Checks the calls of the localization shorthand: texts must be extractable, plurals must fit their arguments, holes should
+/// Checks the calls of the localization shorthand, and of the user's own wrapper methods that are declared as aliases: texts must be extractable, plurals must fit their arguments, holes should
 /// have names, live translations must not be static, another assembly's Texts must not be imported with using static, and the count text
-/// of a plural must be the one the compiler fills in.
+/// of a plural must be the one the compiler fills in, and a wrapper of another project must not be called for a text of this one.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class LocalizationAnalyzer : DiagnosticAnalyzer
@@ -43,7 +43,8 @@ public sealed class LocalizationAnalyzer : DiagnosticAnalyzer
         Diagnostics.UnnamedHole,
         Diagnostics.HoleNameTaken,
         Diagnostics.ConstantInterpolation,
-        Diagnostics.WrittenCountText);
+        Diagnostics.WrittenCountText,
+        Diagnostics.WrapperOfAnotherProject);
 
     /// <inheritdoc/>
     public override void Initialize(AnalysisContext context)
@@ -58,24 +59,34 @@ public sealed class LocalizationAnalyzer : DiagnosticAnalyzer
                 return;
             }
 
-            compilationContext.RegisterOperationAction(x => AnalyzeInvocation(x, methods), OperationKind.Invocation);
-            compilationContext.RegisterOperationAction(x => AnalyzeMethodReference(x, methods), OperationKind.MethodReference);
+            var aliases = AliasMethods.TryCreate(methods, compilationContext.Options.AnalyzerConfigOptionsProvider.GlobalOptions);
+            compilationContext.RegisterOperationAction(x => AnalyzeInvocation(x, methods, aliases), OperationKind.Invocation);
+            compilationContext.RegisterOperationAction(x => AnalyzeMethodReference(x, methods, aliases), OperationKind.MethodReference);
             compilationContext.RegisterSymbolAction(x => AnalyzeStatic(x, methods), SymbolKind.Field, SymbolKind.Property);
             compilationContext.RegisterSyntaxNodeAction(x => AnalyzeUsing(x, methods), SyntaxKind.UsingDirective);
         });
     }
 
-    private static void AnalyzeInvocation(OperationAnalysisContext context, LocalizationMethods methods)
+    private static void AnalyzeInvocation(OperationAnalysisContext context, LocalizationMethods methods, AliasMethods? aliases)
     {
         var invocation = (IInvocationOperation)context.Operation;
         var method = invocation.TargetMethod;
-        if (!methods.MayTakeCountText(method))
+        if (aliases?.FindOfOtherProject(method) is { } other && !IsTranslated(invocation, other.Alias, methods))
+        {
+            // The text is looked up in the wrong catalog whatever else is wrong with the call.
+            var remedy = aliases.IsOwnAlias(context.ContainingSymbol) ? "call '" + other.Kind + "' in this wrapper" : OtherProjectRemedy.Describe(invocation, other, methods);
+            context.ReportDiagnostic(Diagnostic.Create(Diagnostics.WrapperOfAnotherProject, invocation.Syntax.GetLocation(), method.Name, method.ContainingAssembly.Name, other.Domain, remedy));
+            return;
+        }
+
+        var alias = aliases?.Find(method);
+        if (alias is null && !methods.MayTakeCountText(method))
         {
             return;
         }
 
-        ReportWrittenCountTexts(context, invocation);
-        if (!methods.IsLocalizationMethod(method))
+        ReportWrittenCountTexts(context, invocation, alias);
+        if (alias is null && !methods.IsLocalizationMethod(method))
         {
             return;
         }
@@ -93,7 +104,8 @@ public sealed class LocalizationAnalyzer : DiagnosticAnalyzer
                 continue;
             }
 
-            switch (parameter.Name)
+            var role = GetRole(parameter, alias);
+            switch (role)
             {
                 case LocalizationMethods.CountParameter:
                     count = argument;
@@ -113,19 +125,36 @@ public sealed class LocalizationAnalyzer : DiagnosticAnalyzer
                     continue;
             }
 
-            if (!IsExtractable(argument, parameter.Type, methods))
+            if (alias is null ? !IsExtractable(argument, parameter.Type, methods) : !IsExtractableInAlias(argument, parameter.Type, role, methods))
             {
+                if (aliases != null && IsPassedOn(invocation, alias, aliases))
+                {
+                    continue;
+                }
+
                 context.ReportDiagnostic(Diagnostic.Create(Diagnostics.NonConstantText, argument.Syntax.GetLocation(), parameter.Name, method.Name));
             }
-            else if (isShorthand && parameter.Name != LocalizationMethods.ContextParameter && GetConstantInterpolation(argument) is { } constant)
+            else if (isShorthand && role != LocalizationMethods.ContextParameter && GetConstantInterpolation(argument) is { } constant)
             {
                 context.ReportDiagnostic(Diagnostic.Create(Diagnostics.ConstantInterpolation, argument.Syntax.GetLocation(), parameter.Name, method.Name, constant));
             }
         }
 
-        if (pluralText is not null && count is not null)
+        if (pluralText is not null)
         {
-            AnalyzePlural(context, text, pluralText, count, countExpression);
+            if (alias?.FormatsPlural ?? count is not null)
+            {
+                // SGT0003 is an error, so it is asked last whether the text can be right as it is.
+                AnalyzePlural(
+                    context,
+                    text,
+                    pluralText,
+                    count,
+                    GetCountText(count, countExpression, alias, out var countTextKnown),
+                    countTextKnown,
+                    methods,
+                    () => FormattedAgain.IsFormattedAgain(invocation) || (alias is not null && aliases!.MayFormatItself(method)));
+            }
         }
         else if (text is not null && HandlerParts.TryRead(text.Value) is { } parts)
         {
@@ -135,18 +164,28 @@ public sealed class LocalizationAnalyzer : DiagnosticAnalyzer
         }
     }
 
+    // A text that is translated already, such as in Show(L("Save")), is looked up nowhere again. A live text in a hole of an interpolated text
+    // is only an argument.
+    private static bool IsTranslated(IInvocationOperation invocation, AliasMethod alias, LocalizationMethods methods)
+    {
+        return invocation.Arguments.Any(x => x.Parameter is { } parameter
+            && alias.GetRole(parameter.Ordinal) is LocalizationMethods.TextParameter or LocalizationMethods.PluralTextParameter
+            && !IsInterpolated(x.Value.Syntax)
+            && x.Value.DescendantsAndSelf().Any(y => y.Type is { } type && (methods.IsLiveTranslation(type) || SymbolEqualityComparer.Default.Equals(type, methods.LocalizableText))));
+    }
+
     // The count text is filled in by the compiler, so writing it in the call is wrong use. The runtime cannot tell a
     // written text from the compiler's, so SGT0011 is an error. A method of your own may pass on its own [CallerArgumentExpression]
     // parameter, which its callers' compiler fills in, but only when that text names the holes of this call: the texts and the count are
     // its own parameters passed on too, the compiler fills the parameter in with the text of that count, and nothing assigns it.
-    private static void ReportWrittenCountTexts(OperationAnalysisContext context, IInvocationOperation invocation)
+    private static void ReportWrittenCountTexts(OperationAnalysisContext context, IInvocationOperation invocation, AliasMethod? alias)
     {
         foreach (var argument in invocation.Arguments)
         {
             if (argument.ArgumentKind != ArgumentKind.Explicit
                 || argument.Parameter is not { } parameter
-                || !LocalizationMethods.IsCallerArgumentExpression(parameter)
-                || GetForwardingProblem(invocation, parameter, argument.Value) is not { } problem)
+                || !(alias is null ? LocalizationMethods.IsCallerArgumentExpression(parameter) : alias.GetRole(parameter.Ordinal) == LocalizationMethods.CountExpressionParameter)
+                || GetForwardingProblem(invocation, parameter, argument.Value, alias) is not { } problem)
             {
                 continue;
             }
@@ -157,7 +196,7 @@ public sealed class LocalizationAnalyzer : DiagnosticAnalyzer
 
     // Null when the argument passes on a [CallerArgumentExpression] parameter that holds the count text of this call's holes; otherwise the
     // remedy, and why the parameter passed on does not hold it.
-    private static string? GetForwardingProblem(IInvocationOperation invocation, IParameterSymbol parameter, IOperation value)
+    private static string? GetForwardingProblem(IInvocationOperation invocation, IParameterSymbol parameter, IOperation value, AliasMethod? alias)
     {
         const string Remove = "remove the argument";
         if (SkipConversions(value, false) is not IParameterReferenceOperation { Parameter: var forwarded })
@@ -171,14 +210,14 @@ public sealed class LocalizationAnalyzer : DiagnosticAnalyzer
             return reason is null ? Remove : Remove + ": the parameter '" + forwarded.Name + "' passed on " + reason;
         }
 
-        var problem = GetCountProblem(invocation, parameter, source) ?? GetTextProblem(invocation, source) ?? GetAssignment(invocation, forwarded);
+        var problem = GetCountProblem(invocation, parameter, source) ?? GetTextProblem(invocation, source, alias) ?? GetAssignment(invocation, forwarded);
         return problem is null ? null : Remove + ": the parameter '" + forwarded.Name + "' passed on " + problem;
     }
 
     // The count passed in this call must be the parameter whose text the compiler fills the forwarded parameter in with.
     private static string? GetCountProblem(IInvocationOperation invocation, IParameterSymbol parameter, IParameterSymbol source)
     {
-        var countName = GetCallerArgumentExpressionName(parameter);
+        var countName = LocalizationMethods.GetCallerArgumentExpressionName(parameter);
         var count = invocation.Arguments.FirstOrDefault(x => x.Parameter?.Name == countName);
         if (count is not null && SkipConversions(count.Value, true) is IParameterReferenceOperation reference && SymbolEqualityComparer.Default.Equals(reference.Parameter, source))
         {
@@ -190,11 +229,11 @@ public sealed class LocalizationAnalyzer : DiagnosticAnalyzer
 
     // The texts must come from the same caller as the count text: a text written here, or passed on from another method, has holes the
     // caller's count text cannot name, so setting Count would change only the form.
-    private static string? GetTextProblem(IInvocationOperation invocation, IParameterSymbol source)
+    private static string? GetTextProblem(IInvocationOperation invocation, IParameterSymbol source, AliasMethod? alias)
     {
         foreach (var argument in invocation.Arguments)
         {
-            if (argument.Parameter?.Name is not (LocalizationMethods.TextParameter or LocalizationMethods.PluralTextParameter))
+            if (argument.Parameter is null || GetRole(argument.Parameter, alias) is not (LocalizationMethods.TextParameter or LocalizationMethods.PluralTextParameter))
             {
                 continue;
             }
@@ -337,12 +376,6 @@ public sealed class LocalizationAnalyzer : DiagnosticAnalyzer
         return method.Parameters[named.Ordinal];
     }
 
-    private static string? GetCallerArgumentExpressionName(IParameterSymbol parameter)
-    {
-        var attribute = parameter.GetAttributes().FirstOrDefault(LocalizationMethods.IsCallerArgumentExpression);
-        return attribute is { ConstructorArguments.Length: 1 } ? attribute.ConstructorArguments[0].Value as string : null;
-    }
-
     // The value under implicit and identity conversions, such as the ! of a nullable text and (string?)text; with any conversion, the value
     // under a cast of the count, such as (long)count.
     private static IOperation SkipConversions(IOperation value, bool anyConversion)
@@ -353,6 +386,52 @@ public sealed class LocalizationAnalyzer : DiagnosticAnalyzer
         }
 
         return value;
+    }
+
+    // The role of a parameter: its name in the shorthand, and in an alias what its body passes it as.
+    private static string? GetRole(IParameterSymbol parameter, AliasMethod? alias)
+    {
+        return alias is null ? parameter.Name : alias.GetRole(parameter.Ordinal);
+    }
+
+    // Inside an alias, its own context, text and plural text passed on as what they are to the caller: the texts are written at its calls, which
+    // are checked instead. Not when another part of the call is not the caller's, or the wrapper changes the text: then the call looks up what is
+    // extracted from no call.
+    private static bool IsPassedOn(IInvocationOperation invocation, AliasMethod? alias, AliasMethods aliases)
+    {
+        foreach (var argument in invocation.Arguments)
+        {
+            var role = argument.Parameter is null ? null : GetRole(argument.Parameter, alias);
+            if (role is not (LocalizationMethods.ContextParameter or LocalizationMethods.TextParameter or LocalizationMethods.PluralTextParameter)
+                || IsNullContext(argument, role))
+            {
+                continue;
+            }
+
+            if (SkipConversions(argument.Value, false) is not IParameterReferenceOperation { Parameter: var parameter }
+                || aliases.GetRole(parameter) != role
+                || GetAssignment(invocation, parameter) is not null)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    // The parameters of an alias may have other types than those of the shorthand, and a context that is null is none. The default of a
+    // parameter is the wrapper's own, not a text of the call.
+    private static bool IsExtractableInAlias(IArgumentOperation argument, ITypeSymbol parameterType, string? role, LocalizationMethods methods)
+    {
+        return argument.ArgumentKind == ArgumentKind.DefaultValue
+            || IsNullContext(argument, role)
+            || IsExtractable(argument, parameterType, methods)
+            || GetConstantText(argument) is not null;
+    }
+
+    private static bool IsNullContext(IArgumentOperation argument, string? role)
+    {
+        return role == LocalizationMethods.ContextParameter && SkipConversions(argument.Value, false).ConstantValue is { HasValue: true, Value: null };
     }
 
     private static bool IsExtractable(IArgumentOperation argument, ITypeSymbol parameterType, LocalizationMethods methods)
@@ -392,22 +471,28 @@ public sealed class LocalizationAnalyzer : DiagnosticAnalyzer
     private static string? GetConstantInterpolation(IArgumentOperation argument)
     {
         var constant = GetConstantText(argument);
-        return constant is not null && argument.Value.Syntax.DescendantNodesAndSelf().OfType<InterpolatedStringExpressionSyntax>().Any() ? constant : null;
+        return constant is not null && IsInterpolated(argument.Value.Syntax) ? constant : null;
     }
 
     // The count rule and the named msgids: the holes are read from the IOperation tree as the texts the compiler passes to LocalizeFormat
     // (the literals, the [CallerArgumentExpression] texts, the alignments and the formats), and MsgIdShape, which the runtime uses, turns
     // them into the argument list. So whatever SGT0004 and SGT0005 accept, LocalizedPlural finds, and the names reported by SGT0008 and
     // SGT0009 are the runtime's.
-    private static void AnalyzePlural(OperationAnalysisContext context, IArgumentOperation? text, IArgumentOperation pluralText, IArgumentOperation count, IArgumentOperation? countExpression)
+    private static void AnalyzePlural(OperationAnalysisContext context, IArgumentOperation? text, IArgumentOperation pluralText, IArgumentOperation? count, string? countText, bool countTextKnown, LocalizationMethods methods, Func<bool> isFormattedOtherwise)
     {
         var pluralParts = HandlerParts.TryRead(pluralText.Value);
         var shape = pluralParts is null ? null : MsgIdShape.Create(pluralParts.Parts);
+        if (pluralParts is null && GetConstantText(pluralText) is null && SymbolEqualityComparer.Default.Equals(pluralText.Parameter!.Type, methods.LocalizeFormat))
+        {
+            // The holes of a plural made elsewhere, such as in a variable, are not known, and the singular may use any of them.
+            return;
+        }
+
         if (pluralParts is null || shape is null || shape.ArgumentCount == 0)
         {
             // A constant plural is formatted with the count alone, as a numbered format.
-            ReportCountFormat(context, text);
-            ReportCountFormat(context, pluralText);
+            ReportCountFormat(context, text, isFormattedOtherwise);
+            ReportCountFormat(context, pluralText, isFormattedOtherwise);
             return;
         }
 
@@ -423,23 +508,33 @@ public sealed class LocalizationAnalyzer : DiagnosticAnalyzer
             shape = MsgIdShape.CreatePlural(pluralParts.Parts, singular);
             if (NamedHoles.TryConvert(singular, shape.Names, null, shape.IsNumbered) is null)
             {
-                context.ReportDiagnostic(Diagnostic.Create(
-                    Diagnostics.PluralPlaceholders,
-                    text.Syntax.GetLocation(),
-                    text.Parameter!.Name,
+                ReportPlaceholders(
+                    context,
+                    text,
                     singular,
-                    shape.ArgumentCount.ToString(CultureInfo.InvariantCulture),
-                    "it has malformed braces or a hole that is not one of the plural's arguments (" + string.Join(", ", shape.Names) + ")"));
+                    shape.ArgumentCount,
+                    "it has malformed braces or a hole that is not one of the plural's arguments (" + string.Join(", ", shape.Names) + ")",
+                    isFormattedOtherwise);
             }
         }
 
-        var countText = GetCountText(countExpression, out var countTextKnown);
-        var countArguments = countTextKnown ? shape.FindCountArguments(countText) : 0;
+        if (count is not null && countTextKnown)
+        {
+            ReportCount(context, shape, count, countText, pluralParts, singularParts);
+        }
+
+        ReportFallbacks(context, shape, pluralParts, singularParts);
+        ReportSharedNames(context, shape, pluralParts, singularParts);
+    }
+
+    private static void ReportCount(OperationAnalysisContext context, MsgIdShape shape, IArgumentOperation count, string? countText, HandlerParts pluralParts, HandlerParts? singularParts)
+    {
+        var countArguments = shape.FindCountArguments(countText);
         if (countArguments != 0)
         {
             ReportCountOfAnotherValue(context, shape, count, countText!, countArguments, pluralParts, singularParts);
         }
-        else if (countTextKnown && shape.HoleArguments.Any(x => shape.Expressions[x] is not null))
+        else if (shape.HoleArguments.Any(x => shape.Expressions[x] is not null))
         {
             var later = Enumerable.Range(MsgIdShape.MaximumCountArguments, Math.Max(0, shape.ArgumentCount - MsgIdShape.MaximumCountArguments))
                 .Where(x => ExpressionText.Matches(shape.Expressions[x], countText))
@@ -451,9 +546,6 @@ public sealed class LocalizationAnalyzer : DiagnosticAnalyzer
                     + " arguments follow Count, so setting Count changes the form but not the number shown; write the count's hole among the first " + MsgIdShape.MaximumCountArguments.ToString(CultureInfo.InvariantCulture) + " distinct values";
             context.ReportDiagnostic(Diagnostic.Create(Diagnostics.CountNotAnArgument, count.Syntax.GetLocation(), countText, detail));
         }
-
-        ReportFallbacks(context, shape, pluralParts, singularParts);
-        ReportSharedNames(context, shape, pluralParts, singularParts);
     }
 
     // The count matches a hole by its name, as at run time, but the count's text cannot tell a parameter n from the field
@@ -534,7 +626,7 @@ public sealed class LocalizationAnalyzer : DiagnosticAnalyzer
         return parts is null || hole >= parts.Holes.Count ? null : ValuePath.TryRead(parts.GetValue(hole));
     }
 
-    private static void ReportCountFormat(OperationAnalysisContext context, IArgumentOperation? argument)
+    private static void ReportCountFormat(OperationAnalysisContext context, IArgumentOperation? argument, Func<bool> isFormattedOtherwise)
     {
         var constant = argument is null ? null : GetConstantText(argument);
         if (constant is null)
@@ -554,8 +646,39 @@ public sealed class LocalizationAnalyzer : DiagnosticAnalyzer
 
         if (detail is not null)
         {
-            context.ReportDiagnostic(Diagnostic.Create(Diagnostics.PluralPlaceholders, argument!.Syntax.GetLocation(), argument.Parameter!.Name, constant, "1", detail));
+            ReportPlaceholders(context, argument!, constant, 1, detail, isFormattedOtherwise);
         }
+    }
+
+    private static void ReportPlaceholders(OperationAnalysisContext context, IArgumentOperation argument, string constant, int argumentCount, string detail, Func<bool> isFormattedOtherwise)
+    {
+        // Braces that an interpolated string escapes, as in $"{{x}} files", are meant to be shown, and so they are: SGT0010 tells about the text.
+        if (HasInterpolation(argument.Value) || isFormattedOtherwise())
+        {
+            return;
+        }
+
+        context.ReportDiagnostic(Diagnostic.Create(
+            Diagnostics.PluralPlaceholders,
+            argument.Syntax.GetLocation(),
+            argument.Parameter!.Name,
+            constant,
+            argumentCount.ToString(CultureInfo.InvariantCulture),
+            detail));
+    }
+
+    // Whether a constant text is written with an interpolated string, in the call or where the constant it names is declared.
+    private static bool HasInterpolation(IOperation value)
+    {
+        return IsInterpolated(value.Syntax)
+            || value.DescendantsAndSelf()
+                .Select(x => x is IFieldReferenceOperation field ? field.Field : x is ILocalReferenceOperation local ? local.Local : (ISymbol?)null)
+                .Any(x => x is not null && x.DeclaringSyntaxReferences.Any(y => IsInterpolated(y.GetSyntax())));
+    }
+
+    private static bool IsInterpolated(SyntaxNode syntax)
+    {
+        return syntax.DescendantNodesAndSelf().OfType<InterpolatedStringExpressionSyntax>().Any();
     }
 
     // SGT0005: the singular may use the plural's arguments in any order, but an argument that only the singular has is missing from the
@@ -645,9 +768,17 @@ public sealed class LocalizationAnalyzer : DiagnosticAnalyzer
     }
 
     // The count's text: the constant the compiler filled in. Unknown when the method has no such parameter, and when the call passes one:
-    // a text written in the call is SGT0011, and one passed on from a [CallerArgumentExpression] parameter is known only at run time.
-    private static string? GetCountText(IArgumentOperation? countExpression, out bool known)
+    // a text written in the call is SGT0011, and one passed on from a [CallerArgumentExpression] parameter is known only at run time. An alias
+    // without such a parameter is checked with what the compiler would pass: the source text of the count.
+    private static string? GetCountText(IArgumentOperation? count, IArgumentOperation? countExpression, AliasMethod? alias, out bool known)
     {
+        if (alias is not null && countExpression is null)
+        {
+            var expression = count is { ArgumentKind: ArgumentKind.Explicit } ? (count.Syntax as ArgumentSyntax)?.Expression ?? count.Syntax as ExpressionSyntax : null;
+            known = expression is not null;
+            return expression?.ToString();
+        }
+
         var value = countExpression is { ArgumentKind: ArgumentKind.DefaultValue } ? countExpression.Value.ConstantValue : default;
         known = value.HasValue && value.Value is string;
         return known ? (string)value.Value! : null;
@@ -658,17 +789,21 @@ public sealed class LocalizationAnalyzer : DiagnosticAnalyzer
         return "{" + (shape.Expressions[argument] ?? shape.Names[argument]) + shape.Suffixes[argument] + "}";
     }
 
-    private static void AnalyzeMethodReference(OperationAnalysisContext context, LocalizationMethods methods)
+    private static void AnalyzeMethodReference(OperationAnalysisContext context, LocalizationMethods methods, AliasMethods? aliases)
     {
         var reference = (IMethodReferenceOperation)context.Operation;
         var method = reference.Method;
-        if (methods.IsLocalizationMethod(method))
+        var alias = aliases?.Find(method);
+        if (alias is not null || methods.IsLocalizationMethod(method))
         {
             context.ReportDiagnostic(Diagnostic.Create(Diagnostics.MethodGroup, reference.Syntax.GetLocation(), method.Name));
         }
 
         // A delegate has no [CallerArgumentExpression], so every call through one made from a plural writes the count text, or null.
-        if (methods.MayTakeCountText(method) && method.Parameters.FirstOrDefault(LocalizationMethods.IsCallerArgumentExpression) is { } countText)
+        var countText = alias is not null
+            ? method.Parameters.FirstOrDefault(x => alias.GetRole(x.Ordinal) == LocalizationMethods.CountExpressionParameter)
+            : methods.MayTakeCountText(method) ? method.Parameters.FirstOrDefault(LocalizationMethods.IsCallerArgumentExpression) : null;
+        if (countText is not null)
         {
             context.ReportDiagnostic(Diagnostic.Create(
                 Diagnostics.WrittenCountText,

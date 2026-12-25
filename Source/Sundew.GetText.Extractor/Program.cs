@@ -41,13 +41,13 @@ public static class Program
     internal static async Task<int> RunAsync(IReadOnlyList<string> args, SgxEnvironment environment)
     {
         var parser = new CommandLineParser<int, string>();
-        parser.AddVerb(new ExtractVerb(), verb => RunSafeAsync(() => ExtractCommand.RunAsync(verb, WithInputs(environment, verb.NoEvaluate)), environment));
-        parser.AddVerb(new AddVerb(), verb => RunSafeAsync(() => AddCommand.RunAsync(verb, WithInputs(environment, verb.NoEvaluate)), environment));
-        parser.AddVerb(new UpdateVerb(), verb => RunSafeAsync(() => UpdateCommand.RunAsync(verb, WithInputs(environment, verb.NoEvaluate)), environment));
-        parser.AddVerb(new ExportVerb(), verb => RunSafeAsync(() => ExportCommand.RunAsync(verb, WithInputs(environment, verb.NoEvaluate)), environment));
+        parser.AddVerb(new ExtractVerb(), verb => RunSafeAsync(() => ExtractCommand.RunAsync(verb, WithInputs(environment, verb.NoMsBuild)), environment));
+        parser.AddVerb(new AddVerb(), verb => RunSafeAsync(() => AddCommand.RunAsync(verb, WithInputs(environment, verb.NoMsBuild)), environment));
+        parser.AddVerb(new UpdateVerb(), verb => RunSafeAsync(() => UpdateCommand.RunAsync(verb, WithInputs(environment, verb.NoMsBuild)), environment));
+        parser.AddVerb(new ExportVerb(), verb => RunSafeAsync(() => ExportCommand.RunAsync(verb, WithInputs(environment, verb.NoMsBuild)), environment));
         parser.AddVerb(new ImportVerb(), verb => RunSafeAsync(() => ImportCommand.RunAsync(verb, environment), environment));
-        parser.AddVerb(new StatsVerb(), verb => RunSafeAsync(() => StatsCommand.RunAsync(verb, WithInputs(environment, verb.NoEvaluate)), environment));
-        parser.AddVerb(new CompileVerb(), verb => RunSafeAsync(() => CompileCommand.RunAsync(verb, WithInputs(environment, verb.NoEvaluate)), environment));
+        parser.AddVerb(new StatsVerb(), verb => RunSafeAsync(() => StatsCommand.RunAsync(verb, WithInputs(environment, verb.NoMsBuild)), environment));
+        parser.AddVerb(new CompileVerb(), verb => RunSafeAsync(() => CompileCommand.RunAsync(verb, WithInputs(environment, verb.NoMsBuild)), environment));
         var result = await parser.ParseAsync(RepeatedListOptions.Merge(args)).ConfigureAwait(false);
         if (result.IsSuccess)
         {
@@ -64,10 +64,10 @@ public static class Program
         return ExitCodes.Usage;
     }
 
-    private static SgxEnvironment WithInputs(SgxEnvironment environment, bool noEvaluate)
+    private static SgxEnvironment WithInputs(SgxEnvironment environment, bool noMsBuild)
     {
-        // --no-evaluate: each .csproj is read as XML instead of asking MSBuild for its values.
-        return noEvaluate ? environment.WithoutEvaluation() : environment;
+        // --no-msbuild: each .csproj is read as XML instead of asking MSBuild for its values.
+        return noMsBuild ? environment.WithoutEvaluation() : environment;
     }
 
     private static async ValueTask<R<int, ParserError<string>>> RunSafeAsync(Func<Task<int>> command, SgxEnvironment environment)

@@ -80,10 +80,10 @@ public sealed partial class LocalizedEnum<TEnum> : ILocalized, INotificationOwne
                 }
 
                 this.member = value;
-                this.liveValue.InvalidateContent();
+                this.liveValue.InvalidateContent(false);
             }
 
-            this.liveValue.NotifyInputChanged(MemberChangedEventArgs);
+            this.liveValue.NotifyInputChanged(MemberChangedEventArgs, false);
         }
     }
 
@@ -96,6 +96,12 @@ public sealed partial class LocalizedEnum<TEnum> : ILocalized, INotificationOwne
     /// Gets the subscriptions this translation keeps alive; created on the first subscription, so a translation used once as a string never allocates them.
     /// </summary>
     Subscriptions INotificationOwner.TargetSubscriptions => LiveValue.GetOrCreate(ref this.targetSubscriptions);
+
+    LiveValue ILiveValueOwner.LiveValue => this.liveValue;
+
+    string ILiveValueOwner.Id => this.Member.ToString();
+
+    ReadOnlySpan<object?> ILiveValueOwner.FormatArguments => default;
 
     /// <summary>
     /// Converts the translation to its current <see cref="Text"/>.
@@ -122,7 +128,7 @@ public sealed partial class LocalizedEnum<TEnum> : ILocalized, INotificationOwne
         return this.Text;
     }
 
-    string ILiveValueOwner.Compute(LanguageState state)
+    string ILiveValueOwner.Compute(LanguageState state, object?[]? shownArguments)
     {
         return this.Manager.GetEnumString(state, this.member, this.Context);
     }

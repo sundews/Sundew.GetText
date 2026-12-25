@@ -28,7 +28,7 @@ internal static class Diagnostics
         Category,
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true,
-        description: "The texts passed to L, LC, LN, LNC and Localizable are the msgids an extractor writes to the catalog template, so they must be visible in the source. An interpolated string added to a string ($\"...\" + x, x + $\"...\") or chosen by a conditional (c ? $\"...\" : $\"...\") is a string built at run time, not an interpolated text with named holes.");
+        description: "The texts passed to L, LC, LN, LNC and Localizable are the msgids an extractor writes to the catalog template, so they must be visible in the source. An interpolated string added to a string ($\"...\" + x, x + $\"...\") or chosen by a conditional (c ? $\"...\" : $\"...\") is a string built at run time, not an interpolated text with named holes. A method of your own that passes its parameters on to one of these is declared in the project with <SundewGetTextAlias Include=\"Tr\" As=\"L\" />: then its calls are checked instead of its body.");
 
     /// <summary>SGT0002: a localization method used as a method group.</summary>
     public static readonly DiagnosticDescriptor MethodGroup = new DiagnosticDescriptor(
@@ -46,9 +46,9 @@ internal static class Diagnostics
         "Plural text does not fit its arguments",
         "'{0}' \"{1}\" is always formatted with {2} argument(s): {3}",
         Category,
-        DiagnosticSeverity.Warning,
+        DiagnosticSeverity.Error,
         isEnabledByDefault: true,
-        description: "Plurals are always formatted: with the arguments of the plural's interpolation holes, or with the count when the plural has none. A constant singular of an interpolated plural may name the plural's arguments, such as {n}, or number them, such as {0}, as the runtime converts it.");
+        description: "Plurals are always formatted: with the arguments of the plural's interpolation holes, or with the count when the plural has none. A constant singular of an interpolated plural may name the plural's arguments, such as {n}, or number them, such as {0}, as the runtime converts it. A text that cannot be formatted is shown as written, so users see its placeholders. Not reported when the text may be right as it is: when its braces come from an interpolated string (SGT0010), when the values of the plural are not known, and when the result, or a wrapper method declared as an alias, may format the text with values of its own.");
 
     /// <summary>SGT0004: no hole of the plural is written like the count.</summary>
     public static readonly DiagnosticDescriptor CountNotAnArgument = new DiagnosticDescriptor(
@@ -133,6 +133,16 @@ internal static class Diagnostics
         isEnabledByDefault: true,
         description: "The countExpression parameter of LN, LNC, Plural and ParticularPlural is [CallerArgumentExpression(\"count\")]: the compiler passes the source text of the count argument, and the holes written like it are the ones LocalizedPlural.Count replaces. A text written in the call, null included, names other holes or none, and the runtime cannot tell it from the compiler's, so it is an error, and so is a delegate made from these methods, since every call through it writes the text. A method of your own that takes the texts and the count as parameters may take a [CallerArgumentExpression] parameter for the count and pass all three on unchanged: the compiler fills that parameter in with the count text of the method's caller, whose texts are the ones passed on. Passing it on is reported when the texts are written in the call (their holes are not the caller's), when it is not filled in with the text of the count passed on, when the compiler does not fill it in (a lambda's parameter, an attribute only on the implementing part of a partial method, a name that is not another parameter) and when the method assigns it.");
 
+    /// <summary>SGT0012: a call of an alias binds to the wrapper method of another project, which looks the text up in that project's domain.</summary>
+    public static readonly DiagnosticDescriptor WrapperOfAnotherProject = new DiagnosticDescriptor(
+        "SGT0012",
+        "Wrapper method of another project",
+        "'{0}' is a method of '{1}' and looks its texts up in that project's catalog '{2}', while sgx puts the texts of this call into the catalog of this project; {3}",
+        Category,
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true,
+        description: "A wrapper such as static LocalizedText Tr(string text) => L(text) uses the domain of the project it is compiled in. sgx puts the texts of its calls into the catalog of the project that calls it, so with a wrapper of a shared library they are never translated. With Generate=\"true\" on the SundewGetTextAlias item, each project gets a wrapper of its own in its generated Texts class, with the overloads of the shorthand; a call with other arguments needs a wrapper that the project writes itself. Reported only for a static method that is declared as an alias in this project, takes nothing but its texts and values that cannot name a domain, and belongs to an assembly with a domain of its own that this project does not register catalogs for. When the application registers its catalogs for that domain in another way, or the text is one of that project's, switch the warning off, with NoWarn or #pragma warning disable SGT0012.");
+
     /// <summary>SGT1001: the project declares a non-partial Texts.</summary>
     public static readonly DiagnosticDescriptor TextsNotPartial = new DiagnosticDescriptor(
         "SGT1001",
@@ -170,6 +180,16 @@ internal static class Diagnostics
         DiagnosticSeverity.Info,
         isEnabledByDefault: true,
         description: "The module initializer of an assembly that uses Sundew.GetText runs the module initializers of the referenced assemblies that register catalogs, so that a lookup in their domains is translated before their own code runs. It names each such assembly by a public, non-generic type that is not obsolete or experimental and whose name no other assembly uses. A referenced assembly with no such type, or one referenced only through an extern alias, is left to register its catalogs when its own code first runs.");
+
+    /// <summary>SGT1005: a SundewGetTextAlias with Generate gives no method.</summary>
+    public static readonly DiagnosticDescriptor AliasNotGenerated = new DiagnosticDescriptor(
+        "SGT1005",
+        "Wrapper method is not generated",
+        "No method is generated for a SundewGetTextAlias item: {0}",
+        Category,
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true,
+        description: "<SundewGetTextAlias Include=\"Tr\" As=\"L\" Generate=\"true\" /> generates the method Tr with the overloads of L into the project's Texts class. That needs a generated Texts class, L, LC, LN or LNC on one side of the item, and on the other a method name that Texts does not have yet: a method that the project writes in its own part of Texts may have the name when its parameters differ. The names _ and nameof are refused while the global using of Texts is on, because every discard or nameof of the project would then be the method.");
 
     /// <summary>SGT1101: a localized enum is nested in a generic type.</summary>
     public static readonly DiagnosticDescriptor EnumInGenericType = new DiagnosticDescriptor(
@@ -247,10 +267,12 @@ internal static class Diagnostics
         HoleNameTaken,
         ConstantInterpolation,
         WrittenCountText,
+        WrapperOfAnotherProject,
         TextsNotPartial,
         InvalidDomain,
         RequiresCSharp10,
         ReferencedCatalogsWithoutType,
+        AliasNotGenerated,
         EnumInGenericType,
         LocalizedWithoutLocalizedEnum,
         ConflictingTexts,

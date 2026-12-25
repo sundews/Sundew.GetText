@@ -15,7 +15,7 @@ using System.Runtime.ExceptionServices;
 /// <summary>
 /// Collects the exceptions thrown by listeners while a localization change is delivered, so that one failing listener does not stop the others.
 /// </summary>
-internal sealed class ErrorCollector
+internal class ErrorCollector
 {
     private readonly object gate = new object();
     private List<Exception>? errors;

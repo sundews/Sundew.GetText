@@ -37,7 +37,7 @@ public class EndToEndTest
             """);
         WriteCode(folder, "Texts.L(\"Save the document\"), Texts.L(\"Delete\"), Texts.L($\"Hello {name}\")");
         folder.Write("App/Views/Main.xaml", """
-            <UserControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:sgt="https://github.com/sundews/Sundew.GetText">
+            <UserControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:sgt="http://sundew.dev/gettext">
               <TextBlock Text="{sgt:Localize 'Export to {Format}', {Binding Format}}" />
             </UserControl>
             """);

@@ -71,7 +71,12 @@ internal static class ReferencedCatalogReader
         return new EquatableArray<ReferencedCatalog>(found.OrderBy(x => x.AssemblyName, StringComparer.Ordinal).ToImmutableArray());
     }
 
-    private static string? GetMarkedDomain(IAssemblySymbol assembly)
+    /// <summary>
+    /// Gets the domain whose catalogs an assembly registers.
+    /// </summary>
+    /// <param name="assembly">The assembly.</param>
+    /// <returns>The domain, or <see langword="null"/> when the assembly has no generated Texts.</returns>
+    public static string? GetMarkedDomain(IAssemblySymbol assembly)
     {
         foreach (var attribute in assembly.GetAttributes())
         {

@@ -26,7 +26,7 @@ internal sealed class XamlArgumentLayout
     /// </summary>
     /// <param name="arguments">The source of each argument, by argument index.</param>
     /// <param name="value">The source of Value, or <see langword="null"/>.</param>
-    /// <param name="count">The source of the count of a plural (a bound or constant Count, or the only argument of a plural without one), or <see langword="null"/>.</param>
+    /// <param name="count">The source of the count of a plural (a bound or constant Count), or <see langword="null"/>.</param>
     public XamlArgumentLayout(XamlValueSource[] arguments, XamlValueSource? value, XamlValueSource? count)
     {
         this.arguments = arguments;
@@ -49,7 +49,7 @@ internal sealed class XamlArgumentLayout
 
         foreach (var argument in this.arguments)
         {
-            if (!ReferenceEquals(argument, this.count) && argument.MayBeLive)
+            if (argument.MayBeLive)
             {
                 return true;
             }

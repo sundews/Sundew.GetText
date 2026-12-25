@@ -85,7 +85,7 @@ public sealed partial class LocalizedPlural : ILocalized, INotificationOwner, IL
 
     /// <summary>
     /// Occurs when <see cref="Text"/> or <see cref="Count"/> changes; <see cref="Text"/> changes on every culture change of its manager and
-    /// when the catalogs of a domain it uses change.
+    /// when the catalogs of a domain it uses change, and when an argument that is a live translation itself changes.
     /// </summary>
     /// <remarks>The translation subscribes to its manager while this event or an observer has a listener.</remarks>
     public event PropertyChangedEventHandler? PropertyChanged
@@ -165,6 +165,7 @@ public sealed partial class LocalizedPlural : ILocalized, INotificationOwner, IL
 
         set
         {
+            var isLiveTextReplaced = false;
             lock (this.liveValue.SyncRoot)
             {
                 if (this.count == value)
@@ -179,6 +180,7 @@ public sealed partial class LocalizedPlural : ILocalized, INotificationOwner, IL
                     {
                         if ((this.countHoles & (1UL << i)) != 0)
                         {
+                            isLiveTextReplaced |= LiveArgument.IsLive(arguments[i]);
                             arguments[i] = ConvertCount(value, this.countHoleTypes[i]);
                         }
                     }
@@ -190,10 +192,10 @@ public sealed partial class LocalizedPlural : ILocalized, INotificationOwner, IL
                 }
 
                 this.count = value;
-                this.liveValue.InvalidateContent();
+                this.liveValue.InvalidateContent(isLiveTextReplaced);
             }
 
-            this.liveValue.NotifyInputChanged(CountChangedEventArgs);
+            this.liveValue.NotifyInputChanged(CountChangedEventArgs, isLiveTextReplaced);
         }
     }
 
@@ -206,6 +208,10 @@ public sealed partial class LocalizedPlural : ILocalized, INotificationOwner, IL
     /// Gets the subscriptions this translation keeps alive; created on the first subscription, so a translation used once as a string never allocates them.
     /// </summary>
     Subscriptions INotificationOwner.TargetSubscriptions => LiveValue.GetOrCreate(ref this.targetSubscriptions);
+
+    LiveValue ILiveValueOwner.LiveValue => this.liveValue;
+
+    ReadOnlySpan<object?> ILiveValueOwner.FormatArguments => this.explicitArguments;
 
     /// <summary>
     /// Converts the translation to its current <see cref="Text"/>.
@@ -232,16 +238,15 @@ public sealed partial class LocalizedPlural : ILocalized, INotificationOwner, IL
         return this.Text;
     }
 
-    string ILiveValueOwner.Compute(LanguageState state)
+    string ILiveValueOwner.Compute(LanguageState state, object?[]? shownArguments)
     {
         if (this.shape != null)
         {
-            return this.Manager.TranslatePluralShaped(state, this.Domain, this.Context, this.shape, this.count, this.explicitArguments!);
+            return this.Manager.TranslatePluralShaped(state, this.Domain, this.Context, this.shape, this.count, shownArguments ?? this.explicitArguments!);
         }
 
         var translation = this.Manager.TranslatePlural(state, this.Domain, this.Context, this.Id, this.PluralId, this.count);
-        var arguments = this.explicitArguments ?? new object?[] { this.count };
-        return this.Manager.FormatTranslation(state, translation, this.count == 1 ? this.Id : this.PluralId, arguments);
+        return this.Manager.FormatTranslation(state, translation, this.count == 1 ? this.Id : this.PluralId, new object?[] { this.count });
     }
 
     /// <summary>

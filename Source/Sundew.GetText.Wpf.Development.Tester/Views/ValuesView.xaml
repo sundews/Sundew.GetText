@@ -1,15 +1,15 @@
 ﻿<UserControl x:Class="Sundew.GetText.Wpf.Development.Tester.Views.ValuesView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:sgt="https://github.com/sundews/Sundew.GetText">
+             xmlns:sgt="http://sundew.dev/gettext">
     <StackPanel>
         <!-- P: plurals. -->
         <TextBlock x:Name="Plural" Text="{sgt:Plural '{}{0} file', '{}{0} files', Count={Binding FileCount}}" />
         <TextBlock x:Name="PluralByName" Text="{sgt:Plural '{}{Done} of {Total} file', '{}{Done} of {Total} files', {Binding Done}, {Binding Total}, Count=Total}" />
-        <TextBlock x:Name="PluralOnlyArgument" Text="{sgt:Plural '{}{Count} file', '{}{Count} files', {Binding Count}}" />
+        <TextBlock x:Name="PluralNamedCount" Text="{sgt:Plural '{}{Count} file', '{}{Count} files', Count={Binding Count}}" />
         <TextBlock x:Name="PluralConstant" Text="{sgt:Plural '{}{0} file', '{}{0} files', Count=2}" />
         <TextBlock x:Name="PluralNull" Text="{sgt:Plural '{}{0} file', '{}{0} files', Count={Binding NullableCount}}" />
-        <TextBlock x:Name="PluralNullNamed" Text="{sgt:Plural '{}{NullableCount} file', '{}{NullableCount} files', {Binding NullableCount}}" />
+        <TextBlock x:Name="PluralNullNamed" Text="{sgt:Plural '{}{NullableCount} file', '{}{NullableCount} files', Count={Binding NullableCount}}" />
         <TextBlock x:Name="PluralContext" Text="{sgt:Plural '{}{0} file', '{}{0} files', Count={Binding FileCount}, Context=Disk}" />
         <!-- V: enums. -->
         <TextBlock x:Name="Enum" Text="{sgt:Localize Value={Binding Status}}" />

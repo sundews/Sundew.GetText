@@ -1,26 +1,21 @@
 ﻿// --------------------------------------------------------------------------------------------------------------------
-// <copyright file="AliasKind.cs" company="Sundews">
+// <copyright file="LanguageCommandsView.axaml.cs" company="Sundews">
 // Copyright (c) Sundews. Portions copyright (c) 2012 Vitaly Zilnik (NGettext) and (c) 2020 perpetualKid (GetText.NET).
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 // </copyright>
 // --------------------------------------------------------------------------------------------------------------------
 
-namespace Sundew.GetText.Extractor.Extraction.CSharp;
+namespace Sundew.GetText.Avalonia.Tests.Views;
+
+using global::Avalonia.Controls;
 
 /// <summary>
-/// The shorthand whose arguments an alias takes.
+/// Compiled XAML of the tests.
 /// </summary>
-internal enum AliasKind
+public partial class LanguageCommandsView : UserControl
 {
-    /// <summary>Like <c>L</c>: text.</summary>
-    L,
-
-    /// <summary>Like <c>LC</c>: context, text.</summary>
-    LC,
-
-    /// <summary>Like <c>LN</c>: text, plural, count.</summary>
-    LN,
-
-    /// <summary>Like <c>LNC</c>: context, text, plural, count.</summary>
-    LNC,
+    public LanguageCommandsView()
+    {
+        this.InitializeComponent();
+    }
 }

@@ -9,6 +9,7 @@ namespace Sundew.GetText.Extractor.Extraction;
 
 using System.Collections.Generic;
 using Sundew.GetText.Extractor.Extraction.CSharp;
+using Sundew.GetText.Generator.Analysis;
 
 /// <summary>
 /// The options of an extraction.

@@ -42,7 +42,7 @@ internal sealed class ExtractVerb : IVerb
     public IReadOnlyList<string> Projects => this.projects;
 
     /// <summary>
-    /// Gets the aliases: the user's own wrapper methods as <c>Name=L</c>, <c>LC</c>, <c>LN</c> or <c>LNC</c>.
+    /// Gets the aliases: the user's own wrapper methods as <c>Name=L</c>, <c>LC</c>, <c>LN</c> or <c>LNC</c>, or the other way round.
     /// </summary>
     public IReadOnlyList<string> Aliases => this.aliases;
 
@@ -82,9 +82,9 @@ internal sealed class ExtractVerb : IVerb
     public bool Verbose { get; private set; }
 
     /// <summary>
-    /// Gets a value indicating whether to read each .csproj as XML instead of asking MSBuild for its values.
+    /// Gets a value indicating whether to read only each project file instead of asking MSBuild for the project's name and settings.
     /// </summary>
-    public bool NoEvaluate { get; private set; }
+    public bool NoMsBuild { get; private set; }
 
     /// <inheritdoc/>
     public void Configure(IArgumentsBuilder argumentsBuilder)
@@ -95,9 +95,9 @@ internal sealed class ExtractVerb : IVerb
         argumentsBuilder.AddOptional(null, "creation-date", () => this.CreationDate, x => this.CreationDate = x, "The POT-Creation-Date (yyyy-MM-dd HH:mm+zzzz) to write when entries changed", true);
         argumentsBuilder.AddOptional(null, "report", () => this.Report, x => this.Report = x, "Writes every usage with its key and every diagnostic to a file", true);
         argumentsBuilder.AddOptionalList(null, "project", this.projects, "Extracts only the projects whose names match these globs; takes the values up to the next option, so put the inputs before it");
-        argumentsBuilder.AddOptionalList(null, "alias", this.aliases, "Extracts calls to your own wrapper methods like the shorthand: Name=L, LC, LN or LNC (text; context, text; text, plural, count; context, text, plural, count); as <SundewGetTextAlias Include=\"Name\" As=\"L\" /> in a project, which wins for the same name; a call is extracted into the domain of the project it is in, so declare a wrapper in the project of its texts");
+        argumentsBuilder.AddOptionalList(null, "alias", this.aliases, "Extracts calls to your own wrapper methods like the shorthand: Name=L, LC, LN or LNC (text; context, text; text, plural, count; context, text, plural, count), or the other way round, L=Name; as <SundewGetTextAlias Include=\"Name\" As=\"L\" /> in a project, which wins for the same name; a call is extracted into the domain of the project it is in, so declare a wrapper in the project of its texts");
         argumentsBuilder.AddSwitch(null, "foreign-domains", this.ForeignDomains, x => this.ForeignDomains = x, "Writes the texts of domains no input project owns into the calling project's catalog folder");
-        argumentsBuilder.AddSwitch(null, "no-evaluate", this.NoEvaluate, x => this.NoEvaluate = x, "Reads each .csproj as XML instead of asking MSBuild for its values: faster, but values from Directory.Build.props, imports and properties are not seen");
+        argumentsBuilder.AddSwitch(null, NoMsBuildOption.Name, this.NoMsBuild, x => this.NoMsBuild = x, NoMsBuildOption.HelpText);
         argumentsBuilder.AddSwitch("v", "verbose", this.Verbose, x => this.Verbose = x, "Writes info diagnostics too");
         argumentsBuilder.AddOptionalValues("inputs", this.inputs, "Solutions (.slnx, .sln), projects or folders; the current folder by default", true);
     }

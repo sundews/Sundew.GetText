@@ -15,6 +15,7 @@ using System.Text;
 using Sundew.GetText.Extractor.Extraction.CSharp;
 using Sundew.GetText.Extractor.Extraction.Xaml;
 using Sundew.GetText.Extractor.Inputs;
+using Sundew.GetText.Generator.Analysis;
 
 /// <summary>
 /// Extracts the texts of the projects in scope and groups them by domain.
@@ -60,8 +61,9 @@ internal static class ExtractionRun
 
         foreach (var (project, csharp, xaml, domain) in parsed)
         {
-            var aliases = Aliases.Merge(GetProjectAliases(project, diagnostics), options.Aliases);
-            var texts = ExtractProject(project, csharp, xaml, (x, platform) => owners.Find(project, x, platform), diagnostics, aliases);
+            var projectAliases = GetProjectAliases(project, diagnostics, out var generated);
+            var aliases = Aliases.Merge(projectAliases, options.Aliases);
+            var texts = ExtractProject(project, csharp, xaml, (x, platform) => owners.Find(project, x, platform), diagnostics, aliases, generated);
             foreach (var text in texts)
             {
                 var textDomain = text.Domain ?? domain;
@@ -96,11 +98,12 @@ internal static class ExtractionRun
     /// <param name="findOwner">Finds the project a library's extension comes from, by its XML namespace and the platform of the file.</param>
     /// <param name="diagnostics">The list the diagnostics are added to.</param>
     /// <param name="aliases">The project's aliases: the user's own wrapper methods, by name.</param>
+    /// <param name="generated">The names of the aliases whose method the source generator writes.</param>
     /// <returns>The texts; a text with a <see langword="null"/> domain is in the project's.</returns>
-    public static List<ExtractedText> ExtractProject(ProjectFile project, CSharpProject csharp, IEnumerable<string> xamlFiles, Func<string, XamlPlatformKind, ExtensionOwner> findOwner, List<SgxDiagnostic> diagnostics, IReadOnlyDictionary<string, AliasKind> aliases)
+    public static List<ExtractedText> ExtractProject(ProjectFile project, CSharpProject csharp, IEnumerable<string> xamlFiles, Func<string, XamlPlatformKind, ExtensionOwner> findOwner, List<SgxDiagnostic> diagnostics, IReadOnlyDictionary<string, AliasKind> aliases, IReadOnlySet<string> generated)
     {
         var texts = new List<ExtractedText>();
-        var csharpExtractor = new CSharpExtractor(csharp, texts, diagnostics, aliases);
+        var csharpExtractor = new CSharpExtractor(csharp, texts, diagnostics, aliases, generated);
         var enums = new List<EnumText>();
         foreach (var tree in csharp.Trees)
         {
@@ -124,22 +127,33 @@ internal static class ExtractionRun
     /// </summary>
     /// <param name="project">The project.</param>
     /// <param name="diagnostics">The list the diagnostics are added to.</param>
+    /// <param name="generated">The names of those whose method the source generator writes.</param>
     /// <returns>The aliases.</returns>
-    public static List<KeyValuePair<string, AliasKind>> GetProjectAliases(ProjectFile project, List<SgxDiagnostic> diagnostics)
+    public static List<KeyValuePair<string, AliasKind>> GetProjectAliases(ProjectFile project, List<SgxDiagnostic> diagnostics, out HashSet<string> generated)
     {
         var aliases = new List<KeyValuePair<string, AliasKind>>();
+        generated = new HashSet<string>(StringComparer.Ordinal);
         foreach (var alias in project.Aliases)
         {
-            if (Aliases.TryParse(alias.Name, alias.As, out var kind, out var problem))
+            if (Aliases.TryParse(alias.Include, alias.As, true, out var name, out var kind, out var problem))
             {
-                var first = aliases.FindIndex(x => x.Key == alias.Name);
+                if (Aliases.TryParseGenerate(alias.Generate) is not { } isGenerated)
+                {
+                    diagnostics.Add(SgxDiagnostics.Create(SgxDiagnostics.InvalidAlias, alias.Path, alias.Line, alias.Column, "the alias '" + name + "' has Generate '" + alias.Generate + "': write true or false; no method is generated for it"));
+                }
+                else if (isGenerated)
+                {
+                    generated.Add(name);
+                }
+
+                var first = aliases.FindIndex(x => x.Key == name);
                 if (first < 0)
                 {
-                    aliases.Add(new KeyValuePair<string, AliasKind>(alias.Name, kind));
+                    aliases.Add(new KeyValuePair<string, AliasKind>(name, kind));
                 }
                 else if (aliases[first].Value != kind)
                 {
-                    diagnostics.Add(SgxDiagnostics.Create(SgxDiagnostics.InvalidAlias, alias.Path, alias.Line, alias.Column, "the alias '" + alias.Name + "' is declared again with As '" + kind + "'; the first, As '" + aliases[first].Value + "', is used"));
+                    diagnostics.Add(SgxDiagnostics.Create(SgxDiagnostics.InvalidAlias, alias.Path, alias.Line, alias.Column, "the alias '" + name + "' is declared again, with the shape " + kind + "; the first, with " + aliases[first].Value + ", is used"));
                 }
 
                 continue;

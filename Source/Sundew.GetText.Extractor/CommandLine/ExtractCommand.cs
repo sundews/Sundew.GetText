@@ -16,6 +16,7 @@ using System.Threading.Tasks;
 using Sundew.GetText.Extractor.Extraction;
 using Sundew.GetText.Extractor.Extraction.CSharp;
 using Sundew.GetText.Extractor.Inputs;
+using Sundew.GetText.Generator.Analysis;
 
 /// <summary>
 /// Runs <c>sgx extract</c>.
@@ -127,17 +128,17 @@ internal static class ExtractCommand
 
     private static List<KeyValuePair<string, AliasKind>> ParseAliases(IReadOnlyList<string> values, SgxEnvironment environment)
     {
-        // --alias Tr=L Translate=LC: a usage error when a value cannot be used, as for the other options.
+        // --alias Tr=L LC=Translate: a usage error when a value cannot be used, as for the other options.
         var aliases = new List<KeyValuePair<string, AliasKind>>();
         foreach (var value in values)
         {
             var separator = value.IndexOf('=', StringComparison.Ordinal);
-            var name = separator < 0 ? value.Trim() : value.Substring(0, separator).Trim();
-            var kindText = separator < 0 ? null : value.Substring(separator + 1).Trim();
-            if (!Aliases.TryParse(name, string.IsNullOrEmpty(kindText) ? null : kindText, out var kind, out var problem))
+            var left = separator < 0 ? value.Trim() : value.Substring(0, separator).Trim();
+            var right = separator < 0 ? null : value.Substring(separator + 1).Trim();
+            if (!Aliases.TryParse(left, right, false, out var name, out var kind, out var problem))
             {
                 var isInput = separator < 0 && (value.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase) || value.EndsWith(".sln", StringComparison.OrdinalIgnoreCase) || value.EndsWith(".slnx", StringComparison.OrdinalIgnoreCase) || Directory.Exists(environment.GetFullPath(value)));
-                throw new SgxInputException("--alias " + value + ": " + problem + " (write --alias Name=L, LC, LN or LNC" + (isInput ? "; an input goes before --alias" : string.Empty) + ").");
+                throw new SgxInputException("--alias " + value + ": " + problem + " (write --alias Name=L, LC, LN or LNC, or the other way round" + (isInput ? "; an input goes before --alias" : string.Empty) + ").");
             }
 
             var first = aliases.FindIndex(x => x.Key == name);

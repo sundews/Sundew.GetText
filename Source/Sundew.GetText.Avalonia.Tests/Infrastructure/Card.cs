@@ -7,6 +7,7 @@
 
 namespace Sundew.GetText.Avalonia.Tests.Infrastructure;
 
+using global::Avalonia;
 using global::Avalonia.Controls.Primitives;
 
 /// <summary>
@@ -14,4 +15,17 @@ using global::Avalonia.Controls.Primitives;
 /// </summary>
 public sealed class Card : TemplatedControl
 {
+    /// <summary>
+    /// The number of files.
+    /// </summary>
+    public static readonly StyledProperty<int> FileCountProperty = AvaloniaProperty.Register<Card, int>(nameof(FileCount));
+
+    /// <summary>
+    /// Gets or sets the number of files.
+    /// </summary>
+    public int FileCount
+    {
+        get => this.GetValue(FileCountProperty);
+        set => this.SetValue(FileCountProperty, value);
+    }
 }

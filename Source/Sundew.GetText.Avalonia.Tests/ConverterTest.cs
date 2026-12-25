@@ -111,6 +111,81 @@ public class ConverterTest
         });
     }
 
+    [Test]
+    public Task Converter_When_ItReturnsTheSameErrorForManyValues_Then_ItIsTracedOnce()
+    {
+        return AvaloniaUi.Run(() =>
+        {
+            using var language = new LanguageScope("en");
+            using var trace = new TraceRecorder("AvConverterError");
+            var converter = new DelegateConverter(x => new BindingNotification(new InvalidCastException("AvConverterError " + x), BindingErrorType.Error));
+            var model = new ViewModel();
+            var first = new TextBlock { DataContext = model };
+            var second = new TextBlock { DataContext = model };
+
+            Bind(first, Create("Files: {0}"));
+            Bind(second, Create("Files: {0}"));
+            for (var count = 1; count <= 20; count++)
+            {
+                model.FileCount = count;
+                AvaloniaUi.Pump();
+            }
+
+            LanguageScope.Set("da");
+            AvaloniaUi.Pump();
+
+            first.Text.Should().Be("Files: ");
+            second.Text.Should().Be("Files: ");
+            trace.Messages.Should().Equal("Sundew.GetText: the Converter DelegateConverter of {Localize Text='Files: {0}', Domain=AvConverterErrors, Converter=DelegateConverter} returned the error InvalidCastException: AvConverterError 0; the value shows as nothing. The same kind of error of this converter and text is not traced again.");
+            var other = new TextBlock { DataContext = model };
+            Bind(other, Create("Other files: {0}"));
+            trace.Messages.Should().HaveCount(2);
+            trace.Messages[1].Should().Contain("'Other files: {0}'");
+
+            LocalizeExtension Create(string text)
+            {
+                return new LocalizeExtension(text) { Value = new ReflectionBinding(nameof(ViewModel.FileCount)), Converter = converter, Domain = "AvConverterErrors" };
+            }
+        });
+    }
+
+    [Test]
+    public Task Converter_When_ItReturnsAnErrorWithAValue_Then_TheValueIsShownAndTheErrorIsTraced()
+    {
+        return AvaloniaUi.Run(() =>
+        {
+            using var language = new LanguageScope("en");
+            using var trace = new TraceRecorder("AvConverterFallback");
+            var converter = new DelegateConverter(_ => new BindingNotification(new InvalidCastException("AvConverterFallback"), BindingErrorType.DataValidationError, "Fallback"));
+            var block = new TextBlock { DataContext = new ViewModel() };
+
+            Bind(block, new LocalizeExtension { Value = new ReflectionBinding(nameof(ViewModel.FileCount)), Converter = converter, Domain = "AvConverterErrors" });
+
+            block.Text.Should().Be("Fallback");
+            trace.Messages.Should().ContainSingle().Which.Should().Contain("returned the error InvalidCastException: AvConverterFallback; the value it returned with the error is shown.");
+        });
+    }
+
+    [Test]
+    public Task Converter_When_ItReturnsNoError_Then_NothingIsTraced()
+    {
+        return AvaloniaUi.Run(() =>
+        {
+            using var language = new LanguageScope("en");
+            using var trace = new TraceRecorder("AvConverterNoErrors");
+            foreach (var result in new object?[] { null, BindingOperations.DoNothing, global::Avalonia.AvaloniaProperty.UnsetValue, BindingNotification.UnsetValue, new BindingNotification((object?)null) })
+            {
+                var block = new TextBlock { DataContext = new ViewModel(), Text = "Before" };
+
+                Bind(block, new LocalizeExtension { Value = new ReflectionBinding(nameof(ViewModel.FileCount)), Converter = new DelegateConverter(_ => result), Domain = "AvConverterNoErrors" });
+
+                block.Text.Should().BeEmpty();
+            }
+
+            trace.Messages.Should().BeEmpty();
+        });
+    }
+
     private static IDisposable RegisterCatalogs()
     {
         return LocalizationManager.RegisterCatalogs(

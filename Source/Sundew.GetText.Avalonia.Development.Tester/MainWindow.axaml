@@ -1,6 +1,6 @@
 ﻿<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:sgt="https://github.com/sundews/Sundew.GetText"
+        xmlns:sgt="http://sundew.dev/gettext"
         xmlns:core="using:Sundew.GetText"
         xmlns:views="using:Sundew.GetText.Avalonia.Development.Tester.Views"
         x:Class="Sundew.GetText.Avalonia.Development.Tester.MainWindow"

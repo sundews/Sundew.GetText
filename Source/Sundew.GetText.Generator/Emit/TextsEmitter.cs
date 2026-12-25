@@ -8,6 +8,7 @@
 namespace Sundew.GetText.Generator.Emit;
 
 using Microsoft.CodeAnalysis.CSharp;
+using Sundew.GetText.Generator.Analysis;
 using Sundew.GetText.Generator.Model;
 
 /// <summary>
@@ -37,10 +38,6 @@ internal static class TextsEmitter
     // LN(string, string, long) with the singular formatted into the msgid. The attribute argument is a literal: nameof of a parameter in its
     // own attribute needs C# 11.
     private const string CountExpression = ", [global::System.Runtime.CompilerServices.CallerArgumentExpression(\"count\")] string? countExpression = null";
-
-    private const string BothInterpolated = " Write both forms interpolated, <c>LN($\"{n} file\", $\"{n} files\", n)</c>: an interpolated singular with a constant plural does not compile.";
-
-    private const string BothInterpolatedInContext = " Write both forms interpolated, <c>LNC(\"Files\", $\"{n} file\", $\"{n} files\", n)</c>: an interpolated singular with a constant plural does not compile.";
 
     private const string FollowsCurrent = ", live: the result follows the language of the manager that is <see cref=\"global::Sundew.GetText.LocalizationManager.Current\"/> when it is called";
 
@@ -80,17 +77,16 @@ internal static class TextsEmitter
         writer.Line("/// <summary>The catalog domain of this assembly.</summary>");
         writer.Line("public const string Domain = " + SymbolDisplay.FormatLiteral(project.Domain, true) + ";");
         writer.Line();
-        Member(writer, "Translates a text" + FollowsCurrent + ".", LocalizedText, "L(string text)", "Text(Domain, text)");
-        Member(writer, "Translates an interpolated text" + FollowsCurrent + "; it is formatted with the holes as arguments.", LocalizedText, "L(" + LocalizeFormat + " text)", "Text(Domain, text)");
-        Member(writer, "Translates a text marked with <c>Localizable(...)</c> in the domain it was marked in" + FollowsCurrent + ".", LocalizedText, "L(" + LocalizableText + " text)", "Text(text)");
-        Member(writer, "Translates a text in a context (msgctxt)" + FollowsCurrent + ".", LocalizedText, "LC(string context, string text)", "Particular(Domain, context, text)");
-        Member(writer, "Translates an interpolated text in a context (msgctxt)" + FollowsCurrent + ".", LocalizedText, "LC(string context, " + LocalizeFormat + " text)", "Particular(Domain, context, text)");
-        Member(writer, "Translates a plural" + FollowsCurrent + "; it is formatted with the count.", LocalizedPlural, "LN(string text, string pluralText, long count" + CountExpression + ")", "Plural(Domain, text, pluralText, count, countExpression)", TextParameter, PluralTextParameter, CountParameter, CountExpressionParameter);
-        Member(writer, "Translates an interpolated plural" + FollowsCurrent + "; every form is formatted with the plural's holes, and " + FollowCount + "." + BothInterpolated, LocalizedPlural, "LN(" + LocalizeFormat + " text, " + LocalizeFormat + " pluralText, long count" + CountExpression + ")", "Plural(Domain, text, pluralText, count, countExpression)", InterpolatedTextParameter, InterpolatedPluralTextParameter, CountParameter, CountExpressionParameter);
-        Member(writer, "Translates a plural with a constant singular and an interpolated plural" + FollowsCurrent + "; every form is formatted with the plural's holes, and " + FollowCount + ".", LocalizedPlural, "LN(string text, " + LocalizeFormat + " pluralText, long count" + CountExpression + ")", "Plural(Domain, text, pluralText, count, countExpression)", TextParameter, InterpolatedPluralTextParameter, CountParameter, CountExpressionParameter);
-        Member(writer, "Translates a plural in a context (msgctxt)" + FollowsCurrent + "; it is formatted with the count.", LocalizedPlural, "LNC(string context, string text, string pluralText, long count" + CountExpression + ")", "ParticularPlural(Domain, context, text, pluralText, count, countExpression)", ContextParameter, TextParameter, PluralTextParameter, CountParameter, CountExpressionParameter);
-        Member(writer, "Translates an interpolated plural in a context (msgctxt)" + FollowsCurrent + "; every form is formatted with the plural's holes, and " + FollowCount + "." + BothInterpolatedInContext, LocalizedPlural, "LNC(string context, " + LocalizeFormat + " text, " + LocalizeFormat + " pluralText, long count" + CountExpression + ")", "ParticularPlural(Domain, context, text, pluralText, count, countExpression)", ContextParameter, InterpolatedTextParameter, InterpolatedPluralTextParameter, CountParameter, CountExpressionParameter);
-        Member(writer, "Translates a plural in a context (msgctxt) with a constant singular and an interpolated plural" + FollowsCurrent + "; " + FollowCount + ".", LocalizedPlural, "LNC(string context, string text, " + LocalizeFormat + " pluralText, long count" + CountExpression + ")", "ParticularPlural(Domain, context, text, pluralText, count, countExpression)", ContextParameter, TextParameter, InterpolatedPluralTextParameter, CountParameter, CountExpressionParameter);
+        foreach (var kind in new[] { AliasKind.L, AliasKind.LC, AliasKind.LN, AliasKind.LNC })
+        {
+            EmitShorthand(writer, kind, kind.ToString());
+        }
+
+        foreach (var alias in project.Aliases)
+        {
+            EmitShorthand(writer, alias.Kind, alias.Name);
+        }
+
         writer.Line("/// <summary>Marks a text for extraction without translating it (gettext's N_); translate it later with <c>L(...)</c>.</summary>");
         writer.Line("public static " + LocalizableText + " Localizable(string text) => new " + LocalizableText + "(Domain, null, text);");
         writer.Line();
@@ -116,6 +112,39 @@ internal static class TextsEmitter
     public static string EmitGlobalUsing(ProjectModel project)
     {
         return new CodeWriter().Line("global using static " + CodeWriter.Qualify(project.Namespace, ClassName) + ";").ToString();
+    }
+
+    // The overloads of L, LC, LN or LNC under their own name, or under the name of an alias, which so looks up what the shorthand looks up.
+    // GeneratedAliasReader compares their parameters with the methods the project writes itself.
+    private static void EmitShorthand(CodeWriter writer, AliasKind kind, string name)
+    {
+        switch (kind)
+        {
+            case AliasKind.L:
+                Member(writer, "Translates a text" + FollowsCurrent + ".", LocalizedText, name + "(string text)", "Text(Domain, text)");
+                Member(writer, "Translates an interpolated text" + FollowsCurrent + "; it is formatted with the holes as arguments.", LocalizedText, name + "(" + LocalizeFormat + " text)", "Text(Domain, text)");
+                Member(writer, "Translates a text marked with <c>Localizable(...)</c> in the domain it was marked in" + FollowsCurrent + ".", LocalizedText, name + "(" + LocalizableText + " text)", "Text(text)");
+                break;
+            case AliasKind.LC:
+                Member(writer, "Translates a text in a context (msgctxt)" + FollowsCurrent + ".", LocalizedText, name + "(string context, string text)", "Particular(Domain, context, text)");
+                Member(writer, "Translates an interpolated text in a context (msgctxt)" + FollowsCurrent + ".", LocalizedText, name + "(string context, " + LocalizeFormat + " text)", "Particular(Domain, context, text)");
+                break;
+            case AliasKind.LN:
+                Member(writer, "Translates a plural" + FollowsCurrent + "; it is formatted with the count.", LocalizedPlural, name + "(string text, string pluralText, long count" + CountExpression + ")", "Plural(Domain, text, pluralText, count, countExpression)", TextParameter, PluralTextParameter, CountParameter, CountExpressionParameter);
+                Member(writer, "Translates an interpolated plural" + FollowsCurrent + "; every form is formatted with the plural's holes, and " + FollowCount + "." + GetBothInterpolated(name, string.Empty), LocalizedPlural, name + "(" + LocalizeFormat + " text, " + LocalizeFormat + " pluralText, long count" + CountExpression + ")", "Plural(Domain, text, pluralText, count, countExpression)", InterpolatedTextParameter, InterpolatedPluralTextParameter, CountParameter, CountExpressionParameter);
+                Member(writer, "Translates a plural with a constant singular and an interpolated plural" + FollowsCurrent + "; every form is formatted with the plural's holes, and " + FollowCount + ".", LocalizedPlural, name + "(string text, " + LocalizeFormat + " pluralText, long count" + CountExpression + ")", "Plural(Domain, text, pluralText, count, countExpression)", TextParameter, InterpolatedPluralTextParameter, CountParameter, CountExpressionParameter);
+                break;
+            default:
+                Member(writer, "Translates a plural in a context (msgctxt)" + FollowsCurrent + "; it is formatted with the count.", LocalizedPlural, name + "(string context, string text, string pluralText, long count" + CountExpression + ")", "ParticularPlural(Domain, context, text, pluralText, count, countExpression)", ContextParameter, TextParameter, PluralTextParameter, CountParameter, CountExpressionParameter);
+                Member(writer, "Translates an interpolated plural in a context (msgctxt)" + FollowsCurrent + "; every form is formatted with the plural's holes, and " + FollowCount + "." + GetBothInterpolated(name, "\"Files\", "), LocalizedPlural, name + "(string context, " + LocalizeFormat + " text, " + LocalizeFormat + " pluralText, long count" + CountExpression + ")", "ParticularPlural(Domain, context, text, pluralText, count, countExpression)", ContextParameter, InterpolatedTextParameter, InterpolatedPluralTextParameter, CountParameter, CountExpressionParameter);
+                Member(writer, "Translates a plural in a context (msgctxt) with a constant singular and an interpolated plural" + FollowsCurrent + "; " + FollowCount + ".", LocalizedPlural, name + "(string context, string text, " + LocalizeFormat + " pluralText, long count" + CountExpression + ")", "ParticularPlural(Domain, context, text, pluralText, count, countExpression)", ContextParameter, TextParameter, InterpolatedPluralTextParameter, CountParameter, CountExpressionParameter);
+                break;
+        }
+    }
+
+    private static string GetBothInterpolated(string name, string context)
+    {
+        return " Write both forms interpolated, <c>" + name + "(" + context + "$\"{n} file\", $\"{n} files\", n)</c>: an interpolated singular with a constant plural does not compile.";
     }
 
     private static void Member(CodeWriter writer, string summary, string returnType, string signature, string call, params string[] parameters)

@@ -15,7 +15,7 @@ using System.Collections.Generic;
 /// </summary>
 public sealed class WpfTestProject
 {
-    public const string Sgt = "https://github.com/sundews/Sundew.GetText";
+    public const string Sgt = "http://sundew.dev/gettext";
 
     /// <summary>
     /// Initializes a new instance of the <see cref="WpfTestProject"/> class with the values of the package's buildTransitive props, as an app.

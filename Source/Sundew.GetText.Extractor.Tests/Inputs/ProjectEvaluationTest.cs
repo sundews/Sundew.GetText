@@ -34,9 +34,10 @@ public class ProjectEvaluationTest
             <TargetFramework>net10.0</TargetFramework>
             <RootNamespace>Acme.$(MSBuildProjectName)</RootNamespace>
             <NoWarn>$(NoWarn);SGX0013</NoWarn>
+            <GenerateTr>true</GenerateTr>
           </PropertyGroup>
           <ItemGroup>
-            <SundewGetTextAlias Include="Tr" As="L" />
+            <SundewGetTextAlias Include="Tr" As="L" Generate="$(GenerateTr)" />
           </ItemGroup>
         </Project>
         """;
@@ -57,7 +58,7 @@ public class ProjectEvaluationTest
         project.RootNamespace.Should().Be("Acme.Core.Ui");
         project.AssemblyName.Should().Be("Core.Ui");
         project.NoWarn.Should().Contain("SGX0013");
-        project.Aliases.Should().Equal(new ProjectAlias("Tr", "L", props, 1, 1));
+        project.Aliases.Should().Equal(new ProjectAlias("Tr", "L", "true", props, 1, 1));
         xml.RootNamespace.Should().Be("Core.Ui", "the .csproj alone does not set it");
         xml.Aliases.Should().BeEmpty();
     }
@@ -100,7 +101,7 @@ public class ProjectEvaluationTest
             </Project>
             """);
         folder.Write("App/MainWindow.axaml", """
-            <Window xmlns="https://github.com/avaloniaui" xmlns:sgt="https://github.com/sundews/Sundew.GetText" xmlns:l="using:Acme.Ui">
+            <Window xmlns="https://github.com/avaloniaui" xmlns:sgt="http://sundew.dev/gettext" xmlns:l="using:Acme.Ui">
               <StackPanel><TextBlock Text="{sgt:Localize 'App title'}" /><TextBlock Text="{l:Localize 'Open card'}" /></StackPanel>
             </Window>
             """);
@@ -142,13 +143,13 @@ public class ProjectEvaluationTest
 
         var extract = await SgxRun.WithEvaluationAsync(folder.Path, NoProcessRunner.Instance, "extract", ".");
         var stats = await SgxRun.WithEvaluationAsync(folder.Path, NoProcessRunner.Instance, "stats", ".");
-        var noEvaluate = await SgxRun.WithEvaluationAsync(folder.Path, NoProcessRunner.Instance, "extract", ".", "--no-evaluate");
+        var noMsBuild = await SgxRun.WithEvaluationAsync(folder.Path, NoProcessRunner.Instance, "extract", ".", "--no-msbuild");
 
         extract.ExitCode.Should().Be(ExitCodes.Success, extract.All);
         extract.Error.Should().Contain(app + "(1,1): warning SGX0023: MSBuild could not evaluate the project (dotnet could not be started: ");
         stats.Error.Should().Contain("warning SGX0023");
-        noEvaluate.ExitCode.Should().Be(ExitCodes.Success, noEvaluate.All);
-        noEvaluate.Error.Should().BeEmpty();
+        noMsBuild.ExitCode.Should().Be(ExitCodes.Success, noMsBuild.All);
+        noMsBuild.Error.Should().BeEmpty();
     }
 
     [Test]
@@ -187,11 +188,63 @@ public class ProjectEvaluationTest
         project.RootNamespace.Should().Be("Acme.P");
         project.UseWpf.Should().BeTrue();
         project.ReferencesXamlRuntime.Should().BeTrue();
-        project.Aliases.Should().Equal(new ProjectAlias("Tr", "L", path, 4, 5), new ProjectAlias("Translate", "LC", props, 1, 1));
+        project.Aliases.Should().Equal(new ProjectAlias("Tr", "L", null, path, 4, 5), new ProjectAlias("Translate", "LC", null, props, 1, 1));
         project.CatalogIncludes.Should().Equal(folder.GetPath("P/Locales/P.mo"));
         CatalogFolders.GetPotPath(project, "P", null).Should().Be(folder.GetPath("P/Locales/P.pot"));
         msbuild.Calls.Select(x => x.TargetFramework).Should().BeEquivalentTo(new[] { null, "net10.0", "net10.0-windows" });
         msbuild.Calls.Should().OnlyContain(x => Path.GetFileNameWithoutExtension(x.FileName) == "dotnet" && x.Arguments.Contains("-noAutoResponse") && x.WorkingDirectory == folder.GetPath("P") && x.Arguments.Contains("-getProperty:RootNamespace") && x.Arguments.Contains("-getItem:SundewGetTextAlias"));
+    }
+
+    [Test]
+    public void Real_Resolve_When_SeveralAliasItemsHaveOneInclude_Then_AllCountWithTheirLines()
+    {
+        // Also one that only another target framework has: its Include is that of an item every target framework has.
+        using var folder = new TempFolder();
+        var props = folder.Write("Directory.Build.props", """<Project><ItemGroup><SundewGetTextAlias Include="L" As="Shared" /><SundewGetTextAlias Include="L" As="Common" /></ItemGroup></Project>""");
+        var path = folder.Write("Lib/Lib.csproj", """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup><TargetFrameworks>net10.0;net9.0</TargetFrameworks></PropertyGroup>
+              <ItemGroup><PackageReference Include="Sundew.GetText" /></ItemGroup>
+              <ItemGroup>
+                <SundewGetTextAlias Include="L" As="Never" Condition="'$(TargetFramework)' == 'net8.0'" />
+                <SundewGetTextAlias Include="L" As="Tr" />
+                <SundewGetTextAlias Include="L" As="Translate" />
+                <SundewGetTextAlias Include="L" As="Translate" Generate="true" Condition="'$(TargetFramework)' == 'net9.0'" />
+                <SundewGetTextAlias Include="L" As="Tr9" Condition="'$(TargetFramework)' == 'net9.0'" />
+              </ItemGroup>
+            </Project>
+            """);
+
+        var inputs = InputResolver.Resolve(new[] { "Lib/Lib.csproj" }, Array.Empty<string>(), Evaluating(folder, new ProcessRunner()));
+
+        inputs.Projects.Single().Aliases.Should().Equal(
+            new ProjectAlias("L", "Shared", null, props, 1, 1),
+            new ProjectAlias("L", "Common", null, props, 1, 1),
+            new ProjectAlias("L", "Tr", null, path, 6, 5),
+            new ProjectAlias("L", "Translate", null, path, 7, 5),
+            new ProjectAlias("L", "Translate", "true", path, 8, 5),
+            new ProjectAlias("L", "Tr9", null, path, 9, 5));
+    }
+
+    [Test]
+    public async Task Run_When_NoMsBuildIsGiven_Then_WhatDirectoryBuildPropsSetsIsMissedWithoutAWarningAndTheOldNameIsUnknown()
+    {
+        using var folder = new TempFolder();
+        folder.Write("Directory.Build.props", DirectoryBuildProps.Replace("</PropertyGroup>", "<AssemblyName>Acme.App</AssemblyName></PropertyGroup>"));
+        folder.Write("App/App.csproj", """<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><PackageReference Include="Sundew.GetText" /></ItemGroup></Project>""");
+        folder.Write("App/Main.cs", "class Main { void M(Strings s) { _ = Sundew.GetText.Texts.L(\"Open\"); s.Tr(\"Save\"); } }");
+
+        var alone = await SgxRun.WithEvaluationAsync(folder.Path, NoProcessRunner.Instance, "extract", ".", "--no-msbuild");
+        var evaluated = await SgxRun.WithEvaluationAsync(folder.Path, new ProcessRunner(), "extract", ".");
+        var oldName = await SgxRun.WithEvaluationAsync(folder.Path, NoProcessRunner.Instance, "extract", ".", "--no-evaluate");
+
+        alone.ExitCode.Should().Be(ExitCodes.Success, alone.All);
+        alone.Error.Should().BeEmpty();
+        File.ReadAllText(folder.GetPath("App/Catalogs/App.pot")).Should().Contain("msgid \"Open\"").And.NotContain("Save");
+        evaluated.ExitCode.Should().Be(ExitCodes.Success, evaluated.All);
+        File.ReadAllText(folder.GetPath("App/Catalogs/Acme.App.pot")).Should().Contain("msgid \"Open\"").And.Contain("msgid \"Save\"");
+        oldName.ExitCode.Should().Be(ExitCodes.Usage);
+        oldName.All.Should().Contain("The option does not exist: --no-evaluate");
     }
 
     [Test]

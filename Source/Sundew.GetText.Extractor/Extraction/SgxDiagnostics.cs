@@ -74,7 +74,7 @@ internal static class SgxDiagnostics
     /// <summary>A XAML NullText with braces, which it shows as written: a NullText is never formatted.</summary>
     public const string NullTextBraces = "SGX0020";
 
-    /// <summary>A <c>SundewGetTextAlias</c> that cannot be used: no or a wrong <c>As</c>, or a method name sgx already extracts.</summary>
+    /// <summary>A <c>SundewGetTextAlias</c> that cannot be used: no <c>As</c>, not one built-in shape and one method name, or a method name sgx already extracts; or whose <c>Generate</c> is neither <c>true</c> nor <c>false</c>.</summary>
     public const string InvalidAlias = "SGX0021";
 
     /// <summary>An alias call read by name alone: the alias has no declaration in the project, the call fits none, or its receiver is not the declaring type.</summary>

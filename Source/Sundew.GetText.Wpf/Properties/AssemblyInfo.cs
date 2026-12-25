@@ -10,8 +10,8 @@ using System.Runtime.CompilerServices;
 using System.Windows.Markup;
 
 [assembly: CLSCompliant(false)]
-[assembly: XmlnsDefinition("https://github.com/sundews/Sundew.GetText", "Sundew.GetText")]
-[assembly: XmlnsPrefix("https://github.com/sundews/Sundew.GetText", "sgt")]
+[assembly: XmlnsDefinition("http://sundew.dev/gettext", "Sundew.GetText")]
+[assembly: XmlnsPrefix("http://sundew.dev/gettext", "sgt")]
 [assembly: InternalsVisibleTo("Sundew.GetText.Wpf.Tests")]
 
 // The WPF tester checks that removed elements and their translations are collected.

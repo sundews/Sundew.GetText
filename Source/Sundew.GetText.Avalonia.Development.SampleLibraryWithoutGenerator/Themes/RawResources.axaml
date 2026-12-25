@@ -1,6 +1,6 @@
 ﻿<ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:sgt="https://github.com/sundews/Sundew.GetText"
+                    xmlns:sgt="http://sundew.dev/gettext"
                     xmlns:raw="using:Sundew.GetText.Avalonia.Development.SampleLibraryWithoutGenerator">
   <!-- D5: {sgt:Localize} in the ControlTemplate of a ControlTheme in a library ResourceDictionary the app merges: the domain comes from this file's URI. -->
   <ControlTheme x:Key="{x:Type raw:RawCard}" TargetType="raw:RawCard">

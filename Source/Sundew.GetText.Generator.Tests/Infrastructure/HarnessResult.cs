@@ -81,7 +81,8 @@ public sealed class HarnessResult
     /// <returns>The analyzer's diagnostics.</returns>
     public async Task<ImmutableArray<Diagnostic>> GetAnalyzerDiagnosticsAsync()
     {
-        var withAnalyzers = this.OutputCompilation.WithAnalyzers(ImmutableArray.Create<DiagnosticAnalyzer>(new LocalizationAnalyzer()));
+        var options = new AnalyzerOptions(ImmutableArray<AdditionalText>.Empty, new TestAnalyzerConfigOptionsProvider(this.Project.Properties.ToDictionary(x => "build_property." + x.Key, x => x.Value)));
+        var withAnalyzers = this.OutputCompilation.WithAnalyzers(ImmutableArray.Create<DiagnosticAnalyzer>(new LocalizationAnalyzer()), options);
         return await withAnalyzers.GetAnalyzerDiagnosticsAsync();
     }
 

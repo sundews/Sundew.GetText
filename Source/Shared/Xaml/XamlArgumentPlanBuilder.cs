@@ -44,10 +44,18 @@ internal abstract class XamlArgumentPlanBuilder<TBinding>
     /// Collects the positional, ArgumentN and content arguments, Value and Count, and builds the plan.
     /// </summary>
     /// <param name="plan">The plan.</param>
-    /// <returns><see langword="false"/> when two arguments have the same index (SGT3008), so the text is shown untranslated.</returns>
+    /// <returns><see langword="false"/> when a plural has no Count (SGT3011) or two arguments have the same index (SGT3008), so the text is
+    /// shown untranslated.</returns>
     public bool TryBuild(out XamlArgumentPlan<TBinding> plan)
     {
         var usage = this.Usage;
+        if (usage.IsPlural && !usage.HasCount)
+        {
+            Trace.TraceWarning($"Sundew.GetText: {usage} has no Count, so it shows its text untranslated; set Count={{Binding ...}}, Count=<argument name> or a number such as Count=2 (SGT3011).");
+            plan = null!;
+            return false;
+        }
+
         for (var index = 0; index < usage.Positional.Count; index++)
         {
             if (!this.TryAdd(index, usage.Positional[index], "positional argument " + index))
@@ -151,20 +159,9 @@ internal abstract class XamlArgumentPlanBuilder<TBinding>
         XamlValueSource? count = null;
         string? countName = null;
         string? boundCountName = null;
-        if (usage.IsPlural)
+        if (usage.IsPlural && usage.Count != null)
         {
-            if (usage.Count != null)
-            {
-                count = this.ReadCount(usage.Count, out countName, out boundCountName);
-            }
-            else if (this.arguments.Count == 1)
-            {
-                // A plural without a Count is counted by its only argument, as in '{Count} file' with {Binding Count}, also when it has no name.
-                foreach (var argument in this.arguments.Values)
-                {
-                    count = argument.Source;
-                }
-            }
+            count = this.ReadCount(usage.Count, out countName, out boundCountName);
         }
 
         return new XamlArgumentPlan<TBinding>(this.children, new XamlArgumentLayout(sources, value, count), new ArgumentNameEntry(names, boundCountName), countName, length != 0, value != null);

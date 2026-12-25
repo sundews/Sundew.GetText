@@ -14,6 +14,17 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The wrappers of Manager/WrapperTest.cs: the build has no SGT0001 in their bodies. -->
+    <SundewGetTextAlias Include="Tr" As="L" />
+    <SundewGetTextAlias Include="TrN" As="LN" />
+    <!-- And those the source generator writes into Texts. -->
+    <SundewGetTextAlias Include="Say;Tell" As="L" Generate="true" />
+    <SundewGetTextAlias Include="SayC" As="LC" Generate="true" />
+    <SundewGetTextAlias Include="LN" As="SayN" Generate="true" />
+    <SundewGetTextAlias Include="LNC" As="SayNC" Generate="true" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Written from Infrastructure/TestCatalogData.cs and guarded by Infrastructure/TestCatalogFilesTest.cs. -->
     <SundewGetTextCatalog Include="Catalogs\*.mo" />
     <!-- Only looked up by the embedded source tests, under the domain Messages. -->

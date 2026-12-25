@@ -10,8 +10,8 @@ using System.Runtime.CompilerServices;
 using Avalonia.Metadata;
 
 [assembly: CLSCompliant(false)]
-[assembly: XmlnsDefinition("https://github.com/sundews/Sundew.GetText", "Sundew.GetText")]
-[assembly: XmlnsPrefix("https://github.com/sundews/Sundew.GetText", "sgt")]
+[assembly: XmlnsDefinition("http://sundew.dev/gettext", "Sundew.GetText")]
+[assembly: XmlnsPrefix("http://sundew.dev/gettext", "sgt")]
 [assembly: InternalsVisibleTo("Sundew.GetText.Avalonia.Tests")]
 
 // The Avalonia tester checks that removed controls and their translations are collected.

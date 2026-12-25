@@ -20,9 +20,9 @@ using TUnit.Core;
 /// </summary>
 public class XamlExtractorTest
 {
-    private const string WpfRoot = """<UserControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:sgt="https://github.com/sundews/Sundew.GetText" xmlns:l="clr-namespace:My.Library;assembly=My.Library">""";
+    private const string WpfRoot = """<UserControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:sgt="http://sundew.dev/gettext" xmlns:l="clr-namespace:My.Library;assembly=My.Library">""";
     private const string WpfEnd = "</UserControl>";
-    private const string AvaloniaRoot = """<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:sgt="https://github.com/sundews/Sundew.GetText" xmlns:l="using:My.Library">""";
+    private const string AvaloniaRoot = """<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:sgt="http://sundew.dev/gettext" xmlns:l="using:My.Library">""";
     private const string AvaloniaEnd = "</UserControl>";
     private const string WinUIRoot = """<UserControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:sgt="using:Sundew.GetText" xmlns:l="using:My.Library">""";
     private const string WinUIEnd = "</UserControl>";
@@ -65,6 +65,23 @@ public class XamlExtractorTest
             "~|~|One file|{Count} files",
             "~|~|Element form|~");
         result.Texts.Select(x => x.IsFormatted).Should().Equal(false, false, false, true, true, false, true, false);
+    }
+
+    [Test]
+    [Arguments("http://sundew.dev/gettext", true)]
+    [Arguments("https://sundew.dev/gettext", false)]
+    [Arguments("http://sundew.dev/gettext/", false)]
+    [Arguments("http://sundew.dev/GetText", false)]
+    public void Extract_When_TheXmlNamespaceIsWritten_Then_OnlyTheExactOneIsSundewGetText(string xmlNamespace, bool isExtracted)
+    {
+        foreach (var (platform, root) in new[] { (XamlPlatformKind.Wpf, WpfRoot), (XamlPlatformKind.Avalonia, AvaloniaRoot) })
+        {
+            var xaml = root.Replace("xmlns:sgt=\"http://sundew.dev/gettext\"", "xmlns:sgt=\"" + xmlNamespace + "\"") + """<TextBlock Text="{sgt:Localize 'Open file'}" /></UserControl>""";
+
+            var result = ExtractionHarness.ExtractXaml(xaml, platform);
+
+            result.Keys.Should().Equal(isExtracted ? ["~|~|Open file|~"] : []);
+        }
     }
 
     [Test]
@@ -385,6 +402,50 @@ public class XamlExtractorTest
         result.Keys.Should().Equal("~|~|Status: {0}|~", "~|~|{0} file|{0} files", "~|~|Total: {0}|~");
         result.Texts.Select(x => x.IsFormatted).Should().Equal(true, true, true);
         result.DiagnosticIds.Should().BeEmpty();
+    }
+
+    [Test]
+    [Arguments("Wpf")]
+    [Arguments("Avalonia")]
+    public void Extract_When_ATextIsABindingOrAPluralHasAValue_Then_TheMessageSaysWhatToWrite(string platform)
+    {
+        var result = Extract(platform, """
+              <StackPanel>
+                <TextBlock Text="{sgt:Localize {Binding Caption}}" />
+                <TextBlock Text="{sgt:Plural Value={Binding Files}}" />
+              </StackPanel>
+            """);
+
+        result.Keys.Should().BeEmpty();
+        result.Diagnostics.Select(x => x.Message).Should().Equal(
+            "the markup extension cannot be read (Text is the source text and cannot be bound; write Value={Binding Caption} instead); it is skipped",
+            "the markup extension cannot be read (a plural has no Value; write Count={Binding FileCount} for the number, or, for a finished plural from C#, use {Binding Files.Text} instead of {Plural}); it is skipped");
+    }
+
+    [Test]
+    [Arguments("Wpf")]
+    [Arguments("Avalonia")]
+    public void Extract_When_ABindingStandsInsideAText_Then_TheTextIsSkippedAndTheMessageSaysWhatToWrite(string platform)
+    {
+        var result = Extract(platform, """<TextBlock Text="{sgt:Localize 'Hello {Binding UserName}'}" />""");
+
+        result.Keys.Should().BeEmpty();
+        result.Diagnostics.Select(x => x.Id + ": " + x.Message).Should().Equal(
+            "SGX0008: the markup extension cannot be read ({Binding UserName} cannot stand inside a text; write 'Hello {UserName}' and add {Binding UserName} as an argument); it is skipped");
+    }
+
+    [Test]
+    [Arguments("""{sgt:Localize Text={x:Bind ViewModel.Caption}}""", "the markup extension cannot be read (Text is the source text and cannot be bound; bind sgt:Localizations.Value on the element instead); it is skipped")]
+    [Arguments("""{sgt:Localize {Binding Caption}}""", "the markup extension cannot be read (the text is the source text and cannot be bound; bind sgt:Localizations.Value on the element instead); it is skipped")]
+    [Arguments("""{sgt:Plural Text={x:Bind ViewModel.Files, Mode=OneWay}}""", "the markup extension cannot be read (Text is the source text and cannot be bound; for a finished plural from C#, use {x:Bind ViewModel.Files.Text, Mode=OneWay} instead of {Plural}); it is skipped")]
+    [Arguments("""{sgt:Localize Text={StaticResource Caption}}""", "the Text is given by another markup extension, so sgx cannot see it; nothing is extracted")]
+    [Arguments("""{sgt:Localize Context=Menu}""", "the markup extension has no text and no Value; nothing is extracted")]
+    public void Extract_When_AWinUITextIsNotWritten_Then_TheMessageSaysWhy(string usage, string message)
+    {
+        var result = Extract("WinUI", "<TextBlock Text=\"" + usage + "\" />");
+
+        result.Keys.Should().BeEmpty();
+        result.Diagnostics.Select(x => x.Id + ": " + x.Message).Should().Equal("SGX0008: " + message);
     }
 
     [Test]

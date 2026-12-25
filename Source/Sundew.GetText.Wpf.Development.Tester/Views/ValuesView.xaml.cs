@@ -26,7 +26,7 @@ public partial class ValuesView : UserControl
     {
         runner.Phased("P1", "plural with a bound count, which changes from 3 to 1 after the switch", () => this.Plural.Text, new[] { "3 files", "3 filer", "1 fil", "1 Datei", "1 file" });
         runner.Phased("P5", "named plural counted by Count=Total", () => this.PluralByName.Text, new[] { "3 of 10 files", "10 filer, 3 er færdige", "12 filer, 4 er færdige", "4 von 12 Dateien", "4 of 12 files" });
-        runner.Phased("P6", "named plural counted by its only argument {Binding Count}", () => this.PluralOnlyArgument.Text, new[] { "2 files", "2 filer", "5 filer", "5 Dateien", "5 files" });
+        runner.Phased("P6", "named plural counted by Count={Binding Count}", () => this.PluralNamedCount.Text, new[] { "2 files", "2 filer", "5 filer", "5 Dateien", "5 files" });
         runner.Phased("P8", "plural with a constant count (Count=2)", () => this.PluralConstant.Text, Expect.Constant("2 files", "2 filer", "2 Dateien"));
         runner.Phased("P10", "plural with a context (Context=Disk)", () => this.PluralContext.Text, new[] { "3 files", "3 diskfiler", "1 diskfil", "1 Plattendatei", "1 file" });
         runner.Phased("V1", "enum Value", () => this.Enum.Text, new[] { "In progress", "I gang", "Færdig", "Fertig", "Done" });

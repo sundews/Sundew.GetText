@@ -43,6 +43,7 @@ internal sealed class LocalizationMethods
     private readonly INamedTypeSymbol? domainTexts;
     private readonly INamedTypeSymbol? localizationManager;
     private readonly INamedTypeSymbol? generatedCodeAttribute;
+    private readonly INamedTypeSymbol? catalog;
 
     private LocalizationMethods(Compilation compilation, INamedTypeSymbol localizeFormat, INamedTypeSymbol localizableText, INamedTypeSymbol? localized)
     {
@@ -52,6 +53,7 @@ internal sealed class LocalizationMethods
         this.Localized = localized;
         this.domainTexts = compilation.GetTypeByMetadataName("Sundew.GetText.DomainTexts");
         this.localizationManager = compilation.GetTypeByMetadataName("Sundew.GetText.LocalizationManager");
+        this.catalog = compilation.GetTypeByMetadataName("Sundew.GetText.ICatalog");
         this.generatedCodeAttribute = compilation.GetTypeByMetadataName(GeneratedCodeAttributeName);
     }
 
@@ -121,6 +123,30 @@ internal sealed class LocalizationMethods
     }
 
     /// <summary>
+    /// Determines whether a method belongs to the dynamic API: the localization manager, or a catalog, also one of another assembly.
+    /// </summary>
+    /// <param name="method">The method.</param>
+    /// <returns><see langword="true"/> if it does.</returns>
+    public bool IsManagerOrCatalogMethod(IMethodSymbol method)
+    {
+        return SymbolEqualityComparer.Default.Equals(method.ContainingAssembly, this.LocalizeFormat.ContainingAssembly)
+            || (this.catalog is not null && method.ContainingType is { } type && type.AllInterfaces.Contains(this.catalog, SymbolEqualityComparer.Default));
+    }
+
+    /// <summary>
+    /// Determines whether a method formats a plural with the holes of its texts or the count, and nothing else: LN and LNC, and the plurals of
+    /// the localization manager that take no arguments of their own.
+    /// </summary>
+    /// <param name="method">The method.</param>
+    /// <returns><see langword="true"/> if it does.</returns>
+    public bool IsPluralMethod(IMethodSymbol method)
+    {
+        return method.Name is "LN" or "LNC"
+            ? this.IsLocalizationMethod(method)
+            : method.Name is "Plural" or "ParticularPlural" or "GetPluralString" or "GetParticularPluralString" && SymbolEqualityComparer.Default.Equals(method.ContainingType, this.localizationManager);
+    }
+
+    /// <summary>
     /// Determines whether a parameter has [CallerArgumentExpression], the system's attribute or a polyfill, which the compiler recognizes by name.
     /// </summary>
     /// <param name="parameter">The parameter.</param>
@@ -138,6 +164,17 @@ internal sealed class LocalizationMethods
     public static bool IsCallerArgumentExpression(AttributeData attribute)
     {
         return IsCompilerServicesAttribute(attribute, CallerArgumentExpressionAttributeName);
+    }
+
+    /// <summary>
+    /// Gets the name in the [CallerArgumentExpression] of a parameter.
+    /// </summary>
+    /// <param name="parameter">The parameter.</param>
+    /// <returns>The name of the parameter whose argument text the compiler passes, or <see langword="null"/> without the attribute.</returns>
+    public static string? GetCallerArgumentExpressionName(IParameterSymbol parameter)
+    {
+        var attribute = parameter.GetAttributes().FirstOrDefault(IsCallerArgumentExpression);
+        return attribute is { ConstructorArguments.Length: 1 } ? attribute.ConstructorArguments[0].Value as string : null;
     }
 
     /// <summary>
@@ -182,6 +219,16 @@ internal sealed class LocalizationMethods
             && (this.generatedCodeAttribute is null ? attribute.AttributeClass.ToDisplayString() == GeneratedCodeAttributeName : SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, this.generatedCodeAttribute))
             && attribute.ConstructorArguments.Length != 0
             && attribute.ConstructorArguments[0].Value as string == CodeWriter.ToolName));
+    }
+
+    /// <summary>
+    /// Determines whether a type is the localization manager.
+    /// </summary>
+    /// <param name="type">The type.</param>
+    /// <returns><see langword="true"/> if it is.</returns>
+    public bool IsManager(ITypeSymbol type)
+    {
+        return SymbolEqualityComparer.Default.Equals(type, this.localizationManager);
     }
 
     /// <summary>

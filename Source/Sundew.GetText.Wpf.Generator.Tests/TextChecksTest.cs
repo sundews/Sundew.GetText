@@ -48,6 +48,9 @@ public class TextChecksTest
     [Arguments("""<TextBlock Text="{sgt:Plural '{0} file', '{0} files', Count=2}" />""", "SGT3008", 5, 12)]
     [Arguments("""<TextBlock Text="{sgt:Localize '{}{0} {1}', {Binding A}, Argument0={Binding B}}" />""", "SGT3008", 5, 12)]
     [Arguments("""<TextBlock Text="{sgt:Plural '{}{Done} of {Total} file', '{}{Done} of {Total} files', {Binding Done}, {Binding Total}}" />""", "SGT3011", 5, 12)]
+    [Arguments("""<TextBlock Text="{sgt:Plural '{}{Count} file', '{}{Count} files', {Binding Count}}" />""", "SGT3011", 5, 12)]
+    [Arguments("""<TextBlock Text="{sgt:Plural '{}{0} file', '{}{0} files', Argument0={Binding Count}}" />""", "SGT3011", 5, 12)]
+    [Arguments("""<TextBlock Text="{Binding Source={sgt:Plural 'One file', '{}{0} files', 3}}" />""", "SGT3011", 5, 12)]
     [Arguments("""<TextBlock Text="{sgt:Plural '{}{Done} file', '{}{Done} files', {Binding Done}, Count=Nope}" />""", "SGT3011", 5, 12)]
     [Arguments("""<TextBlock Text="{sgt:Plural 'One file', 'Many files'}" />""", "SGT3011", 5, 12)]
     [Arguments("""<TextBlock Text="{sgt:Localize '{}{Total:N2} or {Total:N0}', {Binding Total}}" />""", "SGT3014", 5, 12)]
@@ -89,6 +92,96 @@ public class TextChecksTest
     }
 
     [Test]
+    [Arguments("""{sgt:Plural Value={Binding Files}}""", """a plural has no Value; write Count={Binding FileCount} for the number, or, for a finished plural from C#, use {Binding Files.Text} instead of {Plural}""")]
+    [Arguments("""{sgt:Plural '{}{0} file', '{}{0} files', Value={Binding FileCount}}""", """a plural has no Value; write Count={Binding FileCount} for the number, or, for a finished plural from C#, use {Binding Files.Text} instead of {Plural}""")]
+    [Arguments("""{sgt:Plural '{}{0} file', '{}{0} files', Value=3}""", """a plural has no Value; write Count={Binding FileCount} for the number, or, for a finished plural from C#, use {Binding Files.Text} instead of {Plural}""")]
+    [Arguments("""{sgt:Localize {Binding Caption}}""", """Text is the source text and cannot be bound; write Value={Binding Caption} instead""")]
+    [Arguments("""{sgt:Localize Text={Binding Caption, Mode=OneWay}}""", """Text is the source text and cannot be bound; write Value={Binding Caption, Mode=OneWay} instead""")]
+    [Arguments("""{sgt:Localize '{Binding Caption}'}""", """Text is the source text and cannot be bound; write Value={Binding Caption} instead""")]
+    [Arguments("""{sgt:Localize {TemplateBinding Tag}}""", """Text is the source text and cannot be bound; write Value={Binding Tag, RelativeSource={RelativeSource TemplatedParent}} instead""")]
+    [Arguments("""{sgt:Localize {StaticResource Caption}}""", """Text is the source text and cannot be {StaticResource Caption}; write Value={Binding Source={StaticResource Caption}} instead""")]
+    [Arguments("""{sgt:Localize {x:Static Names.Caption}}""", """Text is the source text and cannot be {x:Static Names.Caption}; write Value={Binding Source={x:Static Names.Caption}} instead""")]
+    [Arguments("""{sgt:Localize {DynamicResource Caption}}""", """Text is the source text and cannot be {DynamicResource Caption}""")]
+    [Arguments("""{sgt:Localize {x:Null}}""", """Text is the source text and cannot be {x:Null}""")]
+    [Arguments("""{sgt:Localize {sgt:Localize Open}}""", """Text is the source text and cannot be {sgt:Localize Open}""")]
+    [Arguments("""{sgt:Plural {Binding Files}, '{}{0} files', Count=2}""", """Text is the source text and cannot be bound; for a finished plural from C#, use {Binding Files.Text} instead of {Plural}""")]
+    [Arguments("""{sgt:Plural Text='{}{0} file', PluralText={Binding Files}, Count=2}""", """PluralText is the source text and cannot be bound; for a finished plural from C#, use {Binding Files.Text} instead of {Plural}""")]
+    [Arguments("""{sgt:Plural {Binding One}, {Binding Many}, Count=2}""", """Text is the source text and cannot be bound; for a finished plural from C#, use {Binding Files.Text} instead of {Plural}; PluralText is the source text and cannot be bound""")]
+    [Arguments("""{sgt:Plural {StaticResource One}, '{}{0} files', Count=2}""", """Text is the source text and cannot be {StaticResource One}""")]
+    [Arguments("""{sgt:Localize Open, Context={Binding Kind}}""", """Context takes a written text and cannot be bound""")]
+    [Arguments("""{sgt:Localize Open, Domain={x:Static Names.Domain}}""", """Domain takes a written text and cannot be {x:Static Names.Domain}""")]
+    [Arguments("""{sgt:Plural '{}{0} file', '{}{0} files', Count=2, NullText={Binding Hint}}""", """NullText takes a written text and cannot be bound""")]
+    [Arguments("""{sgt:Localize '{Binding UserName} signed in'}""", """{Localize} on 'Text' could not be read: {Binding UserName} cannot stand inside a text; write '{}{UserName} signed in' and add {Binding UserName} as an argument""")]
+    [Arguments("""{sgt:Localize 'Hello {Binding UserName}'}""", """{Binding UserName} cannot stand inside a text; write 'Hello {UserName}' and add {Binding UserName} as an argument""")]
+    [Arguments("""{sgt:Localize '{}{Binding A.UserName, Mode=OneWay} signed in', Context=Menu}""", """write '{}{UserName} signed in' and add {Binding A.UserName, Mode=OneWay} as an argument""")]
+    [Arguments("""{sgt:Localize Text='It\'s {Binding Done} of {Binding Total}'}""", """{Binding Done}, {Binding Total} cannot stand inside a text; write 'It\'s {Done} of {Total}' and add {Binding Done}, {Binding Total} as arguments""")]
+    [Arguments("""{sgt:Localize 'Hello {StaticResource Name}'}""", """{StaticResource Name} cannot stand inside a text; write 'Hello {Value}' and add {sgt:Arg Value, {StaticResource Name}} as an argument""")]
+    [Arguments("""{sgt:Plural '{Binding FileCount} file', '{Binding FileCount} files', Count={Binding FileCount}}""", """{Binding FileCount} cannot stand inside a text; write '{}{FileCount} file' and '{}{FileCount} files'""")]
+    [Arguments("""{sgt:Plural 'One file in {Binding Folder}', '{}{0} files in {Binding Folder}', Count={Binding FileCount}}""", """{Binding Folder} cannot stand inside a text; write 'One file in {Folder}' and '{}{0} files in {Folder}', and add {Binding Folder} as an argument""")]
+    [Arguments("""{sgt:Localize {Binding Caption}, {Binding UserName}}""", """Text is the source text and cannot be bound; a text that is known only at run time gets its arguments in C#, as in SignedIn = manager.Format(Texts.Domain, pattern), and is shown with {Binding SignedIn.Text}""")]
+    [Arguments("""{sgt:Localize {Binding Caption}, Value={Binding Status}}""", """Text is the source text and cannot be bound; a text that is known only at run time gets its arguments in C#, as in SignedIn = manager.Format(Texts.Domain, pattern), and is shown with {Binding SignedIn.Text}""")]
+    [Arguments("""{sgt:Localize Argument0={Binding UserName}, Text={StaticResource Pattern}}""", """Text is the source text and cannot be {StaticResource Pattern}; a text that is known only at run time gets its arguments in C#, as in SignedIn = manager.Format(Texts.Domain, pattern), and is shown with {Binding SignedIn.Text}""")]
+    [Arguments("""{sgt:Localize {x:Null}, {Binding UserName}}""", """Text is the source text and cannot be {x:Null}""")]
+    [Arguments("""{sgt:Localize '{0} files', 3}""", """Text '{0} files' starts with '{', which XAML reads as a markup extension; write '{}{0} files' for a text""")]
+    [Arguments("""{sgt:Localize '{Files}', {Binding Files}}""", """write '{}{Files}' for a text""")]
+    [Arguments("""{sgt:Localize '{Binding} of {Total}', {Binding Total}}""", """write '{}{Binding} of {Total}' for a text""")]
+    [Arguments("""{sgt:Localize '{Static}', 3}""", """write '{}{Static}' for a text""")]
+    [Arguments("""{sgt:Localize '{CompiledBinding}', 3}""", """write '{}{CompiledBinding}' for a text""")]
+    public void Run_When_AValueIsWrittenWhereATextOrCountBelongs_Then_SGT3008SaysWhatToWrite(string usage, string message)
+    {
+        var result = WpfGeneratorHarness.Run(new WpfTestProject().AddControl("Main", "<TextBlock Text=\"" + usage + "\" />"));
+
+        result.Ids.Should().Equal(new[] { "SGT3008" }, WpfHarnessResult.Describe(result.GeneratorDiagnostics));
+        result.GeneratorDiagnostics.Single().GetMessage(System.Globalization.CultureInfo.InvariantCulture).Should().EndWith(message);
+    }
+
+    [Test]
+    [Arguments("""<sgt:Localize Text="{Binding Caption}" />""", "Text is the source text and cannot be bound; write Value={Binding Caption} instead")]
+    [Arguments("""<sgt:Localize><sgt:Localize.Text><Binding Path="Caption" /></sgt:Localize.Text></sgt:Localize>""", "Text is the source text and cannot be bound; give the binding as the Value instead")]
+    [Arguments("""<sgt:Localize Text="{Binding UserName} signed in" />""", "{Localize} on 'Text' could not be read: {Binding UserName} cannot stand inside a text; write \"{}{UserName} signed in\" and add {Binding UserName} as an argument")]
+    [Arguments("""<sgt:Localize Text="{Binding Pattern}"><Binding Path="UserName" /></sgt:Localize>""", "{Localize} on 'Text' could not be read: Text is the source text and cannot be bound; a text that is known only at run time gets its arguments in C#, as in SignedIn = manager.Format(Texts.Domain, pattern), and is shown with {Binding SignedIn.Text}")]
+    [Arguments("""<sgt:Localize><sgt:Localize.Text><x:Null /></sgt:Localize.Text></sgt:Localize>""", "Text is the source text and cannot be an element")]
+    [Arguments("""<sgt:Plural Text="One file" PluralText="Many files"><sgt:Plural.Value><Binding Path="Files" /></sgt:Plural.Value></sgt:Plural>""", "a plural has no Value; write Count={Binding FileCount} for the number, or, for a finished plural from C#, use {Binding Files.Text} instead of {Plural}")]
+    public void Run_When_AnElementHasAValueWhereATextOrCountBelongs_Then_SGT3008SaysWhatToWrite(string element, string message)
+    {
+        var result = WpfGeneratorHarness.Run(new WpfTestProject().AddControl("Main", "<TextBlock><TextBlock.Text>" + element + "</TextBlock.Text></TextBlock>"));
+
+        result.Ids.Should().Equal(new[] { "SGT3008" }, WpfHarnessResult.Describe(result.GeneratorDiagnostics));
+        result.GeneratorDiagnostics.Single().GetMessage(System.Globalization.CultureInfo.InvariantCulture).Should().EndWith(message);
+    }
+
+    [Test]
+    public void Run_When_AnExtensionIsTheContentOfAnElement_Then_SGT3008NamesNoProperty()
+    {
+        var result = WpfGeneratorHarness.Run(new WpfTestProject().AddControl("Main", """<Button><sgt:Localize Text="{Binding Caption}" /></Button>"""));
+
+        result.Ids.Should().Equal(new[] { "SGT3008" }, WpfHarnessResult.Describe(result.GeneratorDiagnostics));
+        result.GeneratorDiagnostics.Single().GetMessage(System.Globalization.CultureInfo.InvariantCulture).Should().StartWith("{Localize} could not be read: Text is the source text");
+    }
+
+    [Test]
+    [Arguments("{sgt:Localize 'Write {{Binding Name}} for {0}', {Binding UserName}}")]
+    [Arguments("{sgt:Localize '{}{local:0.0 kg}', {sgt:Arg local, {Binding Weight}}}")]
+    public void Run_When_ATextHasABraceThatStartsNoExtension_Then_NothingIsReported(string usage)
+    {
+        var result = WpfGeneratorHarness.Run(new WpfTestProject().AddControl("Main", "<TextBlock xmlns:local=\"clr-namespace:Probe\" Text=\"" + usage + "\" />"));
+
+        result.GeneratorDiagnostics.Should().BeEmpty(WpfHarnessResult.Describe(result.GeneratorDiagnostics));
+    }
+
+    [Test]
+    [Arguments("{sgt:Localize Value={Binding Pattern}, Argument0={Binding UserName}}")]
+    [Arguments("{sgt:Localize Argument1={Binding UserName}}")]
+    public void Run_When_ArgumentsHaveNoText_Then_SGT3026WarnsThatTheyAreNotShown(string usage)
+    {
+        var result = WpfGeneratorHarness.Run(new WpfTestProject().AddControl("Main", "<TextBlock Text=\"" + usage + "\" />"));
+
+        result.Ids.Should().Equal(new[] { "SGT3026" }, WpfHarnessResult.Describe(result.GeneratorDiagnostics));
+        result.GeneratorDiagnostics.Single().Severity.Should().Be(Microsoft.CodeAnalysis.DiagnosticSeverity.Warning);
+        result.GeneratorDiagnostics.Single().GetMessage(System.Globalization.CultureInfo.InvariantCulture).Should().StartWith("{Localize} has arguments but no Text, so they are not shown;");
+    }
+
+    [Test]
     [Arguments("""<TextBlock Text="{sgt:Localize '{}{Done} of {Total}', {Binding Done}, {Binding Sub.Total}}" />""")]
     [Arguments("""<TextBlock Text="{sgt:Localize '{}{Done} of {Total}', {Binding Path=Done}, {Binding ElementName=Box, Path=Text.Total}}" />""")]
     [Arguments("""<TextBlock Text="{sgt:Localize '{}{Who} {Other}', {sgt:Arg Who, {Binding A}}, {sgt:Arg Placeholder=Other, Value={Binding B}}}" />""")]
@@ -107,14 +200,16 @@ public class TextChecksTest
     [Arguments("""<TextBlock Text="{sgt:Localize Value={Binding Status}, Context=Short}" />""")]
     [Arguments("""<TextBlock Text="{sgt:Localize 'Status: {0}', Value={Binding Status}}" />""")]
     [Arguments("""<TextBlock Text="{sgt:Plural '{}{0} file', '{}{0} files', Count={Binding FileCount}}" />""")]
-    [Arguments("""<TextBlock Text="{sgt:Plural '{}{Count} file', '{}{Count} files', {Binding Count}}" />""")]
+    [Arguments("""<TextBlock Text="{sgt:Plural '{}{Count} file', '{}{Count} files', Count={Binding Count}}" />""")]
+    [Arguments("""<TextBlock Text="{sgt:Plural '{}{FileCount} file', '{}{FileCount} files', {TemplateBinding FileCount}, Count=FileCount}" />""")]
+    [Arguments("""<TextBlock Text="{sgt:Plural '{}{0} file', '{}{0} files', Count={x:Null}, NullText='No files yet'}" />""")]
     [Arguments("""<TextBlock Text="{sgt:Plural '{}{Done} of {Total} file', '{}{Done} of {Total} files', {Binding Done}, {Binding Total}, Count=Total}" />""")]
     [Arguments("""<TextBlock Text="{sgt:Plural '{}{Total} file', '{}{Total} files', Count={Binding Total}}" />""")]
     [Arguments("""<TextBlock Text="{sgt:Plural 'One file', 'Many files', Count=3}" />""")]
     [Arguments("""<TextBlock Text="{sgt:Plural '{}{0} file', '{}{0} files', Count={Binding FileCount}, NullText='No files yet'}" />""")]
-    [Arguments("""<TextBlock Text="{sgt:Plural '{}{Count} file', '{}{Count} files', {Binding Count}, NullText='No files yet', Context=Disk}" />""")]
+    [Arguments("""<TextBlock Text="{sgt:Plural '{}{Count} file', '{}{Count} files', Count={Binding Count}, NullText='No files yet', Context=Disk}" />""")]
     [Arguments("""<TextBlock Text="{sgt:Plural '{}{0} file', '{}{0} files', Count={Binding FileCount}, NullText=''}" />""")]
-    [Arguments("""<TextBlock><TextBlock.Text><sgt:Plural Text="{}{Count} file" PluralText="{}{Count} files" NullText="No files yet"><Binding Path="Count" /></sgt:Plural></TextBlock.Text></TextBlock>""")]
+    [Arguments("""<TextBlock><TextBlock.Text><sgt:Plural Text="{}{Count} file" PluralText="{}{Count} files" Count="Count" NullText="No files yet"><Binding Path="Count" /></sgt:Plural></TextBlock.Text></TextBlock>""")]
     [Arguments("""<TextBlock Text="{sgt:Localize '{}{Total:N2} or {Total:N2}', {Binding Total}}" />""")]
     [Arguments("""<TextBlock Text="{sgt:Localize '{}{0}', {x:Static SystemParameters.CaptionHeight}}" />""")]
     [Arguments("""<TextBlock Text="{sgt:Localize '{}{0}', Argument0={Binding Source={x:Static SystemParameters.CaptionHeight}}}" />""")]
@@ -156,7 +251,7 @@ public class TextChecksTest
     [Arguments("""{sgt:Localize '{}{Who} signed in', {sgt:Arg {x:Static Names.Who}, Carol}}""", "its Placeholder is not a text; the build cannot check which hole it fills; write the name as a text, as in {sgt:Arg Placeholder, ...}")]
     [Arguments("""{sgt:Localize '{}{Who} signed in', Argument1={Binding}}""", "No name for Argument1={Binding} in '{Who} signed in': the binding has no path; it fills only the hole {1}, and a named hole without its argument stays visible, so name it with {sgt:Arg Placeholder, ...}")]
     [Arguments("""{sgt:Localize '{}{Text} signed in', {Binding Source={sgt:Localize Carol}}}""", "the binding has no path; it fills only the hole {0}")]
-    [Arguments("""{sgt:Plural '{}{Count} file', '{}{Count} files', 3}""", "No name for the argument 3 in '{Count} file'/'{Count} files': a literal value has no name; it fills only the hole {0}")]
+    [Arguments("""{sgt:Plural '{}{Count} file', '{}{Count} files', 3, Count=3}""", "No name for the argument 3 in '{Count} file'/'{Count} files': a literal value has no name; it fills only the hole {0}")]
     public void Run_When_AnArgumentOfANamedTextHasNoName_Then_SGT3006SaysItHasOnlyItsNumber(string usage, string message)
     {
         var result = WpfGeneratorHarness.Run(new WpfTestProject().AddControl("Main", "<TextBlock Text=\"" + usage + "\" />"));
@@ -196,7 +291,7 @@ public class TextChecksTest
 
     [Test]
     [Arguments("""{sgt:Localize '{}{0} by {Author}', Carol}""", "{Author}")]
-    [Arguments("""{sgt:Plural '{}{0} of {Total} file', '{}{0} of {Total} files', 3}""", "{Total}")]
+    [Arguments("""{sgt:Plural '{}{0} of {Total} file', '{}{0} of {Total} files', 3, Count=3}""", "{Total}")]
     public void Run_When_TheUnnamedArgumentFillsANumberedHole_Then_TheNamedHoleIsReportedToo(string usage, string hole)
     {
         var result = WpfGeneratorHarness.Run(new WpfTestProject().AddControl("Main", "<TextBlock Text=\"" + usage + "\" />"));
@@ -225,12 +320,54 @@ public class TextChecksTest
     }
 
     [Test]
+    [Arguments("""{sgt:Plural 'One file', 'Many files'}""", "'One file'/'Many files'")]
+    [Arguments("""{sgt:Plural '{}{Count} file', '{}{Count} files', {Binding Count}}""", "'{Count} file'/'{Count} files'")]
+    [Arguments("""{sgt:Plural '{}{Done} of {Total} file', '{}{Done} of {Total} files', {Binding Done}, {Binding Total}}""", "'{Done} of {Total} file'/'{Done} of {Total} files'")]
+    public void Run_When_APluralHasNoCount_Then_SGT3011SaysWhatToSet(string usage, string where)
+    {
+        var result = WpfGeneratorHarness.Run(new WpfTestProject().AddControl("Main", "<TextBlock Text=\"" + usage + "\" />"));
+
+        result.Ids.Should().Equal(new[] { "SGT3011" }, WpfHarnessResult.Describe(result.GeneratorDiagnostics));
+        result.GeneratorDiagnostics.Single().Severity.Should().Be(Microsoft.CodeAnalysis.DiagnosticSeverity.Error);
+        result.GeneratorDiagnostics.Single().GetMessage(System.Globalization.CultureInfo.InvariantCulture).Should().Be(where + " has no count; set Count={Binding ...}, Count=<argument name> or a number such as Count=2");
+    }
+
+    [Test]
     public void Run_When_TheCountIsNotAWholeNumber_Then_SGT3011SaysItIsNeitherANameNorAWholeNumber()
     {
         var result = WpfGeneratorHarness.Run(new WpfTestProject().AddControl("Main", """<TextBlock Text="{sgt:Plural '{}{0} file', '{}{0} files', Count=2.5}" />"""));
 
         result.Ids.Should().Equal(new[] { "SGT3011" }, WpfHarnessResult.Describe(result.GeneratorDiagnostics));
         result.GeneratorDiagnostics.Single().GetMessage(System.Globalization.CultureInfo.InvariantCulture).Should().EndWith("has Count='2.5', which is neither an argument name nor a whole number");
+    }
+
+    [Test]
+    [Arguments("""<TextBlock Text="{sgt:Plural '{}{0} file', '{}{0} files', Count={TemplateBinding FileCount}}" />""", 12, "Count={TemplateBinding FileCount} fails when the XAML loads, because WPF passes {Plural} no TemplateBinding there; write Count={Binding FileCount, RelativeSource={RelativeSource TemplatedParent}}, or give it as a positional argument and set Count=FileCount")]
+    [Arguments("""<TextBlock Text="{sgt:Localize 'Tag {0}', Argument0={TemplateBinding Tag}}" />""", 12, "Argument0={TemplateBinding Tag} fails when the XAML loads, because WPF passes {Localize} no TemplateBinding there; write Argument0={Binding Tag, RelativeSource={RelativeSource TemplatedParent}}, or give it as a positional argument")]
+    [Arguments("""<TextBlock Text="{sgt:Localize Value={TemplateBinding Property=Tag}}" />""", 12, "Value={TemplateBinding Property=Tag} fails when the XAML loads, because WPF passes {Localize} no TemplateBinding there; write Value={Binding Tag, RelativeSource={RelativeSource TemplatedParent}}")]
+    [Arguments("""<TextBlock Text="{sgt:Localize Value={TemplateBinding Grid.Row}}" />""", 12, "Value={TemplateBinding Grid.Row} fails when the XAML loads, because WPF passes {Localize} no TemplateBinding there; write Value={Binding ..., RelativeSource={RelativeSource TemplatedParent}}")]
+    [Arguments("""<TextBlock><TextBlock.Text><sgt:Localize Text="Tag {0}"><TemplateBinding Property="Tag" /></sgt:Localize></TextBlock.Text></TextBlock>""", 58, "the content argument <TemplateBinding Property=\"Tag\"/> fails when the XAML loads, because WPF passes {Localize} no TemplateBinding there; write <Binding Path=\"Tag\" RelativeSource=\"{RelativeSource TemplatedParent}\"/>, or give it as a positional argument")]
+    public void Run_When_ATemplateBindingIsNotAPositionalArgument_Then_SGT3203SaysWhatToWrite(string body, int column, string message)
+    {
+        var result = WpfGeneratorHarness.Run(new WpfTestProject().AddControl("Main", body));
+
+        result.Ids.Should().Equal(new[] { "SGT3203" }, WpfHarnessResult.Describe(result.GeneratorDiagnostics));
+        var diagnostic = result.GeneratorDiagnostics.Single();
+        diagnostic.Severity.Should().Be(Microsoft.CodeAnalysis.DiagnosticSeverity.Error);
+        diagnostic.GetMessage(System.Globalization.CultureInfo.InvariantCulture).Should().Be(message);
+        ExtensionsTest.Position(diagnostic).Should().Be((File, 5, column));
+    }
+
+    [Test]
+    [Arguments("""<TextBlock Text="{sgt:Localize 'Tag {0}', {TemplateBinding Tag}}" />""")]
+    [Arguments("""<TextBlock Text="{sgt:Localize 'Tag {W}', Argument0={sgt:Arg W, {TemplateBinding Tag}}}" />""")]
+    [Arguments("""<TextBlock Text="{sgt:Localize Value={Binding Tag, RelativeSource={RelativeSource TemplatedParent}}}" />""")]
+    [Arguments("""<TextBlock Text="{sgt:Plural '{}{FileCount} file', '{}{FileCount} files', Count={Binding FileCount, RelativeSource={RelativeSource TemplatedParent}}}" />""")]
+    public void Run_When_TheTemplatedParentIsBoundInAFormThatLoads_Then_NothingIsReported(string body)
+    {
+        var result = WpfGeneratorHarness.Run(new WpfTestProject().AddControl("Main", body));
+
+        result.GeneratorDiagnostics.Should().BeEmpty(WpfHarnessResult.Describe(result.GeneratorDiagnostics));
     }
 
     [Test]

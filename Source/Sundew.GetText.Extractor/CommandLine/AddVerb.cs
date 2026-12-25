@@ -62,9 +62,9 @@ internal sealed class AddVerb : IVerb
     public bool Verbose { get; private set; }
 
     /// <summary>
-    /// Gets a value indicating whether to read each .csproj as XML instead of asking MSBuild for its values.
+    /// Gets a value indicating whether to read only each project file instead of asking MSBuild for the project's name and settings.
     /// </summary>
-    public bool NoEvaluate { get; private set; }
+    public bool NoMsBuild { get; private set; }
 
     /// <inheritdoc/>
     public void Configure(IArgumentsBuilder argumentsBuilder)
@@ -73,7 +73,7 @@ internal sealed class AddVerb : IVerb
         argumentsBuilder.AddOptional(null, "plural-forms", () => this.PluralForms, x => this.PluralForms = x, "The Plural-Forms header to write, such as \"nplurals=2; plural=(n != 1);\", for a language whose rule sgx does not know, or instead of the one it knows", true);
         argumentsBuilder.AddSwitch(null, "dry-run", this.DryRun, x => this.DryRun = x, "Reports what would be written and writes nothing");
         argumentsBuilder.AddOptionalList(null, "project", this.projects, "Adds the languages only to the projects whose names match these globs; takes the values up to the next option, so put the languages before it");
-        argumentsBuilder.AddSwitch(null, "no-evaluate", this.NoEvaluate, x => this.NoEvaluate = x, "Reads each .csproj as XML instead of asking MSBuild for its values: faster, but values from Directory.Build.props, imports and properties are not seen");
+        argumentsBuilder.AddSwitch(null, NoMsBuildOption.Name, this.NoMsBuild, x => this.NoMsBuild = x, NoMsBuildOption.HelpText);
         argumentsBuilder.AddSwitch("v", "verbose", this.Verbose, x => this.Verbose = x, "Prints more detail");
         argumentsBuilder.AddRequiredValues("languages", this.languages, "The languages to start, as .NET names them, such as da, pt-BR or sr-Latn");
     }

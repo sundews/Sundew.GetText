@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <TargetFrameworks>net11.0;net10.0;net8.0</TargetFrameworks>
-    <!-- The XAML types live in Sundew.GetText, mapped to xmlns:sgt="https://github.com/sundews/Sundew.GetText". -->
+    <!-- The XAML types live in Sundew.GetText, mapped to xmlns:sgt="http://sundew.dev/gettext". -->
     <RootNamespace>Sundew.GetText</RootNamespace>
     <!-- The package promises NativeAOT; the trim and AOT analyzers run on every target (net8.0 and up). -->
     <IsAotCompatible>true</IsAotCompatible>

@@ -136,6 +136,42 @@ public class ConverterTranslationTest
     }
 
     [Test]
+    public void Translate_When_TheConverterFailsAgain_Then_OnlyTheFirstErrorOfEachTypeOfAConverterAndATextIsTraced()
+    {
+        using var trace = new TraceRecorder("ConverterAgainProbe");
+        Func<object?, object?> fail = value => value is string ? throw new FormatException("ConverterAgainProbe " + value) : throw new InvalidCastException("ConverterAgainProbe " + value);
+        var converter = new object();
+        var manager = Danish();
+
+        for (var value = 0; value < 5; value++)
+        {
+            // Each row of a list has a request of its own.
+            Request(null, "Row: {0}", new FakeConversion(fail, null, converter)).Translate(manager, WithValue(value), null).Should().Be("Row: ");
+        }
+
+        trace.Messages.Should().ContainSingle().Which.Should().Contain("ConverterAgainProbe 0; the value shows as nothing. The same kind of error of this converter and text is not traced again.");
+        Request(null, "Row: {0}", new FakeConversion(fail, null, converter)).Translate(manager, WithValue("a"), null);
+        Request("Menu", "Row: {0}", new FakeConversion(fail, null, converter)).Translate(manager, WithValue(1), null);
+        Request(null, "Other row: {0}", new FakeConversion(fail, null, converter)).Translate(manager, WithValue(1), null);
+        Request(null, "Row: {0}", new FakeConversion(fail)).Translate(manager, WithValue(1), null);
+        trace.Messages.Should().HaveCount(5);
+    }
+
+    [Test]
+    public void Translate_When_TheConverterReturnsAnError_Then_ItsValueIsShownAndTheErrorIsTraced()
+    {
+        using var trace = new TraceRecorder("ConverterReturnsProbe");
+        var withValue = new FakeConversion(_ => "Open") { GetError = _ => new InvalidCastException("ConverterReturnsProbe") };
+        var withoutValue = new FakeConversion(_ => null) { GetError = _ => new InvalidCastException("ConverterReturnsProbe") };
+
+        Request(null, string.Empty, withValue).Translate(Danish(), WithValue(1), null).Should().Be("Åbn");
+        Request(null, string.Empty, withoutValue).Translate(Danish(), WithValue(1), null).Should().BeEmpty();
+        trace.Messages.Should().HaveCount(2);
+        trace.Messages[0].Should().Contain("returned the error InvalidCastException: ConverterReturnsProbe; the value it returned with the error is shown.");
+        trace.Messages[1].Should().Contain("returned the error InvalidCastException: ConverterReturnsProbe; the value shows as nothing.");
+    }
+
+    [Test]
     public void Translate_When_TheValueIsALocalizableTextWithoutAConverter_Then_ItIsTranslatedInItsOwnDomainAndContext()
     {
         var text = new LocalizableText(OwnDomain, "Status", "Working…");
@@ -188,9 +224,12 @@ public class ConverterTranslationTest
 
         public List<(object? Value, string Culture, object? Parameter)> Calls { get; } = new List<(object? Value, string Culture, object? Parameter)>();
 
-        public override object? Convert(object? value, CultureInfo culture)
+        public Func<object?, Exception?> GetError { get; init; } = static _ => null;
+
+        public override object? Convert(object? value, CultureInfo culture, out Exception? error)
         {
             this.Calls.Add((value, culture.Name, this.Parameter));
+            error = this.GetError(value);
             return this.convert(value);
         }
 

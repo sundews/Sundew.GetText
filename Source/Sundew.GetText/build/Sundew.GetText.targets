@@ -49,6 +49,33 @@
     <AdditionalFiles Include="@(SundewGetTextPo)" />
   </ItemGroup>
 
+  <!--
+    The project's own wrapper methods for the analyzer: <SundewGetTextAlias Include="Tr" As="L" />, or Include="L" As="Tr". The compiler sees
+    properties only, so the items are joined to Tr=L||LC=TrC just before the SDK writes its editorconfig file, which is an input of the compiler
+    and is written only when it changes. The transform keeps every item, also several with one Include, such as L=Tr||L=Translate. A line end would end the value there, and # or ; would start a comment. An alias that cannot be used is ignored here:
+    sgx reports it (SGX0021).
+
+    The generator writes the wrapper itself into the project's Texts for an item with Generate="true". It gets only the items with a Generate,
+    joined to Tr=L=true, so that it has nothing to do when another alias changes. A Generate that is neither true nor false goes there too, and is
+    reported (SGT1005), as is a method that cannot be generated. The items are joined when the target runs, so they may come from any file:
+    the project, Directory.Build.props, or the build files of a package.
+  -->
+  <ItemGroup>
+    <CompilerVisibleProperty Include="SundewGetTextAliases" />
+    <CompilerVisibleProperty Include="SundewGetTextGeneratedAliases" />
+  </ItemGroup>
+  <Target Name="_SundewGetTextJoinAliases" BeforeTargets="GenerateMSBuildEditorConfigFileShouldRun;GenerateMSBuildEditorConfigFileCore">
+    <ItemGroup>
+      <_SundewGetTextGeneratedAlias Include="@(SundewGetTextAlias)" Condition="'%(SundewGetTextAlias.Generate)' != '' AND '%(SundewGetTextAlias.Generate)' != 'false'" />
+    </ItemGroup>
+    <PropertyGroup>
+      <SundewGetTextAliases>@(SundewGetTextAlias->'%(Identity)=%(As)', '||')</SundewGetTextAliases>
+      <SundewGetTextAliases>$([System.Text.RegularExpressions.Regex]::Replace($(SundewGetTextAliases), '[\r\n]', ' ').Replace('#', '?').Replace(';', '?'))</SundewGetTextAliases>
+      <SundewGetTextGeneratedAliases>@(_SundewGetTextGeneratedAlias->'%(Identity)=%(As)=%(Generate)', '||')</SundewGetTextGeneratedAliases>
+      <SundewGetTextGeneratedAliases>$([System.Text.RegularExpressions.Regex]::Replace($(SundewGetTextGeneratedAliases), '[\r\n]', ' ').Replace('#', '?').Replace(';', '|'))</SundewGetTextGeneratedAliases>
+    </PropertyGroup>
+  </Target>
+
   <PropertyGroup>
     <!-- A .mo is compiled again when msgfmt from GettextToolsDir, these targets or the tasks (_SundewGetTextTaskAssembly, below) are newer than it. -->
     <_SundewGetTextToolsDir Condition="'$(GettextToolsDir)' != ''">$([MSBuild]::EnsureTrailingSlash('$(GettextToolsDir)'))</_SundewGetTextToolsDir>

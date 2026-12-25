@@ -51,6 +51,29 @@ public class LiveTextTest
     }
 
     [Test]
+    public Task Live_When_ALiveTextInCodeIsItselfAnArgumentAndChanges_Then_TheControlsUpdate()
+    {
+        return AvaloniaUi.Run(() =>
+        {
+            using var language = new LanguageScope("da");
+            using var catalogs = RegisterCatalogs();
+            var model = new LiveViewModel("alice", 1);
+            model.SignedIn[0] = model.Job.Progress;
+            var view = AvaloniaUi.Show(new LiveView { DataContext = model });
+            new[] { view.Signed.Text, view.Status.Text }.Should().Equal("Logget ind som 1 fil", "Tilstand: Logget ind som 1 fil");
+
+            model.Job.Progress.Count = 5;
+            AvaloniaUi.Pump();
+            new[] { view.Signed.Text, view.Status.Text }.Should().Equal("Logget ind som 5 filer", "Tilstand: Logget ind som 5 filer");
+
+            LanguageScope.Set("de");
+            AvaloniaUi.Pump();
+            view.Signed.Text.Should().Be("Angemeldet als 5 Dateien");
+            AvaloniaUi.Close(view);
+        });
+    }
+
+    [Test]
     public Task Live_When_TheLanguageChanges_Then_TheLiveTextsShowTheNewLanguage()
     {
         return AvaloniaUi.Run(() =>

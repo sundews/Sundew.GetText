@@ -28,6 +28,9 @@ internal static class XamlScan
     // Argument0 to Argument9, as the extensions declare them.
     private const int ArgumentPropertyCount = 10;
 
+    private const string PluralFromCode = "use {Binding Files.Text} instead of {Plural}";
+    private const string FormatFromCode = "a text that is known only at run time gets its arguments in C#, as in SignedIn = manager.Format(Texts.Domain, pattern), and is shown with {Binding SignedIn.Text}";
+
     private static readonly HashSet<string> ExtensionNames = new HashSet<string>(StringComparer.Ordinal) { "Localize", "LocalizeExtension", "Plural", "PluralExtension" };
 
     /// <summary>
@@ -187,7 +190,7 @@ internal static class XamlScan
     private static XamlUsage ReadSyntaxUsage(XElement scope, MarkupExtensionSyntax syntax, XamlTypeName type, XamlUsageContext context, string property, int line, int column, XamlDialect dialect)
     {
         var isPlural = IsPlural(type);
-        var values = new UsageValues(isPlural);
+        var values = new UsageValues(isPlural, scope, dialect, isElement: false);
         var firstArgument = isPlural ? 2 : 1;
         for (var index = 0; index < syntax.Positional.Count; index++)
         {
@@ -213,7 +216,7 @@ internal static class XamlScan
     {
         var (line, column) = GetPosition(element);
         var type = new XamlTypeName(element.Name.NamespaceName, element.Name.LocalName);
-        var values = new UsageValues(IsPlural(type));
+        var values = new UsageValues(IsPlural(type), element, dialect, isElement: true);
         foreach (var attribute in element.Attributes())
         {
             if (attribute.IsNamespaceDeclaration || attribute.Name.NamespaceName.Length != 0)
@@ -262,7 +265,10 @@ internal static class XamlScan
             values.SetNamed(member, null, () => elementValue, childLine, childColumn);
         }
 
-        return values.ToUsage(line, column, type, context, string.Empty);
+        // The property is known when a property element, such as TextBlock.Text, holds the extension.
+        var parent = element.Parent?.Name.LocalName ?? string.Empty;
+        var propertyDot = parent.IndexOf('.');
+        return values.ToUsage(line, column, type, context, propertyDot < 0 ? string.Empty : parent.Substring(propertyDot + 1));
     }
 
     private static XamlUsageContext GetElementContext(XElement element, XamlDialect dialect)
@@ -389,6 +395,12 @@ internal static class XamlScan
     private sealed class UsageValues
     {
         private readonly bool isPlural;
+        private readonly XElement scope;
+        private readonly XamlDialect dialect;
+        private readonly bool isElement;
+        private readonly List<string> extensionsInText = new List<string>();
+        private readonly List<string> correctedTexts = new List<string>();
+        private string? valueAdvice;
         private string? text;
         private string? pluralText;
         private string? context;
@@ -400,15 +412,30 @@ internal static class XamlScan
         private XamlValue? converterParameter;
         private string? error;
 
-        public UsageValues(bool isPlural)
+        public UsageValues(bool isPlural, XElement scope, XamlDialect dialect, bool isElement)
         {
             this.isPlural = isPlural;
+            this.scope = scope;
+            this.dialect = dialect;
+            this.isElement = isElement;
         }
 
         public List<XamlArgument> Arguments { get; } = new List<XamlArgument>();
 
         public void SetLiteral(string name, MarkupValue value)
         {
+            if (XamlValueReader.IsKnownExtension(this.scope, value, this.dialect))
+            {
+                this.AddNotAText(name, XamlValueReader.Read(this.scope, value, this.dialect), false);
+                return;
+            }
+
+            if (name is "Text" or "PluralText" && XamlValueReader.FindExtensionsInText(this.scope, value.Text, this.dialect) is { Count: > 0 } extensions)
+            {
+                this.AddExtensionsInText(value.Text, extensions);
+                return;
+            }
+
             if (value.IsExtension)
             {
                 this.AddError(name + " '" + value.Text + "' starts with '{', which XAML reads as a markup extension; write '{}" + value.Text + "' for a text");
@@ -446,7 +473,7 @@ internal static class XamlScan
                 case "NullText" when this.isPlural:
                     if (literal is null)
                     {
-                        this.AddError(name + " takes a text");
+                        this.AddNotAText(name, read(), true);
                     }
                     else
                     {
@@ -459,6 +486,9 @@ internal static class XamlScan
                     return;
                 case "Value" when !this.isPlural:
                     this.value = read();
+                    return;
+                case "Value":
+                    this.AddError("a plural has no Value; write Count={Binding FileCount} for the number, or, for a finished plural from C#, " + PluralFromCode);
                     return;
                 case "Converter":
                     // Also on a plural, which has no Converter: the checks report it (SGT3019) and sgx still extracts the plural.
@@ -481,6 +511,19 @@ internal static class XamlScan
 
         public XamlUsage ToUsage(int line, int column, XamlTypeName type, XamlUsageContext usageContext, string property)
         {
+            // The advice depends on the other values, which may be written after the text.
+            if (this.extensionsInText.Count != 0)
+            {
+                var isCount = this.extensionsInText.TrueForAll(x => x == this.count?.Raw);
+                this.AddError(string.Join(", ", this.extensionsInText) + " cannot stand inside a text; write " + string.Join(" and ", this.correctedTexts)
+                    + (isCount ? string.Empty : (this.correctedTexts.Count == 1 ? " and add " : ", and add ") + string.Join(", ", this.extensionsInText.Select(x => this.GetPlaceholder(x).Argument)) + (this.extensionsInText.Count == 1 ? " as an argument" : " as arguments")));
+            }
+
+            if (this.valueAdvice != null)
+            {
+                this.AddError(this.value is null && this.Arguments.Count == 0 ? this.valueAdvice : FormatFromCode);
+            }
+
             return new XamlUsage(
                 line,
                 column,
@@ -500,6 +543,83 @@ internal static class XamlScan
                 Converter = this.converter,
                 ConverterParameter = this.converterParameter,
             };
+        }
+
+        private void AddNotAText(string name, XamlValue value, bool isElement)
+        {
+            var isSourceText = name is "Text" or "PluralText";
+            var isBinding = value.IsBound && value.Kind != XamlValueKind.Arg;
+            this.AddError(name + (isSourceText ? " is the source text and " : " takes a written text and ")
+                + (isBinding ? "cannot be bound" : isElement ? "cannot be an element" : "cannot be " + value.Raw));
+            if (!isSourceText)
+            {
+                return;
+            }
+
+            if (!this.isPlural)
+            {
+                this.valueAdvice = this.GetValueAdvice(value, isBinding, isElement);
+            }
+            else if (isBinding && !this.error!.Contains(PluralFromCode))
+            {
+                // Once, also when both texts are bound.
+                this.AddError("for a finished plural from C#, " + PluralFromCode);
+            }
+        }
+
+        private string? GetValueAdvice(XamlValue value, bool isBinding, bool isElement)
+        {
+            if (isElement)
+            {
+                return isBinding ? "give the binding as the Value instead" : null;
+            }
+
+            // WPF passes the Value only bindings and texts, and no TemplateBinding.
+            var isWpf = this.dialect == XamlDialect.Wpf;
+            string? written;
+            if (isBinding)
+            {
+                written = isWpf && value.Kind == XamlValueKind.TemplateBinding
+                    ? "{Binding " + XamlValueReader.GetTemplatedParentPath(value) + ", RelativeSource={RelativeSource TemplatedParent}}"
+                    : value.Raw;
+            }
+            else if (value.IsDynamicResource)
+            {
+                // WPF sets no dynamic resource on a property of a markup extension.
+                written = isWpf ? null : value.Raw;
+            }
+            else if (value.Kind == XamlValueKind.Static || MarkupExtensionSyntax.GetTypeToken(value.Raw) is "StaticResource" or "StaticResourceExtension")
+            {
+                written = isWpf ? "{Binding Source=" + value.Raw + "}" : value.Raw;
+            }
+            else
+            {
+                written = null;
+            }
+
+            return written is null ? null : "write Value=" + written + " instead";
+        }
+
+        private void AddExtensionsInText(string text, List<string> extensions)
+        {
+            foreach (var extension in extensions)
+            {
+                text = text.Replace(extension, "{" + this.GetPlaceholder(extension).Name + "}");
+                if (!this.extensionsInText.Contains(extension))
+                {
+                    this.extensionsInText.Add(extension);
+                }
+            }
+
+            var escaped = (text.StartsWith("{", StringComparison.Ordinal) ? "{}" : string.Empty) + text;
+            this.correctedTexts.Add(this.isElement ? "\"" + escaped + "\"" : "'" + escaped.Replace("\\", "\\\\").Replace("'", "\\'") + "'");
+        }
+
+        // The placeholder that shows an extension, and the argument that fills it: a binding names it by its path, another value needs an sgt:Arg.
+        private (string Name, string Argument) GetPlaceholder(string extension)
+        {
+            var value = XamlValueReader.Read(this.scope, MarkupValue.Extension(extension), this.dialect);
+            return value.Name is { } name ? (name, extension) : ("Value", "{sgt:Arg Value, " + extension + "}");
         }
 
         private void AddError(string message)

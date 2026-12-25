@@ -80,7 +80,7 @@ public class SuppressionsTest
         folder.Write("App/Code.cs", Pragmas);
         folder.Write("App/Views/Broken.xaml", "<UserControl");
         folder.Write("App/Views/Main.xaml", """
-            <UserControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:sgt="https://github.com/sundews/Sundew.GetText">
+            <UserControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:sgt="http://sundew.dev/gettext">
               <TextBlock Text="{sgt:Localize}" />
             </UserControl>
             """);

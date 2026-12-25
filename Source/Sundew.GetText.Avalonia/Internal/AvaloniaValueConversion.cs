@@ -7,6 +7,7 @@
 
 namespace Sundew.GetText.Internal;
 
+using System;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Data;
@@ -38,16 +39,18 @@ internal sealed class AvaloniaValueConversion : XamlValueConversion
     }
 
     /// <inheritdoc/>
-    public override object? Convert(object? value, CultureInfo culture)
+    public override object? Convert(object? value, CultureInfo culture, out Exception? error)
     {
-        return Unwrap(this.converter.Convert(value, typeof(object), this.Parameter, culture));
+        error = null;
+        return Unwrap(this.converter.Convert(value, typeof(object), this.Parameter, culture), ref error);
     }
 
-    private static object? Unwrap(object? result)
+    private static object? Unwrap(object? result, ref Exception? error)
     {
         if (result is BindingNotification notification)
         {
-            return notification.HasValue ? Unwrap(notification.Value) : null;
+            error ??= notification.Error;
+            return notification.HasValue ? Unwrap(notification.Value, ref error) : null;
         }
 
         return result == AvaloniaProperty.UnsetValue || result == BindingOperations.DoNothing ? null : result;

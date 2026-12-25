@@ -213,7 +213,7 @@ public class ExtractCommandTest
                 Done }
             """);
         folder.Write("App/Views/Main.xaml", """
-            <UserControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:sgt="https://github.com/sundews/Sundew.GetText">
+            <UserControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:sgt="http://sundew.dev/gettext">
               <StackPanel><TextBlock Text="{sgt:Localize Open}" />
                 <TextBlock Text="{sgt:Localize 'Total: {0:N2}', Argument0={Binding Total}}" />
               </StackPanel>

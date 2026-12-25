@@ -8,6 +8,7 @@
 namespace Sundew.GetText.Xaml.Generator.Xaml;
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Xml.Linq;
 using Sundew.GetText.Internal;
@@ -21,6 +22,9 @@ internal static class XamlValueReader
 {
     private const string ArgName = "Arg";
     private const string ArgExtensionName = "ArgExtension";
+    private const string ExtensionSuffix = "Extension";
+
+    private static readonly char[] AttachedProperty = { '.', ':' };
 
     /// <summary>
     /// Reads a value written in an attribute or in a markup extension.
@@ -127,6 +131,108 @@ internal static class XamlValueReader
             (XamlDialect.Avalonia, "MultiBinding") => XamlValueKind.MultiBinding,
             _ => XamlValueKind.OtherExtension,
         };
+    }
+
+    /// <summary>
+    /// Determines whether a value is a markup extension that is known as one, such as <c>{Binding Files}</c>, rather than a text that starts
+    /// with a brace, such as <c>{0} files</c> or <c>{Files}</c>.
+    /// </summary>
+    /// <param name="scope">The element whose namespace prefixes apply.</param>
+    /// <param name="value">The value as written.</param>
+    /// <param name="dialect">The dialect.</param>
+    /// <returns><see langword="true"/> for a known markup extension.</returns>
+    public static bool IsKnownExtension(XElement scope, MarkupValue value, XamlDialect dialect)
+    {
+        return IsKnownExtension(scope, value, dialect, out var type)
+
+            // An extension of a library or the application, such as {local:Title}.
+            || (type != null && XamlNamespaces.GetClrNamespace(type.XmlNamespace) != null);
+    }
+
+    /// <summary>
+    /// Finds the markup extensions that are written inside a text, such as <c>{Binding UserName}</c> in <c>Hello {Binding UserName}</c>, where XAML
+    /// reads them as text. One of a CLR namespace is not found: <c>{local:0.0 kg}</c> may be a placeholder with a format.
+    /// </summary>
+    /// <param name="scope">The element whose namespace prefixes apply.</param>
+    /// <param name="text">The text.</param>
+    /// <param name="dialect">The dialect.</param>
+    /// <returns>The extensions as written, in order.</returns>
+    public static List<string> FindExtensionsInText(XElement scope, string text, XamlDialect dialect)
+    {
+        var found = new List<string>();
+        var start = text.IndexOf('{');
+        while (start >= 0)
+        {
+            var next = start + 1;
+            if (next < text.Length && text[next] == '{')
+            {
+                // An escaped brace.
+                next++;
+            }
+            else if (GetEnd(text, start) is var end && end > 0)
+            {
+                var extension = text.Substring(start, end - start);
+                if (extension.Any(char.IsWhiteSpace) && IsKnownExtension(scope, MarkupValue.Extension(extension), dialect, out _))
+                {
+                    found.Add(extension);
+                    next = end;
+                }
+            }
+
+            start = text.IndexOf('{', next);
+        }
+
+        return found;
+    }
+
+    private static int GetEnd(string text, int start)
+    {
+        var depth = 0;
+        for (var index = start; index < text.Length; index++)
+        {
+            depth += text[index] == '{' ? 1 : text[index] == '}' ? -1 : 0;
+            if (depth == 0)
+            {
+                return index + 1;
+            }
+        }
+
+        return -1;
+    }
+
+    private static bool IsKnownExtension(XElement scope, MarkupValue value, XamlDialect dialect, out XamlTypeName? type)
+    {
+        type = null;
+        if (!value.IsExtension || !MarkupExtensionSyntax.TryParse(value.Text, out var syntax, out _))
+        {
+            return false;
+        }
+
+        type = XamlNamespaces.ResolvePrefixed(scope, syntax!.Type);
+        var name = type.Name.EndsWith(ExtensionSuffix, StringComparison.Ordinal) ? type.Name.Substring(0, type.Name.Length - ExtensionSuffix.Length) : type.Name;
+        if (type.XmlNamespace == XamlNamespaces.Xaml)
+        {
+            return name is "Bind" or "Static" or "Null" or "Type" or "Reference" or "Array" or "True" or "False";
+        }
+
+        if (type.XmlNamespace == XamlNamespaces.GetPresentation(dialect))
+        {
+            return Classify(type, dialect) != XamlValueKind.OtherExtension
+                || name is "StaticResource" or "DynamicResource" or "ThemeResource" or "RelativeSource" or "OnPlatform" or "OnFormFactor";
+        }
+
+        return XamlNamespaces.IsSundewGetText(type.XmlNamespace);
+    }
+
+    /// <summary>
+    /// Gets the path of the binding to the templated parent that does what a TemplateBinding does.
+    /// </summary>
+    /// <param name="value">The TemplateBinding.</param>
+    /// <returns>The path, or <c>...</c> when it is not known.</returns>
+    public static string GetTemplatedParentPath(XamlValue value)
+    {
+        // The path of an attached property is written in another way than its name.
+        return value.Name is null || value.Raw.IndexOfAny(AttachedProperty) >= 0 ? "..." : value.Name;
     }
 
     private static bool IsDynamicResource(XamlTypeName type, XamlDialect dialect)

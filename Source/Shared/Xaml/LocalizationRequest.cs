@@ -177,12 +177,27 @@ internal sealed class LocalizationRequest
 
         try
         {
-            return conversion.Convert(input.Value, manager.Culture);
+            var converted = conversion.Convert(input.Value, manager.Culture, out var error);
+            if (error != null)
+            {
+                this.TraceConverterError(conversion, "returned the error", error, converted is null ? "the value shows as nothing" : "the value it returned with the error is shown");
+            }
+
+            return converted;
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            Trace.TraceWarning($"Sundew.GetText: the Converter {conversion} of {this} threw {exception.GetType().Name}: {exception.Message}; the value shows as nothing.");
+            this.TraceConverterError(conversion, "threw", exception, "the value shows as nothing");
             return null;
+        }
+    }
+
+    private void TraceConverterError(XamlValueConversion conversion, string verb, Exception error, string consequence)
+    {
+        // Once: the converter is called again for every change of the value, and for every element that shows the text, such as the rows of a list.
+        if (ConverterErrors.IsFirst(conversion.Converter, this, error))
+        {
+            Trace.TraceWarning($"Sundew.GetText: the Converter {conversion} of {this} {verb} {error.GetType().Name}: {error.Message}; {consequence}. The same kind of error of this converter and text is not traced again.");
         }
     }
 

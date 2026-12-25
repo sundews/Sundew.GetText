@@ -133,7 +133,7 @@ public class CompiledXamlTest
 
             view.Files.Text.Should().Be("1 file");
             view.CountTotal.Text.Should().Be("1 of 1 file");
-            view.OnlyArgument.Text.Should().Be("1 file");
+            view.NamedCount.Text.Should().Be("1 file");
             view.ConstantCount.Text.Should().Be("2 files");
             model.FileCount = 5;
             model.Total = 10;
@@ -141,13 +141,13 @@ public class CompiledXamlTest
 
             view.Files.Text.Should().Be("5 files");
             view.CountTotal.Text.Should().Be("1 of 10 files");
-            view.OnlyArgument.Text.Should().Be("5 files");
+            view.NamedCount.Text.Should().Be("5 files");
             LanguageScope.Set("da");
             AvaloniaUi.Pump();
 
             view.Files.Text.Should().Be("5 filer");
             view.CountTotal.Text.Should().Be("1 af 10 filer");
-            view.OnlyArgument.Text.Should().Be("5 filer");
+            view.NamedCount.Text.Should().Be("5 filer");
             view.ConstantCount.Text.Should().Be("2 filer");
             view.PluralContext.Text.Should().Be("5 diskfiler");
             model.FileCount = 1;
@@ -313,6 +313,26 @@ public class CompiledXamlTest
             AvaloniaUi.Pump();
 
             Parts(view.PlainCard).Should().Equal("Open", "5 files", "3 files");
+            AvaloniaUi.Close(view);
+        });
+    }
+
+    [Test]
+    public Task Plural_When_ATemplateBindingCounts_Then_TheFormFollowsTheTemplatedParent()
+    {
+        return AvaloniaUi.Run(() =>
+        {
+            using var language = new LanguageScope("en");
+            using var catalogs = TestCatalogs.Register();
+            var view = AvaloniaUi.Show(new TemplatesView { DataContext = new ViewModel() });
+
+            Parts(view.CountCard).Should().Equal("1 file", "1 file");
+            view.CountCard.FileCount = 3;
+            AvaloniaUi.Pump();
+            Parts(view.CountCard).Should().Equal("3 files", "3 files");
+            LanguageScope.Set("da");
+            AvaloniaUi.Pump();
+            Parts(view.CountCard).Should().Equal("3 filer", "3 filer");
             AvaloniaUi.Close(view);
         });
     }

@@ -76,7 +76,7 @@ internal sealed class SgxEnvironment
     public bool EvaluateProjects { get; init; }
 
     /// <summary>
-    /// Gets a copy of the environment that reads each .csproj as XML (<c>--no-evaluate</c>).
+    /// Gets a copy of the environment that reads each .csproj as XML (<c>--no-msbuild</c>).
     /// </summary>
     /// <returns>The copy.</returns>
     public SgxEnvironment WithoutEvaluation()

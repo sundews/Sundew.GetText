@@ -491,21 +491,32 @@ public class LiveTextFollowTest
     }
 
     [Test]
-    public void Follow_When_NewFollowersComeAfterCollectedOnes_Then_TheCollectedOnesAreRemovedWithoutARaise()
+    [Arguments(0)]
+    [Arguments(5)]
+    [Arguments(700)]
+    public void Follow_When_NewFollowersComeAfterCollectedOnes_Then_TheCollectedOnesAreRemovedWithoutARaise(int collectedEarly)
     {
+        // A garbage collection while the first followers are added, as another test may cause, moves the counts at which the list is cleaned.
+        // So the test only relies on the rule: the list is cleaned before it holds more than twice the relays it had after the last clean.
+        const int Forgotten = 1000;
         var live = new FakeLive("one");
-        var forgotten = FollowAndForgetMany(live, 2000);
+        var forgotten = FollowAndForgetMany(live, collectedEarly);
+        CollectUntil(() => forgotten.TrueForAll(follower => !IsAlive(follower)));
+        forgotten.AddRange(FollowAndForgetMany(live, Forgotten - collectedEarly));
         CollectUntil(() => forgotten.TrueForAll(follower => !IsAlive(follower)));
         var calls = 0;
-        var kept = Enumerable.Range(0, 100).Select(_ => new LiveTextFollower(() => calls++)).ToList();
+        var kept = Enumerable.Range(0, Forgotten + 1).Select(_ => new LiveTextFollower(() => calls++)).ToList();
 
         kept.ForEach(follower => follower.Follow(Shown(live)));
 
-        LiveTextFollower.GetListeners(live).Relays.Should().BeLessThan(2000);
+        LiveTextFollower.GetListeners(live).Should().Be((kept.Count, true));
         live.HandlerCount.Should().Be(1);
         live.Raise(nameof(ILocalized.Text));
-        calls.Should().Be(100);
-        LiveTextFollower.GetListeners(live).Should().Be((100, true));
+        calls.Should().Be(kept.Count);
+        LiveTextFollower.GetListeners(live).Should().Be((kept.Count, true));
+
+        // The live text holds the followers only weakly.
+        GC.KeepAlive(kept);
     }
 
     [Test]
@@ -754,8 +765,9 @@ public class LiveTextFollowTest
             this.convert = convert;
         }
 
-        public override object? Convert(object? value, CultureInfo culture)
+        public override object? Convert(object? value, CultureInfo culture, out Exception? error)
         {
+            error = null;
             return this.convert(value);
         }
     }

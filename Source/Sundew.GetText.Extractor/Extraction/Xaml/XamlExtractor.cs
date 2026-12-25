@@ -211,6 +211,18 @@ internal sealed class XamlExtractor
                 var isPlural = IsPlural(name);
                 if (values.Text is null)
                 {
+                    if (values.BoundProperties.FirstOrDefault(x => x.StartsWith("Text=", StringComparison.Ordinal) || x.StartsWith('=')) is { } boundText)
+                    {
+                        this.Report(SgxDiagnostics.InvalidUsage, path, usage.Line, usage.Column, "the markup extension cannot be read (" + WinUIXaml.WrittenText.DescribeBound(isPlural, boundText.Substring(0, boundText.IndexOf('=', StringComparison.Ordinal))) + "); it is skipped");
+                        continue;
+                    }
+
+                    if (values.TextIsMarkup)
+                    {
+                        this.Report(SgxDiagnostics.InvalidUsage, path, usage.Line, usage.Column, "the Text is given by another markup extension, so sgx cannot see it; nothing is extracted");
+                        continue;
+                    }
+
                     // In a Setter the Value is on each styled element, such as the Value a Converter maps to the text to translate.
                     this.AddValueOnly(path, usage.Line, usage.Column, hasBoundValue || usage.Kind == WinUIModel.UsageKind.SetterValue, values.Context);
                     continue;

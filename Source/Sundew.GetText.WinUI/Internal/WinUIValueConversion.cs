@@ -7,6 +7,7 @@
 
 namespace Sundew.GetText.Internal;
 
+using System;
 using System.Globalization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Data;
@@ -37,8 +38,9 @@ internal sealed class WinUIValueConversion : XamlValueConversion
     }
 
     /// <inheritdoc/>
-    public override object? Convert(object? value, CultureInfo culture)
+    public override object? Convert(object? value, CultureInfo culture, out Exception? error)
     {
+        error = null;
         var result = this.converter.Convert(value!, typeof(object), this.Parameter!, culture.Name);
         return ReferenceEquals(result, DependencyProperty.UnsetValue) ? null : result;
     }

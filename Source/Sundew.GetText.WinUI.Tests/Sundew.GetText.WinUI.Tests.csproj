@@ -13,6 +13,7 @@
     <Compile Include="..\Shared\Xaml\ArgumentAssembler.cs" Link="Linked\ArgumentAssembler.cs" />
     <Compile Include="..\Shared\Xaml\ArgumentInput.cs" Link="Linked\ArgumentInput.cs" />
     <Compile Include="..\Shared\Xaml\ArgumentNameEntry.cs" Link="Linked\ArgumentNameEntry.cs" />
+    <Compile Include="..\Shared\Xaml\ConverterErrors.cs" Link="Linked\ConverterErrors.cs" />
     <Compile Include="..\Shared\Xaml\CountConverter.cs" Link="Linked\CountConverter.cs" />
     <Compile Include="..\Shared\Xaml\IUiThread.cs" Link="Linked\IUiThread.cs" />
     <Compile Include="..\Shared\Xaml\LiveTextCollector.cs" Link="Linked\LiveTextCollector.cs" />

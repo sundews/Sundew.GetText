@@ -16,6 +16,7 @@ using Microsoft.CodeAnalysis;
 using Sundew.GetText.Generator.Model;
 using Sundew.GetText.Internal;
 using Sundew.GetText.WinUI.Generator.Model;
+using Sundew.GetText.WinUI.Generator.Xaml;
 
 /// <summary>
 /// Builds the argument names of each XAML file and checks them (SGT3002 to SGT3007, SGT3011, SGT3025).
@@ -79,7 +80,7 @@ internal sealed class NameTableBuilder
         var elementForm = element.ElementArguments.Where(x => this.IsLocalizations(x.Owner) && (this.arg is null || SymbolEqualityComparer.Default.Equals(this.resolver.Resolve(x.Type), this.arg))).ToList();
         foreach (var text in texts.Where(x => x.Kind == ExtensionKind.Plural))
         {
-            this.CheckCount(filePath, text, count);
+            this.CheckCount(filePath, element, text, attached, elementForm, count);
         }
 
         this.CheckNumbers(filePath, element, texts, attached, elementForm, count);
@@ -236,6 +237,12 @@ internal sealed class NameTableBuilder
             && text.Names.Any(x => NamedHoles.TryParseIndex(x, out var number) && number == index && elementForm.All(y => y.Name != x));
     }
 
+    private static bool IsFormattedWithCount(TextUsage text, List<ArgumentUse> attached, List<ElementArgument> elementForm)
+    {
+        return text.Kind == ExtensionKind.Plural && text.Layout == NamedLayout.Numbered
+            && !text.Names.Any(x => NamedHoles.TryParseIndex(x, out var number) && (elementForm.Any(y => y.Name == x) || attached.Any(y => y.Index == number)));
+    }
+
     private static string GetNumberAdvice(TextUsage text, ArgumentUse? count)
     {
         if (text.Kind != ExtensionKind.Plural || count is null || text.Usage.Values!.Count != null)
@@ -264,8 +271,7 @@ internal sealed class NameTableBuilder
         foreach (var text in texts.Where(x => x.Layout is NamedLayout.Named or NamedLayout.Numbered))
         {
             // A plural whose numbered holes have no argument is formatted with its count, so {0} is the count.
-            var isFormattedWithCount = text.Kind == ExtensionKind.Plural && text.Layout == NamedLayout.Numbered
-                && !text.Names.Any(x => NamedHoles.TryParseIndex(x, out var number) && (elementForm.Any(y => y.Name == x) || attached.Any(y => y.Index == number)));
+            var isFormattedWithCount = IsFormattedWithCount(text, attached, elementForm);
             foreach (var hole in text.Names)
             {
                 if (!NamedHoles.TryParseIndex(hole, out var number)
@@ -294,14 +300,21 @@ internal sealed class NameTableBuilder
         }
     }
 
-    private void CheckCount(string filePath, TextUsage text, ArgumentUse? count)
+    private void CheckCount(string filePath, XamlElementScan element, TextUsage text, List<ArgumentUse> attached, List<ElementArgument> elementForm, ArgumentUse? count)
     {
         var countName = text.Usage.Values!.Count;
         if (countName is null)
         {
+            var hasValue = element.Arguments.Any(x => x.Index == ArgumentUse.ValueIndex && this.IsLocalizations(x.Owner));
             if (count is null)
             {
-                this.diagnostics.Add(DiagnosticInfo.At(Diagnostics.PluralWithoutCount, filePath, text.Usage.Line, text.Usage.Column, text.Where, "has no count; set sgt:Localizations.Count on the element, or Count=<argument name>"));
+                this.diagnostics.Add(DiagnosticInfo.At(Diagnostics.PluralWithoutCount, filePath, text.Usage.Line, text.Usage.Column, text.Where, "has no count; set sgt:Localizations.Count on the element, or Count=<argument name>" + (hasValue ? "; sgt:Localizations.Value is not the count: for a finished plural from C#, " + WrittenText.PluralFromCode : string.Empty)));
+            }
+            else if (hasValue && text.Names.Contains("0") && IsFormattedWithCount(text, attached, elementForm) && !elementForm.Any(x => x.HasUnknownName))
+            {
+                // At run time the Value fills {0} before the count does.
+                var name = count.DerivedName is { } derived ? ", or write {" + derived + "} for the count" : string.Empty;
+                this.diagnostics.Add(DiagnosticInfo.At(Diagnostics.PluralWithoutCount, filePath, text.Usage.Line, text.Usage.Column, text.Where, "shows sgt:Localizations.Value as {0} instead of the count; remove the Value" + name + "; for a finished plural from C#, " + WrittenText.PluralFromCode));
             }
 
             return;
@@ -310,7 +323,8 @@ internal sealed class NameTableBuilder
         if (!text.Names.Contains(countName))
         {
             var names = text.Names.Count == 0 ? "no names" : string.Join(", ", text.Names.Select(x => "{" + x + "}"));
-            this.diagnostics.Add(DiagnosticInfo.At(Diagnostics.PluralWithoutCount, filePath, text.Usage.Line, text.Usage.Column, text.Where, "has Count='" + countName + "', which names no argument of the text (it has " + names + ")"));
+            var advice = long.TryParse(countName, NumberStyles.Integer, CultureInfo.InvariantCulture, out _) ? "; write a number as sgt:Localizations.Count=\"" + countName + "\" on the element" : string.Empty;
+            this.diagnostics.Add(DiagnosticInfo.At(Diagnostics.PluralWithoutCount, filePath, text.Usage.Line, text.Usage.Column, text.Where, "has Count='" + countName + "', which names no argument of the text (it has " + names + ")" + advice));
         }
     }
 

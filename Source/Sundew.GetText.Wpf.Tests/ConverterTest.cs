@@ -12,6 +12,8 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Markup;
 using AwesomeAssertions;
 using Sundew.GetText.Tests.Infrastructure;
 using Sundew.GetText.Wpf.Tests.Infrastructure;
@@ -157,6 +159,29 @@ public class ConverterTest
     }
 
     [Test]
+    public async Task Converter_When_ItThrowsForManyValues_Then_ItIsTracedOnce()
+    {
+        using var language = new LanguageScope("en");
+        using var trace = new TraceRecorder("WpfConverterError");
+        var converter = new DelegateConverter(x => throw new InvalidCastException("WpfConverterError " + x));
+        var model = new ViewModel();
+        var block = new TextBlock { DataContext = model };
+        var binding = new LocalizeExtension("Files: {0}") { Value = new Binding(nameof(ViewModel.FileCount)), Converter = converter, Domain = "WpfConverterErrors" }.ProvideValue(new SetterProvider());
+        block.SetBinding(TextBlock.TextProperty, (BindingBase)binding!);
+        for (var count = 1; count <= 20; count++)
+        {
+            model.FileCount = count;
+            await WpfXaml.Pump();
+        }
+
+        LanguageScope.Set("da");
+        await WpfXaml.Pump();
+
+        block.Text.Should().Be("Files: ");
+        trace.Messages.Should().Equal("Sundew.GetText: the Converter DelegateConverter of {Localize Text='Files: {0}', Domain=WpfConverterErrors, Converter=DelegateConverter} threw InvalidCastException: WpfConverterError 0; the value shows as nothing. The same kind of error of this converter and text is not traced again.");
+    }
+
+    [Test]
     public async Task Converter_When_TheElementIsDropped_Then_ItIsCollectedAlthoughTheConverterLives()
     {
         using var language = new LanguageScope("en");
@@ -208,5 +233,22 @@ public class ConverterTest
         var presenter = (ContentPresenter)System.Windows.Media.VisualTreeHelper.GetChild(template, 0);
         var templated = (TextBlock)System.Windows.Media.VisualTreeHelper.GetChild(presenter, 0);
         return new[] { ((TextBlock)panel.Children[0]).Text, templated.Text, ((TextBlock)panel.Children[2]).Text };
+    }
+
+    /// <summary>
+    /// A setter as the target, for which the extension returns its binding.
+    /// </summary>
+    private sealed class SetterProvider : IServiceProvider, IProvideValueTarget
+    {
+        private readonly System.Windows.Setter setter = new();
+
+        public object TargetObject => this.setter;
+
+        public object TargetProperty => typeof(System.Windows.Setter).GetProperty(nameof(System.Windows.Setter.Value))!;
+
+        public object? GetService(Type serviceType)
+        {
+            return serviceType == typeof(IProvideValueTarget) ? this : null;
+        }
     }
 }

@@ -62,6 +62,59 @@ public class PluralTest
     }
 
     [Test]
+    public void Run_When_APluralHasAValueButNoCount_Then_SGT3011SaysHowToShowAPluralFromCode()
+    {
+        var project = new WinUITestProject().AddPage("Main", """
+            <TextBlock Text="{sgt:Plural Text='One file', PluralText='Many files'}" sgt:Localizations.Value="{x:Bind ViewModel.Files, Mode=OneWay}" />
+            """);
+
+        var result = WinUIGeneratorHarness.Run(project);
+
+        result.Ids.Should().Equal("SGT3011");
+        result.GeneratorDiagnostics.Single().GetMessage().Should().EndWith("sgt:Localizations.Value is not the count: for a finished plural from C#, use {x:Bind ViewModel.Files.Text, Mode=OneWay} instead of {Plural}");
+    }
+
+    [Test]
+    public void Run_When_ThePluralOfAnElementShowsTheValueInsteadOfItsCount_Then_SGT3011SaysWhatToWrite()
+    {
+        var project = new WinUITestProject().AddPage("Main", """
+            <TextBlock Text="{sgt:Plural Text='\{0} file', PluralText='\{0} files'}" sgt:Localizations.Value="{x:Bind ViewModel.Files, Mode=OneWay}" sgt:Localizations.Count="{x:Bind ViewModel.FileCount, Mode=OneWay}" />
+            """);
+
+        var result = WinUIGeneratorHarness.Run(project);
+
+        result.Ids.Should().Equal("SGT3011");
+        result.GeneratorDiagnostics.Single().GetMessage().Should().Be("'{0} file'/'{0} files' shows sgt:Localizations.Value as {0} instead of the count; remove the Value, or write {FileCount} for the count; for a finished plural from C#, use {x:Bind ViewModel.Files.Text, Mode=OneWay} instead of {Plural}");
+    }
+
+    [Test]
+    [Arguments("""Text="{sgt:Plural}" sgt:Localizations.Value="{x:Bind ViewModel.Files, Mode=OneWay}" """)]
+    [Arguments("""Text="{sgt:Plural Text='\{FileCount} file', PluralText='\{FileCount} files'}" ToolTipService.ToolTip="{sgt:Localize}" sgt:Localizations.Value="{x:Bind ViewModel.Status, Mode=OneWay}" sgt:Localizations.Count="{x:Bind ViewModel.FileCount, Mode=OneWay}" """)]
+    [Arguments("""Text="{sgt:Plural Text='\{0} of {1} file', PluralText='\{0} of {1} files'}" sgt:Localizations.Value="{x:Bind ViewModel.Done, Mode=OneWay}" sgt:Localizations.Argument1="{x:Bind ViewModel.FileCount, Mode=OneWay}" sgt:Localizations.Count="{x:Bind ViewModel.FileCount, Mode=OneWay}" """)]
+    public void Run_When_TheValueDoesNotTakeThePlaceOfTheCount_Then_NothingIsReported(string attributes)
+    {
+        var result = WinUIGeneratorHarness.Run(new WinUITestProject().AddPage("Main", "<TextBlock " + attributes + "/>"));
+
+        result.GeneratorDiagnostics.Should().BeEmpty(WinUIHarnessResult.Describe(result.GeneratorDiagnostics));
+    }
+
+    [Test]
+    public void Run_When_TheCountOfTheExtensionIsANumber_Then_SGT3011SaysWhereANumberIsWritten()
+    {
+        var project = new WinUITestProject().AddPage("Main", """
+            <StackPanel>
+                <TextBlock Text="{sgt:Plural Text='\{0} file', PluralText='\{0} files', Count=2}" />
+                <TextBlock Text="{sgt:Plural Text='\{0} file', PluralText='\{0} files'}" sgt:Localizations.Count="2" />
+            </StackPanel>
+            """);
+
+        var result = WinUIGeneratorHarness.Run(project);
+
+        result.Ids.Should().Equal("SGT3011");
+        result.GeneratorDiagnostics.Single().GetMessage().Should().EndWith("has Count='2', which names no argument of the text (it has {0}); write a number as sgt:Localizations.Count=\"2\" on the element");
+    }
+
+    [Test]
     public void Run_When_APluralHasANullText_Then_NothingIsReportedAndTheEntryIsUnchanged()
     {
         var project = new WinUITestProject().AddPage("Main", """

@@ -256,7 +256,7 @@ public class TargetsTest
         using var language = new LanguageScope("en");
 
         new LocalizeExtension("Signed in as {0}", "Carol") { Domain = "WpfCode" }.ProvideValue(null!).Should().Be("Signed in as Carol");
-        new PluralExtension("One file", "{0} files", 3) { Domain = "WpfCode" }.ProvideValue(null!).Should().Be("3 files");
+        new PluralExtension("One file", "{0} files") { Count = new Internal.ConstantBinding(3L), Domain = "WpfCode" }.ProvideValue(null!).Should().Be("3 files");
     }
 
     private static void Realize(FrameworkElement element)

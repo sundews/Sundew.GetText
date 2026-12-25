@@ -83,7 +83,7 @@ internal static class Diagnostics
     public static readonly DiagnosticDescriptor InvalidMarkup = new DiagnosticDescriptor(
         "SGT3008",
         "Markup extension could not be parsed",
-        "{{{0}}} on '{1}' could not be read: {2}",
+        "{0} could not be read: {1}",
         Category,
         DiagnosticSeverity.Error,
         isEnabledByDefault: true);
@@ -106,7 +106,7 @@ internal static class Diagnostics
         Category,
         DiagnosticSeverity.Error,
         isEnabledByDefault: true,
-        description: "A plural is counted by Count={Binding ...}, by the argument Count= names, or by its only argument.");
+        description: "A plural is counted by Count={Binding ...}, by the argument Count= names, or by a number such as Count=2.");
 
     /// <summary>SGT3013: the generated extension's name is taken.</summary>
     public static readonly DiagnosticDescriptor ExtensionNameTaken = new DiagnosticDescriptor(
@@ -156,6 +156,16 @@ internal static class Diagnostics
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true,
         description: "The name of an argument is the last segment of its binding path; a MultiBinding or PriorityBinding has none. Such an argument has only its number: it fills {0}, {1} and so on, and never a named hole.");
+
+    /// <summary>SGT3203: a {TemplateBinding} on a property WPF types as BindingBase.</summary>
+    public static readonly DiagnosticDescriptor TemplateBindingOnBindingProperty = new DiagnosticDescriptor(
+        "SGT3203",
+        "TemplateBinding on a binding property",
+        "{0} fails when the XAML loads, because WPF passes {1} no TemplateBinding there; write {2}{3}",
+        Category,
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        description: "Value, Argument0 to Argument9, Count and the Arguments content of the WPF extensions are bindings, and a TemplateBinding is none. A positional argument takes any value, a TemplateBinding too, and a plural is counted by it with Count=<its name>. A Binding to the templated parent works everywhere.");
 
     /// <summary>SGT3301: a ReflectionBinding value in a NativeAOT project.</summary>
     public static readonly DiagnosticDescriptor ReflectionBindingUnderAot = new DiagnosticDescriptor(
@@ -277,12 +287,22 @@ internal static class Diagnostics
         isEnabledByDefault: true,
         description: "A numbered hole takes the argument with its number, counted from 0, or the Value for {0}. Without one it shows nothing, and when that argument also has the name of another hole, both show the same value. The count of a plural is {0} only when the plural has no arguments and no named holes; otherwise name its hole.");
 
+    /// <summary>SGT3026: arguments of a translation that has no text.</summary>
+    public static readonly DiagnosticDescriptor ArgumentsWithoutText = new DiagnosticDescriptor(
+        "SGT3026",
+        "Arguments without a text",
+        "{0} has arguments but no Text, so they are not shown; write the text with their placeholders, or, for a text that is known only at run time, set its arguments in C#, as in SignedIn = manager.Format(Texts.Domain, pattern), and show it with {{Binding SignedIn.Text}}",
+        Category,
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true,
+        description: "Arguments fill the placeholders of the Text that is written in the XAML. Without a Text the extension shows its Value alone: a string is looked up as the text, but its placeholders stay unfilled.");
+
     private static readonly Dictionary<string, DiagnosticDescriptor> ById = new[]
     {
         InvalidXaml, NameWithoutArgument, ArgumentNotInText, SameDerivedName, SameName, ArgumentWithoutName, InvalidMarkup, ApplicationExtensionInLibrary,
-        PluralWithoutCount, ExtensionNameTaken, DifferentFormats, PythonFormat, StaticOnBindingProperty, MultiBindingWithoutName, ReflectionBindingUnderAot,
+        PluralWithoutCount, ExtensionNameTaken, DifferentFormats, PythonFormat, StaticOnBindingProperty, MultiBindingWithoutName, TemplateBindingOnBindingProperty, ReflectionBindingUnderAot,
         PathOnLocalizedSource, BoundValueOnLocalizedSource, WritingBindingOnLocalizedSource, BracesInNullText, ConverterOnPlural, ConverterWithoutValue,
-        ConverterParameterWithoutConverter, ConverterNotAnObject, TranslatedOnce, MisplacedNumber, NumberWithoutArgument,
+        ConverterParameterWithoutConverter, ConverterNotAnObject, TranslatedOnce, MisplacedNumber, NumberWithoutArgument, ArgumentsWithoutText,
     }.ToDictionary(x => x.Id);
 
     /// <summary>

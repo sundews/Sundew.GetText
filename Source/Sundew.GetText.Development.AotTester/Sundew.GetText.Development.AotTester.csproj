@@ -37,6 +37,14 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Wrapper methods that the source generator writes into Texts (check 20), in either order. -->
+    <SundewGetTextAlias Include="Tr" As="L" Generate="true" />
+    <SundewGetTextAlias Include="TrC" As="LC" Generate="true" />
+    <SundewGetTextAlias Include="LN" As="TrN" Generate="true" />
+    <SundewGetTextAlias Include="LNC" As="TrNC" Generate="true" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- br.po's Plural-Forms formula is not built in: the plural generator turns it into a method. Also found by the default **\*.po items. -->
     <SundewGetTextPo Include="Catalogs\br.po" />
     <!-- The test project's catalogs, embedded under this app's domain. -->

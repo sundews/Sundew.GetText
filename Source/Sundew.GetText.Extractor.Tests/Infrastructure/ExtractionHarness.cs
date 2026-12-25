@@ -15,6 +15,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Sundew.GetText.Extractor.Extraction;
 using Sundew.GetText.Extractor.Extraction.CSharp;
 using Sundew.GetText.Extractor.Extraction.Xaml;
+using Sundew.GetText.Generator.Analysis;
 
 /// <summary>
 /// Runs sgx's extractors on source text.
@@ -29,14 +30,15 @@ internal static class ExtractionHarness
     /// </summary>
     /// <param name="code">The code.</param>
     /// <param name="aliases">The aliases, or <see langword="null"/> for none.</param>
+    /// <param name="generated">The names of the aliases whose method is generated, or <see langword="null"/> for none.</param>
     /// <returns>The texts and diagnostics.</returns>
-    public static ExtractionResult ExtractCSharp(string code, IReadOnlyDictionary<string, AliasKind>? aliases = null)
+    public static ExtractionResult ExtractCSharp(string code, IReadOnlyDictionary<string, AliasKind>? aliases = null, IReadOnlySet<string>? generated = null)
     {
         var tree = CSharpSyntaxTree.ParseText(code.ReplaceLineEndings("\n"), CSharpProject.ParseOptions, SourcePath);
         var project = CSharpProject.Create(new List<Microsoft.CodeAnalysis.SyntaxTree> { tree });
         var texts = new List<ExtractedText>();
         var diagnostics = new List<SgxDiagnostic>();
-        var extractor = new CSharpExtractor(project, texts, diagnostics, aliases);
+        var extractor = new CSharpExtractor(project, texts, diagnostics, aliases, generated);
         extractor.Extract(tree);
         var enums = EnumReader.Read(tree, project, diagnostics);
         ExtractionRun.AddEnumTexts(texts, enums, extractor.EnumLookups.Select(x => x.Context));

@@ -18,14 +18,16 @@ using Sundew.GetText.Internal;
 /// loaded, which follows a language change live.
 /// </summary>
 /// <remarks>
-/// The count is <see cref="Count"/>: a binding, a number, or the name of an argument (<c>Count=Total</c>). A plural without one is counted
-/// by its only argument, as in <c>{sgt:Plural '{}{Count} file', '{}{Count} files', {Binding Count}}</c>. While the count is not set, not
-/// bound yet, null or not a whole number, the plural shows nothing, as a binding to null does, or its <see cref="NullText"/>.
+/// The count is <see cref="Count"/>: a binding, a number, or the name of an argument (<c>Count=Total</c>). It is required:
+/// a plural without one is a build error (SGT3011) and shows its text untranslated. While the count is not bound yet, null or not a whole
+/// number, the plural shows nothing, as a binding to null does, or its <see cref="NullText"/>.
 /// </remarks>
 public class PluralExtension : MarkupExtension
 {
     private readonly object?[] positional;
     private readonly object?[] properties = new object?[ArgumentInput.ArgumentCount];
+    private object? count;
+    private bool hasCount;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="PluralExtension"/> class.
@@ -110,16 +112,28 @@ public class PluralExtension : MarkupExtension
     public string? Domain { get; set; }
 
     /// <summary>
-    /// Gets or sets the text (msgid) shown while the count is not set, not bound yet, null or not a whole number, such as
+    /// Gets or sets the text (msgid) shown while the count is not bound yet, null or not a whole number, such as
     /// <c>NullText='No files yet'</c>; <see langword="null"/> shows nothing. It is translated as a plain text with <see cref="Domain"/> and
     /// <see cref="Context"/>, and it is not formatted: there is no count to show.
     /// </summary>
     public string? NullText { get; set; }
 
     /// <summary>
-    /// Gets or sets the count: a binding, a number, or the name of an argument (<c>Count=Total</c>).
+    /// Gets or sets the count: a binding, a number, or the name of an argument (<c>Count=Total</c>). It is required.
     /// </summary>
-    public object? Count { get; set; }
+    public object? Count
+    {
+        get
+        {
+            return this.count;
+        }
+
+        set
+        {
+            this.count = value;
+            this.hasCount = true;
+        }
+    }
 
     /// <summary>
     /// Gets or sets argument 0: a binding, an sgt:Arg or a constant such as <c>Argument0=Carol</c>.
@@ -227,7 +241,7 @@ public class PluralExtension : MarkupExtension
     public override object ProvideValue(IServiceProvider serviceProvider)
     {
         return AvaloniaLocalization.Provide(
-            new ExtensionUsage(this, this.Text, this.PluralText, true, this.Context, this.Domain, this.AssemblyDomain, null, this.Count, this.positional, this.properties, this.Arguments, this.NullText),
+            new ExtensionUsage(this, this.Text, this.PluralText, true, this.Context, this.Domain, this.AssemblyDomain, null, this.Count, this.positional, this.properties, this.Arguments, this.NullText) { HasCount = this.hasCount },
             serviceProvider);
     }
 }

@@ -7,6 +7,7 @@
 
 namespace Sundew.GetText.WinUI.Tests;
 
+using System;
 using System.Globalization;
 using AwesomeAssertions;
 using Sundew.GetText.Internal;
@@ -53,8 +54,9 @@ public class SetterSlotKeyTest
         {
         }
 
-        public override object? Convert(object? value, CultureInfo culture)
+        public override object? Convert(object? value, CultureInfo culture, out Exception? error)
         {
+            error = null;
             return value;
         }
     }

@@ -1,11 +1,11 @@
 ﻿<UserControl x:Class="Sundew.GetText.Wpf.Tests.Views.DomainControl"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:sgt="https://github.com/sundews/Sundew.GetText">
+             xmlns:sgt="http://sundew.dev/gettext">
     <StackPanel>
         <TextBlock x:Name="Plain" Text="{sgt:Localize Open}" />
         <TextBlock x:Name="Named" Text="{sgt:Localize '{}{Done} of {Total} files', {Binding Done}, {Binding Total}}" />
-        <TextBlock x:Name="Counted" Text="{sgt:Plural '{}{FileCount} file', '{}{FileCount} files', {Binding FileCount}}" />
+        <TextBlock x:Name="Counted" Text="{sgt:Plural '{}{FileCount} file', '{}{FileCount} files', Count={Binding FileCount}}" />
         <TextBlock x:Name="State" Text="{sgt:Localize Value={Binding State}}" />
         <TextBlock x:Name="Templated">
             <TextBlock.Style>

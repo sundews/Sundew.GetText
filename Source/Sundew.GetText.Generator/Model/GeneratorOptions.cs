@@ -26,6 +26,7 @@ using Microsoft.CodeAnalysis.Diagnostics;
 /// <param name="CallerArgumentExpressionPolyfill">SundewGetTextCallerArgumentExpressionPolyfill.</param>
 /// <param name="PolySharpWillGenerateModuleInitializer">Whether PolySharp is referenced and will generate ModuleInitializerAttribute.</param>
 /// <param name="PolySharpWillGenerateCallerArgumentExpression">Whether PolySharp is referenced and will generate CallerArgumentExpressionAttribute.</param>
+/// <param name="GeneratedAliases">SundewGetTextGeneratedAliases: the SundewGetTextAlias items with a Generate, joined by build/Sundew.GetText.targets. The other aliases are none of the generator's business, so changing them runs nothing again.</param>
 internal sealed record GeneratorOptions(
     string RootNamespace,
     string ProjectName,
@@ -38,7 +39,8 @@ internal sealed record GeneratorOptions(
     PolyfillMode ModuleInitializerPolyfill,
     PolyfillMode CallerArgumentExpressionPolyfill,
     bool PolySharpWillGenerateModuleInitializer,
-    bool PolySharpWillGenerateCallerArgumentExpression)
+    bool PolySharpWillGenerateCallerArgumentExpression,
+    string GeneratedAliases)
 {
     /// <summary>The metadata name of ModuleInitializerAttribute.</summary>
     public const string ModuleInitializerAttributeName = "System.Runtime.CompilerServices.ModuleInitializerAttribute";
@@ -67,7 +69,8 @@ internal sealed record GeneratorOptions(
             GetPolyfillMode(Get(options, "SundewGetTextModuleInitializerPolyfill")),
             GetPolyfillMode(Get(options, "SundewGetTextCallerArgumentExpressionPolyfill")),
             PolySharpWillGenerate(options, ModuleInitializerAttributeName),
-            PolySharpWillGenerate(options, CallerArgumentExpressionAttributeName));
+            PolySharpWillGenerate(options, CallerArgumentExpressionAttributeName),
+            Get(options, "SundewGetTextGeneratedAliases") ?? string.Empty);
     }
 
     private static string? Get(AnalyzerConfigOptions options, string name)

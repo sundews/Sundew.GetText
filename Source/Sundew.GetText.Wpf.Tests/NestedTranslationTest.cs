@@ -29,9 +29,9 @@ using TUnit.Core.Executors;
 [TestExecutor<STAThreadExecutor>]
 public class NestedTranslationTest
 {
-    private const string Files = "{sgt:Plural '{}{FileCount} file', '{}{FileCount} files', {Binding FileCount}, Domain=WpfNest}";
+    private const string Files = "{sgt:Plural '{}{FileCount} file', '{}{FileCount} files', {Binding FileCount}, Count=FileCount, Domain=WpfNest}";
     private const string FilesByCount = "{sgt:Plural '{}{0} file', '{}{0} files', Count={Binding FileCount}, Domain=WpfNest}";
-    private const string FilesElement = """<sgt:Plural Text="{}{FileCount} file" PluralText="{}{FileCount} files" Domain="WpfNest"><Binding Path="FileCount" /></sgt:Plural>""";
+    private const string FilesElement = """<sgt:Plural Text="{}{FileCount} file" PluralText="{}{FileCount} files" Count="FileCount" Domain="WpfNest"><Binding Path="FileCount" /></sgt:Plural>""";
 
     [Test]
     [Arguments("{sgt:Localize 'In {0}', Argument0=" + Files + ", Domain=WpfNest}")]
@@ -404,6 +404,7 @@ public class NestedTranslationTest
     [Test]
     [Arguments("{sgt:Localize}", "In ")]
     [Arguments("{sgt:Localize 'Hi {0}', Carol, Argument0=Dave}", "In Hi {0}")]
+    [Arguments("{sgt:Plural '{}{FileCount} file', '{}{FileCount} files', {Binding FileCount}}", "In {FileCount} file")]
     public async Task Localize_When_ANestedTranslationIsWrittenWrongly_Then_EveryFormShowsTheRestOfTheText(string nested, string text)
     {
         using var language = new LanguageScope("en");

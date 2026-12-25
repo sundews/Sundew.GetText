@@ -1,6 +1,6 @@
 ﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:sgt="https://github.com/sundews/Sundew.GetText"
+             xmlns:sgt="http://sundew.dev/gettext"
              xmlns:vm="using:Sundew.GetText.Avalonia.Development.Tester.ViewModels"
              xmlns:controls="using:Sundew.GetText.Avalonia.Development.Tester.Controls"
              xmlns:lib="using:Sundew.GetText.Avalonia.Development.SampleLibrary"

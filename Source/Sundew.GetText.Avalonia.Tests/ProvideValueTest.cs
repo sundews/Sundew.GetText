@@ -193,21 +193,21 @@ public class ProvideValueTest
     }
 
     [Test]
-    public Task Plural_When_TheOnlyArgumentHasNoName_Then_ItCountsButFillsOnlyTheHoleWithItsNumber()
+    public Task Plural_When_TheBoundCountHasNoName_Then_ItCountsButFillsOnlyTheNumberedHole()
     {
         return AvaloniaUi.Run(() =>
         {
             using var language = new LanguageScope("en");
 
-            Show(new PluralExtension("{Count} file", "{Count} files", new ReflectionBinding()), 1).Should().Be("{Count} file");
-            Show(new PluralExtension("{Count} file", "{Count} files", new ReflectionBinding()), 5).Should().Be("{Count} files");
-            Show(new PluralExtension("{0} file", "{0} files", new ReflectionBinding()), 5).Should().Be("5 files");
-            Show(new PluralExtension("One file", "Many files", new ReflectionBinding()), 5).Should().Be("Many files");
+            Show(new PluralExtension("{Count} file", "{Count} files") { Count = new ReflectionBinding() }, 1).Should().Be("{Count} file");
+            Show(new PluralExtension("{Count} file", "{Count} files") { Count = new ReflectionBinding() }, 5).Should().Be("{Count} files");
+            Show(new PluralExtension("{0} file", "{0} files") { Count = new ReflectionBinding() }, 5).Should().Be("5 files");
+            Show(new PluralExtension("One file", "Many files") { Count = new ReflectionBinding() }, 5).Should().Be("Many files");
         });
 
         static string? Show(PluralExtension extension, int count)
         {
-            extension.Domain = "AvOnlyUnnamed";
+            extension.Domain = "AvUnnamedCount";
             var block = new TextBlock { DataContext = count };
             Bind(block, extension);
             return block.Text;
@@ -256,6 +256,51 @@ public class ProvideValueTest
     }
 
     [Test]
+    public Task Plural_When_ThereIsNoCount_Then_TheTextIsShownAsWrittenAndTraced()
+    {
+        return AvaloniaUi.Run(() =>
+        {
+            using var language = new LanguageScope("da");
+            using var catalogs = LocalizationManager.RegisterCatalogs("AvNoCount", new DictionaryCatalogSource().Add("da", "{FileCount} file", "{FileCount} fil", "{FileCount} filer"));
+            using var trace = new TraceRecorder("SGT3011");
+            var block = new TextBlock { DataContext = new ViewModel { FileCount = 5 } };
+
+            Provide(new PluralExtension("{FileCount} file", "{FileCount} files", new ReflectionBinding("FileCount"))).Should().Be("{FileCount} file");
+            Provide(new PluralExtension("{FileCount} file", "{FileCount} files") { Argument0 = 5 }).Should().Be("{FileCount} file");
+            Provide(new PluralExtension("{FileCount} file", "{FileCount} files") { Arguments = { new ReflectionBinding("FileCount") } }).Should().Be("{FileCount} file");
+            Provide(new PluralExtension("One file", "Many files") { NullText = "No count" }).Should().Be("One file");
+            Provide(new PluralExtension("{0} of {1} file", "{0} of {1} files", 1, 2)).Should().Be("{0} of {1} file");
+            new PluralExtension("One file", "Many files", 3).ProvideValue(new TestServiceProvider(null, null)).Should().Be("One file");
+            trace.Messages.Should().HaveCount(6);
+            trace.Messages[0].Should().Be("Sundew.GetText: {sgt:Plural '{FileCount} file', '{FileCount} files'} has no Count, so it shows its text untranslated; set Count={Binding ...}, Count=<argument name> or a number such as Count=2 (SGT3011).");
+
+            object Provide(PluralExtension extension)
+            {
+                extension.Domain = "AvNoCount";
+                return extension.ProvideValue(new TestServiceProvider(block, TextBlock.TextProperty));
+            }
+        });
+    }
+
+    [Test]
+    public Task Plural_When_TheCountIsAConstantNull_Then_TheNullTextShowsAndNothingIsTraced()
+    {
+        return AvaloniaUi.Run(() =>
+        {
+            using var language = new LanguageScope("en");
+            using var trace = new TraceRecorder("{sgt:Plural 'One constant null'");
+            var withNullText = new TextBlock();
+            var withArgument = new TextBlock();
+
+            Bind(withNullText, new PluralExtension("One constant null", "Many") { Count = null, NullText = "No count", Domain = "AvConstantNull" });
+            Bind(withArgument, new PluralExtension("One constant null", "Many", 5) { Count = null, Domain = "AvConstantNull" });
+
+            Texts(withNullText, withArgument).Should().Equal("No count", string.Empty);
+            trace.Messages.Should().BeEmpty();
+        });
+    }
+
+    [Test]
     public Task Plural_When_TheCountIsNotBoundYet_Then_ItIsEmpty()
     {
         return AvaloniaUi.Run(() =>
@@ -281,7 +326,7 @@ public class ProvideValueTest
             var countedByName = new TextBlock { DataContext = model };
 
             Bind(numbered, new PluralExtension("{0} file", "{0} files") { Count = new ReflectionBinding("Amount"), Domain = "AvNullCount" });
-            Bind(named, new PluralExtension("{Amount} file", "{Amount} files", new ReflectionBinding("Amount")) { Domain = "AvNullCount" });
+            Bind(named, new PluralExtension("{Amount} file", "{Amount} files") { Count = new ReflectionBinding("Amount"), Domain = "AvNullCount" });
             Bind(countedByName, new PluralExtension("{Done} of {Amount} file", "{Done} of {Amount} files", new ReflectionBinding("Done"), new ReflectionBinding("Amount")) { Count = "Amount", Domain = "AvNullCount" });
 
             Texts(numbered, named, countedByName).Should().Equal(string.Empty, string.Empty, string.Empty);

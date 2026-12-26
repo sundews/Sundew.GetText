@@ -1,0 +1,7 @@
+<Solution>
+  <!-- The packages that the version analysis of the build compares: all but Sundew.GetText.WinUI, see .github/workflows/dotnet.yml. -->
+  <Project Path="Sundew.GetText/Sundew.GetText.csproj" />
+  <Project Path="Sundew.GetText.Avalonia/Sundew.GetText.Avalonia.csproj" />
+  <Project Path="Sundew.GetText.Extractor/Sundew.GetText.Extractor.csproj" />
+  <Project Path="Sundew.GetText.Wpf/Sundew.GetText.Wpf.csproj" />
+</Solution>

@@ -31,7 +31,7 @@
     <!-- sgx's command line. -->
     <PackageVersion Include="Sundew.CommandLine" Version="10.0.22" />
     <PackageVersion Include="Sundew.Base.Notifications" Version="19.0.0" />
-    <PackageVersion Include="Sundew.Packaging.Publish" Version="10.0.19" />
+    <PackageVersion Include="Sundew.Packaging.Publish" Version="10.0.20" />
     <!--
       Not referenced for its own sake, see Sundew.GetText.BuildTask.Tests. Microsoft.Build.Utilities.Core 17.0.0 brings System.Drawing.Common
       4.7.0 to .NET test projects, which has a known critical severity vulnerability (NU1904); 4.7.3 is the patched 4.7.

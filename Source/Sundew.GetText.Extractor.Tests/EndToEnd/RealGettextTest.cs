@@ -79,6 +79,73 @@ public class RealGettextTest
 
     [Test]
     [RequiresGettext]
+    public async Task Update_When_GuessesAreOffAndObsoleteEntriesAreRemoved_Then_TheNewTextIsUntranslatedAndTheOldOneGone()
+    {
+        const string Old = "msgid \"Enable logging\"\nmsgstr \"Slå logning til\"\n";
+        const string Obsolete = "\n#~ msgid \"Close\"\n#~ msgstr \"Luk\"\n";
+        using var folder = new TempFolder();
+        folder.Write("App.pot", "msgid \"\"\nmsgstr \"Content-Type: text/plain; charset=UTF-8\\n\"\n\nmsgid \"Disable logging\"\nmsgstr \"\"\n");
+        foreach (var name in new[] { "guessed.po", "unguessed.po", "removed.po" })
+        {
+            folder.Write(name, Header + Old + Obsolete);
+        }
+
+        var guessed = await SgxRun.WithRealToolsAsync(folder.Path, "update", "--pot", "App.pot", "--po", "guessed.po");
+        var unguessed = await SgxRun.WithRealToolsAsync(folder.Path, "update", "--no-fuzzy-matching", "--pot", "App.pot", "--po", "unguessed.po");
+        var removed = await SgxRun.WithRealToolsAsync(folder.Path, "update", "--no-fuzzy-matching", "--remove-obsolete", "--pot", "App.pot", "--po", "removed.po");
+        var again = await SgxRun.WithRealToolsAsync(folder.Path, "update", "--pot", "App.pot", "--po", "removed.po");
+
+        guessed.ExitCode.Should().Be(ExitCodes.Success, guessed.All);
+        PoReader.ReadFile(folder.GetPath("guessed.po")).Find(new PoKey(null, "Disable logging"))!.Should().Match<PoEntry>(x => x.IsFuzzy && x.Translations[0] == "Slå logning til");
+        unguessed.ExitCode.Should().Be(ExitCodes.Success, unguessed.All);
+        var kept = PoReader.ReadFile(folder.GetPath("unguessed.po"));
+        kept.Find(new PoKey(null, "Disable logging"))!.Should().Match<PoEntry>(x => !x.IsFuzzy && x.PreviousId == null && x.Translations[0].Length == 0);
+        kept.Entries.Where(x => x.IsObsolete).Select(x => x.Id).Should().BeEquivalentTo("Enable logging", "Close");
+        removed.ExitCode.Should().Be(ExitCodes.Success, removed.All);
+        removed.Output.Should().Contain("removed-obsolete:2");
+        PoReader.ReadFile(folder.GetPath("removed.po")).Entries.Select(x => x.Id).Should().Equal("Disable logging");
+        again.Output.Should().Contain("Unchanged: " + folder.GetPath("removed.po"));
+    }
+
+    [Test]
+    [RequiresGettext]
+    public async Task Update_When_NoTextIsLeft_Then_TheFileKeepsItsHeaderAndTheNextUpdateChangesNothing()
+    {
+        using var folder = new TempFolder();
+        folder.Write("App.pot", "msgid \"\"\nmsgstr \"Content-Type: text/plain; charset=UTF-8\\n\"\n");
+        folder.Write("da.po", Header + "msgid \"Close\"\nmsgstr \"Luk\"\n");
+
+        var removed = await SgxRun.WithRealToolsAsync(folder.Path, "update", "--remove-obsolete", "App.pot");
+        var checkedAgain = await SgxRun.WithRealToolsAsync(folder.Path, "update", "--check", "App.pot");
+
+        removed.ExitCode.Should().Be(ExitCodes.Success, removed.All);
+        removed.Output.Should().Contain("removed-obsolete:1");
+        PoReader.ReadFile(folder.GetPath("da.po")).Entries.Should().BeEmpty();
+        checkedAgain.ExitCode.Should().Be(ExitCodes.Success, checkedAgain.All);
+        checkedAgain.Output.Should().Contain("Unchanged: " + folder.GetPath("da.po"));
+    }
+
+    [Test]
+    [RequiresGettext]
+    public async Task Update_When_TheGuardRemovesAGuessFromAnObsoleteEntry_Then_ThatEntryIsKept()
+    {
+        using var folder = new TempFolder();
+        folder.Write("App.pot", "msgid \"\"\nmsgstr \"Content-Type: text/plain; charset=UTF-8\\n\"\n\nmsgid \"Close a tab\"\nmsgstr \"\"\n");
+        folder.Write("da.po", Header + "#~ msgid \"Close\"\n#~ msgstr \"Luk\"\n");
+
+        var first = await SgxRun.WithRealToolsAsync(folder.Path, "update", "App.pot");
+        var second = await SgxRun.WithRealToolsAsync(folder.Path, "update", "App.pot");
+
+        first.ExitCode.Should().Be(ExitCodes.Success, first.All);
+        first.Output.Should().Contain("guard:1");
+        var po = PoReader.ReadFile(folder.GetPath("da.po"));
+        po.Find(new PoKey(null, "Close a tab"))!.Translations.Single().Should().BeEmpty();
+        po.Entries.Should().Contain(x => x.IsObsolete && x.Id == "Close" && x.Translations[0] == "Luk");
+        second.Output.Should().Contain("Unchanged: " + folder.GetPath("da.po"));
+    }
+
+    [Test]
+    [RequiresGettext]
     public async Task Compile_When_ThePoPassesTheCheck_Then_TheMoHoldsTheTranslatedEntriesAndNotTheFuzzyOnes()
     {
         using var folder = new TempFolder();
@@ -188,7 +255,7 @@ public class RealGettextTest
     internal static async Task<byte[]> MergeDirectly(TempFolder folder, string po, string pot)
     {
         var tools = RequiresGettextAttribute.Locate() ?? throw new InvalidOperationException("GNU gettext was not found.");
-        var result = await new GettextRunner(tools, new ProcessRunner()).MergeAsync(folder.GetPath(po), folder.GetPath(pot));
+        var result = await new GettextRunner(tools, new ProcessRunner()).MergeAsync(folder.GetPath(po), folder.GetPath(pot), true);
         result.ExitCode.Should().Be(0);
         return result.Output!;
     }

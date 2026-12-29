@@ -57,6 +57,16 @@ internal sealed class UpdateVerb : IVerb
     public bool Check { get; private set; }
 
     /// <summary>
+    /// Gets a value indicating whether a new text gets no guessed translation from a similar text.
+    /// </summary>
+    public bool NoFuzzyMatching { get; private set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the obsolete entries (<c>#~</c>) are removed.
+    /// </summary>
+    public bool RemoveObsolete { get; private set; }
+
+    /// <summary>
     /// Gets the folder of GNU gettext's tools, or <see langword="null"/> to search for them.
     /// </summary>
     public string? Gettext { get; private set; }
@@ -82,6 +92,8 @@ internal sealed class UpdateVerb : IVerb
         argumentsBuilder.AddOptional(null, "pot", () => this.Pot, x => this.Pot = x, "The template to merge with", true);
         argumentsBuilder.AddOptionalList(null, "po", this.poFiles, "The .po files to update; takes the values up to the next option, so put the inputs before it", true);
         argumentsBuilder.AddSwitch(null, "check", this.Check, x => this.Check = x, "Writes nothing and exits with 1 when a .po would change");
+        argumentsBuilder.AddSwitch(null, "no-fuzzy-matching", this.NoFuzzyMatching, x => this.NoFuzzyMatching = x, "Leaves new texts untranslated instead of guessing a fuzzy translation from a similar text");
+        argumentsBuilder.AddSwitch(null, "remove-obsolete", this.RemoveObsolete, x => this.RemoveObsolete = x, "Removes the obsolete entries (#~), the translations of texts that are no longer in the .pot");
         argumentsBuilder.AddOptional(null, "gettext", () => this.Gettext, x => this.Gettext = x, "The folder of GNU gettext's msgmerge and msgfmt; only this folder is used when given", true);
         argumentsBuilder.AddOptional(null, "timeout", () => this.Timeout, x => this.Timeout = x, "The seconds after which a gettext tool is stopped", defaultValueText: "120");
         argumentsBuilder.AddOptionalList(null, "project", this.projects, "Updates only the projects whose names match these globs; takes the values up to the next option, so put the inputs before it");

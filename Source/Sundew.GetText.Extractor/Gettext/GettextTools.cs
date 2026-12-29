@@ -12,7 +12,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 
 /// <summary>
-/// A folder with GNU gettext's tools, and how sgx runs them: always with the same options, <c>LC_ALL=C</c> and no <c>LANGUAGE</c>, so the
+/// A folder with GNU gettext's tools, and how sgx runs them: always with the same options for the same verb and switches, <c>LC_ALL=C</c> and no <c>LANGUAGE</c>, so the
 /// messages are English on every machine (the output bytes do not depend on the locale).
 /// </summary>
 /// <param name="Folder">The folder holding msgmerge and msgfmt.</param>

@@ -18,9 +18,9 @@ using Sundew.GetText.Extractor.Inputs;
 using Sundew.GetText.Extractor.Po;
 
 /// <summary>
-/// Runs <c>sgx update</c>: per .po, msgmerge with the fixed options, then the length-ratio guard and the placeholder-only
+/// Runs <c>sgx update</c>: per .po, msgmerge with the fixed options (and <c>--no-fuzzy-matching</c> when given), then the length-ratio guard and the placeholder-only
 /// rename on msgmerge's new fuzzy guesses, then a write only when the bytes differ, so an update with no real change leaves every file
-/// untouched.
+/// untouched. With <c>--remove-obsolete</c> the obsolete entries are removed last, those the guard put back included.
 /// </summary>
 internal static class UpdateCommand
 {
@@ -78,7 +78,7 @@ internal static class UpdateCommand
         var exitCode = ExitCodes.Success;
         foreach (var (po, pot, bytes, before) in work)
         {
-            var result = await runner.MergeAsync(po, pot).ConfigureAwait(false);
+            var result = await runner.MergeAsync(po, pot, !verb.NoFuzzyMatching).ConfigureAwait(false);
             if (result.ExitCode != 0 || result.Output is null)
             {
                 exitCode = Math.Max(exitCode, GettextSetup.WriteFailure(result, GettextRunner.MsgMerge, po, environment));
@@ -100,14 +100,16 @@ internal static class UpdateCommand
 
             var layoutDiffers = verb.Verbose && !PoWriter.GetBytes(merged).AsSpan().SequenceEqual(result.Output);
             var changes = MergePostProcessor.Process(before, merged);
+            var removedObsolete = verb.RemoveObsolete ? merged.Entries.RemoveAll(x => x.IsObsolete) : 0;
+            var isChanged = changes.HasChanges || removedObsolete > 0;
             if (layoutDiffers)
             {
-                environment.Output.WriteLine(changes.HasChanges
-                    ? "Note: sgx's PO writer lays out msgmerge's output of " + po + " differently; the guard or rename changed it, so sgx's bytes are written."
+                environment.Output.WriteLine(isChanged
+                    ? "Note: sgx's PO writer lays out msgmerge's output of " + po + " differently; the guard, a rename or --remove-obsolete changed it, so sgx's bytes are written."
                     : "Note: sgx's PO writer lays out msgmerge's output of " + po + " differently; msgmerge's bytes are kept.");
             }
 
-            var output = changes.HasChanges ? PoWriter.GetBytes(merged) : result.Output;
+            var output = isChanged ? PoWriter.GetBytes(merged) : result.Output;
             if (InputFiles.IsSameText(bytes, output))
             {
                 environment.Output.WriteLine("Unchanged: " + po);
@@ -115,6 +117,11 @@ internal static class UpdateCommand
             }
 
             var summary = Summarize(before, merged, changes);
+            if (verb.RemoveObsolete)
+            {
+                summary += string.Create(CultureInfo.InvariantCulture, $" removed-obsolete:{removedObsolete}");
+            }
+
             if (verb.Check)
             {
                 environment.Output.WriteLine("Would update: " + po + " " + summary);

@@ -210,7 +210,8 @@ internal static class MergePostProcessor
         var mergedKeys = new HashSet<PoKey>(merged.Entries.Select(x => x.Key));
         foreach (var key in sources.Distinct())
         {
-            var source = before.Find(key);
+            // The guess may also come from an entry that was obsolete already.
+            var source = before.Find(key) ?? before.Entries.FirstOrDefault(x => x.Key == key);
             if (source is null || mergedKeys.Contains(key) || source.Translations.Count == 0 || source.Translations[0].Length == 0)
             {
                 continue;

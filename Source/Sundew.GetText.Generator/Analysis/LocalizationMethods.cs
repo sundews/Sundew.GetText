@@ -14,7 +14,8 @@ using Sundew.GetText.Generator.Emit;
 
 /// <summary>
 /// The symbols of one compilation that the analyzer checks: the generated Texts (L, LC, LN, LNC, Localizable) and <c>Sundew.GetText.DomainTexts</c> (L, LC, LN, LNC).
-/// The localization manager, Catalog and ICatalog are the dynamic API and are not analyzed, except that SGT0011 checks the count text of the manager's plurals.
+/// The localization manager, Catalog and ICatalog are the dynamic API and are not analyzed, except that SGT0011 checks the count text of the manager's plurals
+/// and SGT0013 finds the strings of its GetString methods that a value converter returns.
 /// </summary>
 internal sealed class LocalizationMethods
 {
@@ -229,6 +230,19 @@ internal sealed class LocalizationMethods
     public bool IsManager(ITypeSymbol type)
     {
         return SymbolEqualityComparer.Default.Equals(type, this.localizationManager);
+    }
+
+    /// <summary>
+    /// Determines whether a method of the localization manager returns a translated string, such as GetString and GetPluralString.
+    /// </summary>
+    /// <param name="method">The method.</param>
+    /// <returns><see langword="true"/> if it does.</returns>
+    public bool IsGetString(IMethodSymbol method)
+    {
+        return SymbolEqualityComparer.Default.Equals(method.ContainingType, this.localizationManager)
+            && method.ReturnType.SpecialType == SpecialType.System_String
+            && method.Name.StartsWith("Get", System.StringComparison.Ordinal)
+            && method.Name.EndsWith("String", System.StringComparison.Ordinal);
     }
 
     /// <summary>

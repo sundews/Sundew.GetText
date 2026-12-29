@@ -36,6 +36,21 @@ dotnet tool install --global Sundew.GetText.Extractor   # the sgx command
   runs](#edit-translations-while-the-app-runs)), and `msgmerge` and `msgfmt` for `sgx`. On Windows they come from the Gettext.Tools package;
   see [Catalogs in the build](#catalogs-in-the-build) for this and the other systems.
 
+### Updating
+Update all Sundew.GetText packages to the same version together, also when `Directory.Packages.props` manages the versions. One property for
+all of them keeps them in step:
+```xml
+<PropertyGroup>
+  <SundewGetTextVersion>1.0.0</SundewGetTextVersion>
+</PropertyGroup>
+<ItemGroup>
+  <PackageVersion Include="Sundew.GetText" Version="$(SundewGetTextVersion)" />
+  <PackageVersion Include="Sundew.GetText.Avalonia" Version="$(SundewGetTextVersion)" />
+</ItemGroup>
+```
+With different versions, the restore can fail with a package downgrade (NU1109 or NU1605). If Visual Studio still reports one although the
+versions are right, reload the solution and restore again.
+
 ## How it works
 You mark the texts in C# or XAML. `sgx extract` collects them into a template, a `.pot` file. Each language gets a `.po` file, made
 from the template, which translators fill in. The build compiles each `.po` file to a `.mo` file and embeds it. At run time a text is
@@ -508,8 +523,14 @@ It is followed: when its text changes, the element changes too, also when it cha
 text alive, but the live text does not keep the element alive. When the Value changes or the converter returns another live text,
 the old one is no longer followed. The Source of a binding does not follow a live text.
 
-A converter in the Value binding itself, `Value={Binding Status, Converter=...}`, also works, but it does not run again after a
-language change.
+A converter in the Value binding itself, `Value={Binding Status, Converter=...}`, also works, but it does not run again after a language
+change. Neither does the converter of a plain binding, `Text="{Binding Status, Converter=...}"`: a string that it translated, such as
+`L("Waiting").Text`, stays in the old language until the bound value changes. So return `Localizable("Waiting")`, or the live text
+`L("Waiting")` itself, as an object and not as a string (`FuncValueConverter<Status, object>`), and give the converter to
+`{sgt:Localize}`. The analyzer warns about an `IValueConverter` or a `FuncValueConverter` that returns such a string (SGT0013). It checks
+the returned value itself, not a string put together from a translation, a variable or a helper method, and not a multi-value converter. A
+converter that returns a translated string does follow the language in `{sgt:Localize Value=..., Converter=...}`; if it is used only
+there, switch the warning off with `#pragma warning disable SGT0013`.
 
 An argument may itself be a `{sgt:Localize}` or `{sgt:Plural}`, also one with arguments of its own, as in
 `{sgt:Localize 'Found {0}', {sgt:Plural '{}{0} file', '{}{0} files', Count={Binding FileCount}}}`. It follows its bindings and a language
@@ -637,6 +658,15 @@ sgx extract --check
 sgx update --check
 sgx stats --check
 ```
+When a new text is similar to one that left the code, `update` moves the translation of the old text to the new one as a guess. A guess is
+marked fuzzy and stays out of the `.mo`, so users do not see it until a translator has approved it. `update --no-fuzzy-matching` makes no
+guesses: a new text starts untranslated, which suits a translator that translates every new text anyway, such as an AI. A translation that is
+no longer used, and was not moved, stays in the `.po` as an obsolete entry (`#~`), and comes back when the same text does.
+`update --remove-obsolete` deletes these entries.
+Give `update --check` the same options as `update`, so that it compares with the same result.
+
+`sgx --version` prints the version of `sgx`.
+
 The exit code is 0 on success, 1 for errors in the sources or a file that `--check` found out of step, 2 for wrong arguments or an input
 that cannot be read, 3 when GNU gettext is not found and 4 when a gettext tool fails.
 
@@ -985,7 +1015,8 @@ xmlns:sgt="using:Sundew.GetText"
 ```
 WinUI's markup extensions take neither positional arguments nor bindings. So the text is always named (`Text=`), as in
 `{sgt:Localize Text='Open file'}`, and the arguments are bound to attached `sgt:Localizations` properties of the same element. A quoted
-text that starts with a brace needs the escape `\` instead of `{}`, as in `'\{0} files'`.
+text that starts with a brace needs the escape `\` instead of `{}`, as in `'\{0} files'`. Without it the build fails with an error of the XAML
+compiler, WMC9997.
 
 ### WinUI forms
 The forms are those of [Translations in XAML](#translations-in-xaml), whose notes on what each form does apply here too:

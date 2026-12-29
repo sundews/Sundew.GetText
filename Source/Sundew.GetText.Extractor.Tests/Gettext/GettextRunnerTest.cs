@@ -56,7 +56,7 @@ public class GettextRunnerTest
     [Test]
     public async Task Arguments_When_Read_Then_TheyAreTheFixedOnes()
     {
-        GettextRunner.MergeArguments.Should().Equal("--quiet", "--previous", "-o", "out.po", "in.po", "in.pot");
+        GettextRunner.MergeArguments.Should().Equal("--quiet", "--previous", "--force-po", "-o", "out.po", "in.po", "in.pot");
         GettextRunner.CompileArguments.Should().Equal("-c", "--statistics", "-o", "out.mo", "in.po");
         GettextTools.Environment.Should().Contain("LC_ALL", "C");
         await Task.CompletedTask;

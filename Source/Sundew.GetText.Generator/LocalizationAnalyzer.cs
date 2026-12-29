@@ -23,7 +23,7 @@ using Sundew.GetText.Internal;
 /// <summary>
 /// Checks the calls of the localization shorthand, and of the user's own wrapper methods that are declared as aliases: texts must be extractable, plurals must fit their arguments, holes should
 /// have names, live translations must not be static, another assembly's Texts must not be imported with using static, and the count text
-/// of a plural must be the one the compiler fills in, and a wrapper of another project must not be called for a text of this one.
+/// of a plural must be the one the compiler fills in, a wrapper of another project must not be called for a text of this one, and a value converter must not return a translated string.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class LocalizationAnalyzer : DiagnosticAnalyzer
@@ -44,7 +44,8 @@ public sealed class LocalizationAnalyzer : DiagnosticAnalyzer
         Diagnostics.HoleNameTaken,
         Diagnostics.ConstantInterpolation,
         Diagnostics.WrittenCountText,
-        Diagnostics.WrapperOfAnotherProject);
+        Diagnostics.WrapperOfAnotherProject,
+        Diagnostics.TranslatedByConverter);
 
     /// <inheritdoc/>
     public override void Initialize(AnalysisContext context)
@@ -64,7 +65,25 @@ public sealed class LocalizationAnalyzer : DiagnosticAnalyzer
             compilationContext.RegisterOperationAction(x => AnalyzeMethodReference(x, methods, aliases), OperationKind.MethodReference);
             compilationContext.RegisterSymbolAction(x => AnalyzeStatic(x, methods), SymbolKind.Field, SymbolKind.Property);
             compilationContext.RegisterSyntaxNodeAction(x => AnalyzeUsing(x, methods), SyntaxKind.UsingDirective);
+            if (ValueConverters.TryCreate(methods, aliases) is { } converters)
+            {
+                compilationContext.RegisterOperationAction(x => AnalyzeReturn(x, converters), OperationKind.Return);
+            }
         });
+    }
+
+    private static void AnalyzeReturn(OperationAnalysisContext context, ValueConverters converters)
+    {
+        var translated = converters.FindTranslatedStrings(((IReturnOperation)context.Operation).ReturnedValue);
+        if (translated.Count == 0 || converters.FindConverterName(context.Operation, context.ContainingSymbol) is not { } name)
+        {
+            return;
+        }
+
+        foreach (var value in translated)
+        {
+            context.ReportDiagnostic(Diagnostic.Create(Diagnostics.TranslatedByConverter, value.Syntax.GetLocation(), name));
+        }
     }
 
     private static void AnalyzeInvocation(OperationAnalysisContext context, LocalizationMethods methods, AliasMethods? aliases)

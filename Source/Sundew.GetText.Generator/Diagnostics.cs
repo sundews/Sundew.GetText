@@ -143,6 +143,16 @@ internal static class Diagnostics
         isEnabledByDefault: true,
         description: "A wrapper such as static LocalizedText Tr(string text) => L(text) uses the domain of the project it is compiled in. sgx puts the texts of its calls into the catalog of the project that calls it, so with a wrapper of a shared library they are never translated. With Generate=\"true\" on the SundewGetTextAlias item, each project gets a wrapper of its own in its generated Texts class, with the overloads of the shorthand; a call with other arguments needs a wrapper that the project writes itself. Reported only for a static method that is declared as an alias in this project, takes nothing but its texts and values that cannot name a domain, and belongs to an assembly with a domain of its own that this project does not register catalogs for. When the application registers its catalogs for that domain in another way, or the text is one of that project's, switch the warning off, with NoWarn or #pragma warning disable SGT0012.");
 
+    /// <summary>SGT0013: a value converter returns a string that is translated already.</summary>
+    public static readonly DiagnosticDescriptor TranslatedByConverter = new DiagnosticDescriptor(
+        "SGT0013",
+        "Converter returns a translated string",
+        "The converter '{0}' returns a string that is translated already, so in a plain binding, such as {{Binding Status, Converter=...}}, it stays in the old language after a language change; return Localizable(...), or the live text itself, as an object instead of a string, and use the converter as the Converter of {{sgt:Localize}}",
+        Category,
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true,
+        description: "A binding calls its converter only when the bound value changes, not when the language does, so a string that the converter translated stays as it is. {sgt:Localize} with a Converter translates what the converter returns, a Localizable(...) or a live text such as the LocalizedText of L(...), and follows the language. Reported for the Convert method of an IValueConverter of Avalonia, WPF or WinUI and for the function of Avalonia's FuncValueConverter, when the returned value is the Text of a live text, the live text as a string, a GetString method of the localization manager or an alias that returns a string. A live text also becomes a string where the result is one, as in a FuncValueConverter<TIn, string> or in a conditional with a string: use FuncValueConverter<TIn, object>, or cast it to object. Strings put together from a translation, helper methods, variables, multi-value converters and a Convert method inherited from a class that is no converter itself are not checked. When the converter is used only in {sgt:Localize}, or the language never changes, switch the warning off, with NoWarn or #pragma warning disable SGT0013.");
+
     /// <summary>SGT1001: the project declares a non-partial Texts.</summary>
     public static readonly DiagnosticDescriptor TextsNotPartial = new DiagnosticDescriptor(
         "SGT1001",

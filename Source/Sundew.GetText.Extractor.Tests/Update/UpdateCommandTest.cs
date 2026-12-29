@@ -39,7 +39,7 @@ public class UpdateCommandTest
         result.ExitCode.Should().Be(ExitCodes.Success, result.All);
         var run = gettext.Runs.Single();
         run.Tool.Should().Be("msgmerge");
-        run.Arguments.Should().Equal("--quiet", "--previous", "-o", "out.po", "in.po", "in.pot");
+        run.Arguments.Should().Equal("--quiet", "--previous", "--force-po", "-o", "out.po", "in.po", "in.pot");
         run.Environment.Should().Contain("LC_ALL", "C");
         run.Environment.Should().ContainKey("LANGUAGE").WhoseValue.Should().BeNull();
         run.InputFiles.Should().Equal("in.po", "in.pot");
@@ -251,6 +251,59 @@ public class UpdateCommandTest
 
         result.ExitCode.Should().Be(ExitCodes.Success, result.All);
         gettext.Runs.Should().HaveCount(2);
+    }
+
+    [Test]
+    public async Task Run_When_NoFuzzyMatchingIsGiven_Then_MsgmergeIsToldNotToGuess()
+    {
+        using var folder = CreateCatalogs("Catalogs/App.pot", "Catalogs/da.po");
+        using var gettext = new FakeGettext(FakeGettext.MergeUnchanged());
+
+        var result = await SgxRun.WithFakeAsync(folder.Path, gettext, "update", "--no-fuzzy-matching", "--gettext", gettext.Folder, "Catalogs/App.pot");
+
+        result.ExitCode.Should().Be(ExitCodes.Success, result.All);
+        gettext.Runs.Single().Arguments.Should().Equal("--quiet", "--previous", "--force-po", "--no-fuzzy-matching", "-o", "out.po", "in.po", "in.pot");
+    }
+
+    [Test]
+    public async Task Run_When_RemoveObsoleteIsGiven_Then_TheEntriesTheGuardPutBackAreRemovedToo()
+    {
+        using var folder = CreateCatalogs("Catalogs/App.pot", "Catalogs/da.po");
+        using var gettext = new FakeGettext(FakeGettext.Merge(Guessed));
+
+        var result = await SgxRun.WithFakeAsync(folder.Path, gettext, "update", "--remove-obsolete", "--gettext", gettext.Folder, "Catalogs/App.pot");
+
+        result.ExitCode.Should().Be(ExitCodes.Success, result.All);
+        result.Output.Should().Contain("Updated: " + folder.GetPath("Catalogs/da.po") + " +1 ~0 -1 guard:1 rename:0 removed-obsolete:1");
+        File.ReadAllText(folder.GetPath("Catalogs/da.po")).Should().Be(Guarded[..Guarded.IndexOf("\n#~", StringComparison.Ordinal)]);
+    }
+
+    [Test]
+    public async Task Run_When_RemoveObsoleteIsCheckedWithAnObsoleteEntry_Then_TheExitCodeIs1AndNothingIsWritten()
+    {
+        using var folder = CreateCatalogs("Catalogs/App.pot", "Catalogs/da.po");
+        folder.Write("Catalogs/da.po", Guarded);
+        using var gettext = new FakeGettext(FakeGettext.MergeUnchanged());
+
+        var kept = await SgxRun.WithFakeAsync(folder.Path, gettext, "update", "--check", "--gettext", gettext.Folder, "Catalogs/App.pot");
+        var removed = await SgxRun.WithFakeAsync(folder.Path, gettext, "update", "--check", "--remove-obsolete", "--gettext", gettext.Folder, "Catalogs/App.pot");
+
+        kept.ExitCode.Should().Be(ExitCodes.Success, kept.All);
+        removed.ExitCode.Should().Be(ExitCodes.Findings, removed.All);
+        removed.Output.Should().Contain("Would update: " + folder.GetPath("Catalogs/da.po") + " +0 ~0 -0 guard:0 rename:0 removed-obsolete:1");
+        File.ReadAllText(folder.GetPath("Catalogs/da.po")).Should().Be(Guarded);
+    }
+
+    [Test]
+    public async Task Run_When_RemoveObsoleteFindsNone_Then_TheFileIsUnchanged()
+    {
+        using var folder = CreateCatalogs("Catalogs/App.pot", "Catalogs/da.po");
+        using var gettext = new FakeGettext(FakeGettext.MergeUnchanged());
+
+        var result = await SgxRun.WithFakeAsync(folder.Path, gettext, "update", "--remove-obsolete", "--gettext", gettext.Folder, "Catalogs/App.pot");
+
+        result.ExitCode.Should().Be(ExitCodes.Success, result.All);
+        result.Output.Should().Contain("Unchanged: " + folder.GetPath("Catalogs/da.po"));
     }
 
     private static TempFolder CreateCatalogs(string pot, string po)

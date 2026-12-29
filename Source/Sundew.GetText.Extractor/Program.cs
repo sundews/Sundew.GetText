@@ -9,6 +9,7 @@ namespace Sundew.GetText.Extractor;
 
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using System.Threading.Tasks;
 using Sundew.Base;
 using Sundew.CommandLine;
@@ -20,6 +21,8 @@ using Sundew.GetText.Extractor.CommandLine;
 /// </summary>
 public static class Program
 {
+    private const string VersionOption = "--version";
+
     /// <summary>
     /// The entry point.
     /// </summary>
@@ -40,6 +43,12 @@ public static class Program
     /// <returns>The exit code.</returns>
     internal static async Task<int> RunAsync(IReadOnlyList<string> args, SgxEnvironment environment)
     {
+        if (args is [VersionOption])
+        {
+            environment.Output.WriteLine(typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown");
+            return ExitCodes.Success;
+        }
+
         var parser = new CommandLineParser<int, string>();
         parser.AddVerb(new ExtractVerb(), verb => RunSafeAsync(() => ExtractCommand.RunAsync(verb, WithInputs(environment, verb.NoMsBuild)), environment));
         parser.AddVerb(new AddVerb(), verb => RunSafeAsync(() => AddCommand.RunAsync(verb, WithInputs(environment, verb.NoMsBuild)), environment));

@@ -20,7 +20,7 @@ using Sundew.GetText.Shared;
 /// <summary>
 /// Runs msgmerge and msgfmt the one way sgx ever runs them: in a fresh temporary folder with the inputs copied in as <c>in.po</c> and
 /// <c>in.pot</c>, so paths with spaces or non-ASCII characters never reach the tools, with <c>LC_ALL=C</c> and always the
-/// same options, so a no-op update is a no-op. The lines the tools print are mapped back to the real file names. A .po whose translations write
+/// same options for the same verb and switches, so a no-op update is a no-op. The lines the tools print are mapped back to the real file names. A .po whose translations write
 /// .NET formats, which <c>msgfmt -c</c> does not know, is checked as a copy without them (<see cref="TranslationFormats"/>).
 /// </summary>
 internal sealed class GettextRunner
@@ -56,9 +56,15 @@ internal sealed class GettextRunner
     }
 
     /// <summary>
-    /// Gets the arguments of msgmerge: <c>--quiet --previous -o out.po in.po in.pot</c>, nothing else, ever.
+    /// Gets the arguments of msgmerge: <c>--quiet --previous --force-po -o out.po in.po in.pot</c>. Without
+    /// <c>--force-po</c> msgmerge writes no file when nothing but the header is left.
     /// </summary>
-    public static IReadOnlyList<string> MergeArguments { get; } = new[] { "--quiet", "--previous", "-o", OutPo, InPo, InPot };
+    public static IReadOnlyList<string> MergeArguments { get; } = new[] { "--quiet", "--previous", "--force-po", "-o", OutPo, InPo, InPot };
+
+    /// <summary>
+    /// Gets the arguments of msgmerge when it must not guess: <see cref="MergeArguments"/> with <c>--no-fuzzy-matching</c>.
+    /// </summary>
+    public static IReadOnlyList<string> MergeWithoutGuessesArguments { get; } = new[] { "--quiet", "--previous", "--force-po", "--no-fuzzy-matching", "-o", OutPo, InPo, InPot };
 
     /// <summary>
     /// Gets the arguments of msgfmt: <c>-c --statistics -o out.mo in.po</c>; fuzzy entries are left out (no <c>--use-fuzzy</c>).
@@ -71,14 +77,15 @@ internal sealed class GettextRunner
     public static IReadOnlyList<string> CompileUncheckedArguments { get; } = new[] { "--statistics", "-o", OutMo, InPo };
 
     /// <summary>
-    /// Merges a .po with a template: <c>msgmerge --quiet --previous</c>.
+    /// Merges a .po with a template: <c>msgmerge --quiet --previous --force-po</c>.
     /// </summary>
     /// <param name="poPath">The .po.</param>
     /// <param name="potPath">The .pot.</param>
+    /// <param name="guess">Whether a new text gets a fuzzy guess from a similar text.</param>
     /// <returns>The result; <see cref="GettextResult.Output"/> holds the merged .po.</returns>
-    public Task<GettextResult> MergeAsync(string poPath, string potPath)
+    public Task<GettextResult> MergeAsync(string poPath, string potPath, bool guess)
     {
-        return this.RunAsync(MsgMerge, MergeArguments, poPath, null, potPath, OutPo);
+        return this.RunAsync(MsgMerge, guess ? MergeArguments : MergeWithoutGuessesArguments, poPath, null, potPath, OutPo);
     }
 
     /// <summary>

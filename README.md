@@ -48,8 +48,14 @@ all of them keeps them in step:
   <PackageVersion Include="Sundew.GetText.Avalonia" Version="$(SundewGetTextVersion)" />
 </ItemGroup>
 ```
-With different versions, the restore can fail with a package downgrade (NU1109 or NU1605). If Visual Studio still reports one although the
-versions are right, reload the solution and restore again.
+The property does not reach the `sgx` tool: its version is in the tool manifest of the repository, `dotnet-tools.json`, or, for a global
+tool, on each computer. Update the tool to the same version too; `sgx --version` shows the one in use:
+```
+dotnet tool update Sundew.GetText.Extractor --version 1.0.0            # the tool of the repository
+dotnet tool update --global Sundew.GetText.Extractor --version 1.0.0   # a global tool
+```
+With different package versions, the restore can fail with a package downgrade (NU1109 or NU1605). If Visual Studio still reports one
+although the versions are right, reload the solution and restore again.
 
 ## How it works
 You mark the texts in C# or XAML. `sgx extract` collects them into a template, a `.pot` file. Each language gets a `.po` file, made

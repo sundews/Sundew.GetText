@@ -32,6 +32,17 @@ public class VersionOptionTest
     }
 
     [Test]
+    public async Task Run_When_OnlyVersionIsGiven_Then_TheCommitIsPrintedOnce()
+    {
+        using var folder = new TempFolder();
+
+        var result = await SgxRun.WithFakeAsync(folder.Path, NoProcessRunner.Instance, "--version");
+
+        // A second commit would follow the first one after a dot: 1.0.0+<short commit>.<full commit>.
+        result.Output.Trim().Should().MatchRegex(@"^[^+]+(\+[^+.]+)?$");
+    }
+
+    [Test]
     public async Task Run_When_VersionIsGivenToAVerb_Then_ItIsAUsageError()
     {
         using var folder = new TempFolder();
